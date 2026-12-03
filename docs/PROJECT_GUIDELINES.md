@@ -31,6 +31,7 @@ MongoDB bắt buộc chạy dạng replica set (dev, test, CI, production) vì O
 ## Quy tắc backend
 
 - Route chỉ khai báo endpoint và middleware.
+- Middleware xác thực/vai trò áp cho cả nhóm route (`/carts`, `/orders`, `/payments`, `/wishlists`, `/addresses`, `/admin`) gắn một lần ở `be/src/routes/index.js`; router của module không gắn lại.
 - Controller nhận request, gọi service và trả response.
 - Service xử lý nghiệp vụ; Model định nghĩa schema, validation, index và reference.
 - Lỗi tập trung qua `asyncHandler`, `ApiError` và `errorHandler`.
@@ -88,4 +89,4 @@ MongoDB bắt buộc chạy dạng replica set (dev, test, CI, production) vì O
 - Cart, catalog, checkout (có voucher), order, payment, voucher, review, wishlist, address và admin đã có API chính.
 - Frontend dùng `MainLayout` chung cho mọi page (kể cả Home); admin có CRUD sản phẩm/danh mục/voucher, chuyển trạng thái đơn, sửa tồn kho và phân quyền người dùng.
 - Test hiện tại là unit/contract test; integration test với MongoDB thật vẫn cần bổ sung.
-- ESLint/Prettier đã cấu hình ở `fe/`; CI chạy ở `.github/workflows/ci.yml`.
+- ESLint/Prettier đã cấu hình ở `fe/`; CI chạy ở `.github/workflows/ci.yml`. Rule cục bộ `local/jsx-uses-vars` cho `no-unused-vars` thấy biến dùng trong JSX, nên import thừa bị báo thật (không dùng `varsIgnorePattern`).

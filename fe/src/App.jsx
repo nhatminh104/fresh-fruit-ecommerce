@@ -7,7 +7,7 @@ import NotFound from './pages/NotFound';
 import Unauthorized from './pages/Unauthorized';
 import HomePage from './pages/user/Home';
 import ScrollToTop from './components/common/ScrollToTop';
-import { RequireAdmin, RequireAuth, RequireCustomer, adminRoutes, authRoutes, protectedRoutes, publicRoutes } from './routes';
+import { RequireAdmin, RequireCustomer, adminRoutes, authRoutes, protectedRoutes, publicRoutes } from './routes';
 
 export default function App() {
   return (

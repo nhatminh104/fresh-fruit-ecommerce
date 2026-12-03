@@ -6,10 +6,9 @@ import AdminLogin from '../pages/auth/AdminLogin';
 import Register from '../pages/auth/Register';
 import ForgotPassword from '../pages/auth/ForgotPassword';
 import ResetPassword from '../pages/auth/ResetPassword';
-import Products from '../pages/user/ProductsPageVi';
+import Products from '../pages/user/ProductsPage';
 import Categories from '../pages/user/CategoriesPage';
-import ProductDetail from '../pages/user/ProductDetailFullPage';
-import SearchResults from '../pages/user/ProductsPageVi';
+import ProductDetail from '../pages/user/ProductDetailPage';
 import Cart from '../pages/user/CartPage';
 import Checkout from '../pages/user/CheckoutPage';
 import PaymentResult from '../pages/user/PaymentResultPage';
@@ -40,14 +39,6 @@ import AdminVouchers from '../pages/admin/Vouchers';
 import VoucherForm from '../pages/admin/VoucherForm';
 import Inventory from '../pages/admin/Inventory';
 
-export function RequireAuth({ children }) {
-  const { user, initializing } = useAuth();
-  const location = useLocation();
-  if (initializing) return <Loading />;
-  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
-  return children;
-}
-
 export function RequireCustomer({ children }) {
   const { user, initializing } = useAuth();
   const location = useLocation();
@@ -70,7 +61,6 @@ export const publicRoutes = [
   ['/products', Products],
   ['/categories', Categories],
   ['/products/:id', ProductDetail],
-  ['/search', SearchResults],
   ['/vouchers', Vouchers],
   ['/about', About],
   ['/contact', Contact],

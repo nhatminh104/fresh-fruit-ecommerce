@@ -1,23 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Check,
   ChevronRight,
-  Clock,
-  Heart,
   Leaf,
-  PackageCheck,
   Percent,
-  ShieldCheck,
   Sparkles,
   Star,
   Tag,
-  Truck,
 } from 'lucide-react';
 import ProductCard from '../../components/product/ProductCard';
 import { useWishlistIds } from '../../hooks/useWishlistIds';
-import { homeData } from '../../data/homeData';
 import { getCategories } from '../../services/categoryService';
 import { getProducts } from '../../services/productService';
 import { getVouchers } from '../../services/voucherService';
@@ -130,10 +124,7 @@ export default function Home() {
                   <div className="absolute -inset-4 rounded-3xl bg-brand-50/80 -z-10 blur-xl transform rotate-2" />
 
                   <img
-                    src={
-                      homeData?.hero?.image ||
-                      'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?auto=format&fit=crop&w=900&q=80'
-                    }
+                    src="https://images.unsplash.com/photo-1619566636858-adf3ef46400b?auto=format&fit=crop&w=1200&q=85"
                     alt="Trái cây tươi ngon"
                     className="w-full aspect-[4/3] sm:aspect-square object-cover rounded-3xl border border-surface-border shadow-elevated"
                     loading="eager"

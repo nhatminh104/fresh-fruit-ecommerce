@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { Facebook, Heart, Instagram, Leaf, Mail, MapPin, Phone, ShieldCheck, Truck } from 'lucide-react';
 

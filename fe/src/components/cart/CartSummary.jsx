@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, ShieldCheck, Truck } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
