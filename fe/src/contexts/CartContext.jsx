@@ -73,34 +73,25 @@ export function CartProvider({ children }) {
       setLoading(false);
     }
   };
-  const removeItem = async (id) => {
+  // Mọi thao tác giỏ báo lỗi bằng toast (vượt tồn kho, sản phẩm ngừng bán...) thay vì lỗi im lặng.
+  const runCartAction = async (request, fallbackMessage) => {
     setLoading(true);
     try {
-      const { data } = await removeCartItem(id);
-      sync(data.data);
+      const { data } = await request();
+      return sync(data.data);
+    } catch (error) {
+      toast.error(error.response?.data?.message || fallbackMessage);
+      return null;
     } finally {
       setLoading(false);
     }
   };
-  const updateQuantity = async (id, quantity) => {
+  const removeItem = (id) => runCartAction(() => removeCartItem(id), 'Không thể xóa sản phẩm khỏi giỏ');
+  const updateQuantity = (id, quantity) => {
     if (quantity < 1) return removeItem(id);
-    setLoading(true);
-    try {
-      const { data } = await updateCartItem({ product: id, quantity });
-      sync(data.data);
-    } finally {
-      setLoading(false);
-    }
+    return runCartAction(() => updateCartItem({ product: id, quantity }), 'Không thể cập nhật số lượng');
   };
-  const clear = async () => {
-    setLoading(true);
-    try {
-      const { data } = await clearRemoteCart();
-      sync(data.data);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const clear = () => runCartAction(() => clearRemoteCart(), 'Không thể xóa giỏ hàng');
   // Backend đã xóa giỏ trong lúc tạo đơn: chỉ cần làm trống state, không gọi API.
   const clearLocal = () => setItems([]);
   return (
