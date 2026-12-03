@@ -1,9 +1,25 @@
 import Product from './product.model.js';
 import Category from '../categories/category.model.js';
+import Review from '../reviews/review.model.js';
 import mongoose from 'mongoose';
 import { ApiError } from '../../utils/ApiError.js';
 // Query lặp key (?a=1&a=2) thành mảng; chỉ nhận giá trị chuỗi.
 const text = (value) => (typeof value === 'string' ? value.trim() : undefined);
+
+// Điểm đánh giá tính lúc đọc, chỉ từ Đánh giá đã duyệt: { average (1 chữ số thập phân), count }.
+// Sản phẩm chưa có đánh giá nhận { average: null, count: 0 }.
+async function withRatings(products) {
+  if (!products.length) return products;
+  const stats = await Review.aggregate([
+    { $match: { product: { $in: products.map((item) => item._id) }, isApproved: true } },
+    { $group: { _id: '$product', average: { $avg: '$rating' }, count: { $sum: 1 } } }
+  ]);
+  const byProduct = new Map(stats.map((row) => [String(row._id), row]));
+  return products.map((item) => {
+    const row = byProduct.get(String(item._id));
+    return { ...item, rating: row ? { average: Math.round(row.average * 10) / 10, count: row.count } : { average: null, count: 0 } };
+  });
+}
 
 export async function listProducts(query = {}) {
   const search = text(query.search);
@@ -25,6 +41,6 @@ export async function listProducts(query = {}) {
   if (featured === 'true') filter.isFeatured = true;
   const sortMap = { newest: { createdAt: -1 }, price_asc: { price: 1, createdAt: -1 }, price_desc: { price: -1, createdAt: -1 }, popular: { soldCount: -1, createdAt: -1 } };
   const [items, total] = await Promise.all([Product.find(filter).populate('category', 'name slug').sort(sortMap[sort] || sortMap.newest).skip((page - 1) * limit).limit(limit).lean(), Product.countDocuments(filter)]);
-  return { items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+  return { items: await withRatings(items), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 }
-export async function findProduct(identifier) { const filter = { isActive: true }; if (mongoose.isValidObjectId(identifier)) filter._id = identifier; else filter.slug = String(identifier).toLowerCase(); return Product.findOne(filter).populate('category', 'name slug').lean(); }
+export async function findProduct(identifier) { const filter = { isActive: true }; if (mongoose.isValidObjectId(identifier)) filter._id = identifier; else filter.slug = String(identifier).toLowerCase(); const product = await Product.findOne(filter).populate('category', 'name slug').lean(); return product ? (await withRatings([product]))[0] : null; }

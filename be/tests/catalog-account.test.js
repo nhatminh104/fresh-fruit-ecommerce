@@ -8,6 +8,7 @@ process.env.SEED_PASSWORD_SALT = 'fresh-fruit-test-salt';
 const { default: app } = await import('../src/app.js');
 import Category from '../src/modules/categories/category.model.js';
 import Product from '../src/modules/products/product.model.js';
+import Review from '../src/modules/reviews/review.model.js';
 import { testDatabaseUri } from './helpers/db.js';
 import { startTestServer, createUserWithToken } from './helpers/http.js';
 
@@ -128,6 +129,26 @@ test('sắp xếp và phân trang', async () => {
 
   const capped = await api.request('GET', '/products?limit=1000');
   assert.equal(capped.body.data.pagination.limit, 50, 'limit tối đa 50');
+});
+
+// ---------- Điểm đánh giá ----------
+
+test('danh sách và chi tiết sản phẩm kèm điểm trung bình chỉ từ đánh giá đã duyệt', async () => {
+  const user = () => new mongoose.Types.ObjectId();
+  await Review.create([
+    { user: user(), product: products.tao._id, rating: 5, isApproved: true },
+    { user: user(), product: products.tao._id, rating: 4, isApproved: true },
+    { user: user(), product: products.tao._id, rating: 4, isApproved: true },
+    { user: user(), product: products.tao._id, rating: 1, isApproved: false }
+  ]);
+  const list = await api.request('GET', '/products?sort=price_asc');
+  const bySlug = Object.fromEntries(list.body.data.items.map((item) => [item.slug, item.rating]));
+  assert.deepEqual(bySlug.tao, { average: 4.3, count: 3 }, 'đánh giá chưa duyệt không được tính; làm tròn 1 chữ số');
+  assert.deepEqual(bySlug.cam, { average: null, count: 0 }, 'chưa có đánh giá thì không có điểm');
+
+  const detail = await api.request('GET', '/products/tao');
+  assert.deepEqual(detail.body.data.rating, { average: 4.3, count: 3 });
+  await Review.deleteMany({ product: products.tao._id });
 });
 
 // ---------- Wishlist ----------
