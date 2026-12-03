@@ -19,7 +19,7 @@ export async function startTestServer(app) {
     return { status: response.status, body: await response.json().catch(() => null) };
   };
   const close = () => new Promise((resolve) => server.close(resolve));
-  return { request, close };
+  return { base, request, close };
 }
 
 // Tạo user đang hoạt động kèm phiên đăng nhập và access token hợp lệ.

@@ -15,7 +15,7 @@ import adminRoutes from '../modules/admin/admin.routes.js';
 import { requireAdmin, requireAuth, requireCustomer } from '../middlewares/authMiddleware.js';
 import { databaseHealth } from '../config/database.js';
 const router = Router();
-router.get('/health', (req, res) => { const database = databaseHealth(); const healthy = database.status === 'connected'; res.status(healthy ? 200 : 503).json({ success: healthy, service: 'fresh-fruit-api', status: healthy ? 'ok' : 'degraded', database, timestamp: new Date().toISOString() }); });
+router.get('/health', (req, res) => { const database = databaseHealth(); const healthy = database.status === 'connected'; res.status(healthy ? 200 : 503).json({ success: healthy, service: 'fresh-fruit-api', status: healthy ? 'ok' : 'degraded', database: { status: database.status }, timestamp: new Date().toISOString() }); });
 router.use('/auth', authRoutes); router.use('/users', userRoutes); router.use('/products', productRoutes); router.use('/categories', categoryRoutes); router.use('/carts', requireAuth, requireCustomer, cartRoutes); router.use('/orders', requireAuth, requireCustomer, orderRoutes); router.use('/payments', requireAuth, requireCustomer, paymentRoutes); router.use('/vouchers', voucherRoutes); router.use('/wishlists', requireAuth, requireCustomer, wishlistRoutes); router.use('/reviews', reviewRoutes); router.use('/addresses', requireAuth, requireCustomer, addressRoutes); router.use('/inventory', inventoryRoutes);
 router.use('/admin', requireAuth, requireAdmin, adminRoutes);
 export default router;
