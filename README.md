@@ -13,7 +13,7 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 - Chi tiết sản phẩm: ảnh, giá, tồn kho, đánh giá, sản phẩm tương tự, yêu thích.
 - Giỏ hàng đồng bộ server: thêm/sửa số lượng/xóa/tải lại đúng tồn kho.
 - Checkout: chọn địa chỉ có sẵn hoặc thêm mới, áp dụng/gỡ voucher (kiểm tra hạn dùng, đơn tối thiểu, lượt sử dụng), ghi chú, idempotency key chống tạo đơn trùng.
-- Thanh toán: **COD** (trả khi nhận hàng) và **mock online** (demo, tự xác nhận đơn). Đơn mock lỗi có nút **Thanh toán lại** ở trang chi tiết đơn.
+- Thanh toán: **COD** (trả khi nhận hàng) và **mock online** (demo, tự xác nhận đơn). Nếu bước thanh toán mock bị gián đoạn (mất kết nối), đơn vẫn được tạo và trang chi tiết đơn có nút **Thanh toán lại**. Hủy đơn chưa thanh toán giữ trạng thái "chưa thanh toán", không ghi "thất bại".
 - Đơn hàng: danh sách, chi tiết, tiến trình trạng thái, hủy đơn khi còn `pending`/`confirmed` và chưa thanh toán.
 - Wishlist, đánh giá sản phẩm (chỉ sau khi nhận hàng, chờ admin duyệt), quản lý địa chỉ và hồ sơ.
 

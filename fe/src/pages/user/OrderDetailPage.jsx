@@ -24,6 +24,11 @@ const PAYMENT_STATUS_LABEL = {
   refunded: 'Đã hoàn tiền',
 };
 
+function paymentStatusLabel(order) {
+  if (order.status === 'cancelled' && order.paymentStatus === 'pending') return 'Đã hủy – chưa thanh toán';
+  return PAYMENT_STATUS_LABEL[order.paymentStatus] || 'Chưa thanh toán';
+}
+
 function StatusProgress({ status }) {
   const current = STEPS.findIndex((step) => step.value === status);
   return (
@@ -141,7 +146,7 @@ export default function OrderDetailPage() {
       {canPay && (
         <Button size="sm" onClick={handlePay} loading={paying}>
           <CreditCard size={14} aria-hidden="true" />{' '}
-          {order.paymentStatus === 'failed' ? 'Thanh toán lại' : 'Thanh toán ngay'}
+          {order.paymentStatus === 'failed' || searchParams.get('payment') === 'failed' ? 'Thanh toán lại' : 'Thanh toán ngay'}
         </Button>
       )}
       {canCancel && (
@@ -244,7 +249,7 @@ export default function OrderDetailPage() {
                 </span>
               </Row>
               <Row label="Trạng thái">
-                <span className="font-semibold text-ink">{PAYMENT_STATUS_LABEL[order.paymentStatus] || 'Chưa thanh toán'}</span>
+                <span className="font-semibold text-ink">{paymentStatusLabel(order)}</span>
               </Row>
             </dl>
           </section>
