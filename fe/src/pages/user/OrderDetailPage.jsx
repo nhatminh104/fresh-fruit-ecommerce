@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Ban, Check, CreditCard, MapPin, Wallet } from 'lucide-react';
+import { Ban, Check, CreditCard, MapPin, Star, Wallet } from 'lucide-react';
 import AccountLayout from '../../layouts/AccountLayout';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
@@ -8,8 +8,11 @@ import OrderStatusBadge from '../../components/order/OrderStatusBadge';
 import ProductImage from '../../components/common/ProductImage';
 import Button from '../../components/common/Button';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import Modal from '../../components/common/Modal';
+import ReviewForm from '../../components/product/ReviewForm';
 import { cancelOrder, getOrder } from '../../services/orderService';
 import { createPayment } from '../../services/paymentService';
+import { createReview, getMyReviews } from '../../services/reviewService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
@@ -79,6 +82,9 @@ export default function OrderDetailPage() {
   const [paying, setPaying] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [error, setError] = useState('');
+  // Sản phẩm khách đã đánh giá (mỗi sản phẩm chỉ đánh giá một lần) và sản phẩm đang mở form đánh giá.
+  const [reviewedIds, setReviewedIds] = useState(() => new Set());
+  const [reviewing, setReviewing] = useState(null);
 
   useEffect(() => {
     if (searchParams.get('payment') === 'failed') {
@@ -93,6 +99,21 @@ export default function OrderDetailPage() {
       .catch((err) => setError(err.response?.data?.message || 'Không thể tải đơn hàng.'))
       .finally(() => setLoading(false));
   }, [id]);
+
+  const delivered = order?.status === 'delivered';
+  useEffect(() => {
+    if (!delivered) return;
+    getMyReviews()
+      .then(({ data }) => setReviewedIds(new Set(data.data.map((r) => String(r.product?._id || r.product)))))
+      .catch(() => {});
+  }, [delivered]);
+
+  const submitReview = async ({ rating, comment }) => {
+    await createReview({ product: reviewing.productId, order: order._id, rating, comment });
+    setReviewedIds((ids) => new Set(ids).add(reviewing.productId));
+    setReviewing(null);
+    toast.success('Đã gửi đánh giá. Đánh giá sẽ hiển thị sau khi được duyệt.');
+  };
 
   const handleCancel = async () => {
     setCancelling(true);
@@ -207,6 +228,20 @@ export default function OrderDetailPage() {
                       <span className="block text-xs text-ink-muted sm:hidden">
                         {item.quantity} × {formatCurrency(item.price)}
                       </span>
+                      {delivered &&
+                        (reviewedIds.has(String(item.product)) ? (
+                          <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand-700">
+                            <Check size={12} aria-hidden="true" /> Đã đánh giá
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setReviewing({ productId: String(item.product), name: item.productName })}
+                            className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700"
+                          >
+                            <Star size={12} aria-hidden="true" /> Đánh giá
+                          </button>
+                        ))}
                     </span>
                   </td>
                   <td className="hidden px-4 py-3 text-right text-ink-muted sm:table-cell">{formatCurrency(item.price)}</td>
@@ -272,6 +307,13 @@ export default function OrderDetailPage() {
           </dl>
         </section>
       </div>
+      <Modal open={Boolean(reviewing)} onClose={() => setReviewing(null)} title="Đánh giá sản phẩm">
+        <p className="mb-4 text-sm text-ink-muted">
+          <span className="font-semibold text-ink">{reviewing?.name}</span> · đánh giá hiển thị sau khi được duyệt.
+        </p>
+        {reviewing && <ReviewForm key={reviewing.productId} id="order-review-comment" onSubmit={submitReview} />}
+      </Modal>
+
       <ConfirmDialog
         open={confirmCancel}
         onClose={() => setConfirmCancel(false)}

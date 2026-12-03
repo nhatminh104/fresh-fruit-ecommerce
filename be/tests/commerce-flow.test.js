@@ -198,6 +198,21 @@ test('review requires a delivered order containing the product', async () => {
   );
 });
 
+test('đánh giá từ trang đơn hàng: gắn đúng đơn đã giao, đơn chưa giao bị từ chối', async () => {
+  const user = await createUser();
+  const { product } = await setupCatalog(20);
+  const pendingOrder = await makeOrder(user, product, 1);
+  const deliveredOrder = await makeOrder(user, product, 1);
+  await Order.updateOne({ _id: deliveredOrder._id }, { $set: { status: 'delivered' } });
+
+  await assert.rejects(
+    () => createReview({ user: user._id, product: product._id, order: pendingOrder._id, rating: 5, comment: 'Ngon' }),
+    (error) => error.status === 403
+  );
+  const review = await createReview({ user: user._id, product: product._id, order: deliveredOrder._id, rating: 5, comment: 'Ngon' });
+  assert.equal(String(review.order), String(deliveredOrder._id));
+});
+
 // Address ownership
 test('address update/delete are scoped to the owner and cannot reassign user', async () => {
   const owner = await createUser();
