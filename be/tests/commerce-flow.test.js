@@ -376,6 +376,31 @@ test('dashboard revenue excludes pending unpaid and cancelled orders', async () 
   assert.equal(monthly.total, paidOrder.totalAmount);
 });
 
+// Dashboard admin: số khách hàng (không gồm admin), đơn chờ xác nhận, ảnh/giá của top sản phẩm, đánh giá mới nhất
+test('dashboard returns customers, pending orders, top product image and latest reviews', async () => {
+  const user = await createUser();
+  await createUser('admin');
+  const { product } = await setupCatalog(50, 100000);
+  await Product.updateOne({ _id: product._id }, { $set: { images: ['https://img/a.jpg', 'https://img/b.jpg'] } });
+  await makeOrder(user, product, 1); // pending
+  const delivered = await makeOrder(user, product, 3);
+  await Order.updateOne({ _id: delivered._id }, { $set: { status: 'delivered' } });
+  await Review.create({ user: user._id, product: product._id, order: delivered._id, rating: 5, comment: 'Ngọt', isApproved: false });
+
+  const stats = await dashboard();
+  assert.equal(stats.customers, (await User.countDocuments({ role: 'customer' })));
+  assert.ok(stats.users > stats.customers, 'users vẫn đếm cả admin');
+  assert.equal(stats.pendingOrders, 1);
+  const top = stats.topProducts.find((item) => String(item._id) === String(product._id));
+  assert.equal(top.quantity, 3); // chỉ đơn đủ điều kiện doanh thu
+  assert.equal(top.image, 'https://img/a.jpg');
+  assert.equal(top.price, 100000);
+  assert.equal(stats.latestReviews.length, 1);
+  assert.equal(stats.latestReviews[0].isApproved, false);
+  assert.equal(stats.latestReviews[0].product.name, product.name);
+  assert.equal(stats.latestReviews[0].user.fullName, user.fullName);
+});
+
 // Auth: logout-all revokes every session; change-password verifies current password and revokes sessions
 test('logoutAll revokes all active sessions of the user', async () => {
   const user = await createUser();

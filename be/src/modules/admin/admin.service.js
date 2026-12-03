@@ -52,8 +52,10 @@ export async function dashboard() {
   sixMonthsAgo.setDate(1);
   sixMonthsAgo.setHours(0, 0, 0, 0);
 
-  const [users, products, orders, revenue, ordersByStatus, ordersByPayment, monthlyRevenue, topProducts, lowStock, recentOrders] = await Promise.all([
+  const [users, customers, pendingOrders, products, orders, revenue, ordersByStatus, ordersByPayment, monthlyRevenue, topProducts, lowStock, recentOrders, latestReviews] = await Promise.all([
     User.countDocuments(),
+    User.countDocuments({ role: 'customer' }),
+    Order.countDocuments({ status: 'pending' }),
     Product.countDocuments({ isActive: true }),
     Order.countDocuments(),
     Order.aggregate([{ $match: { status: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' }, $or: [{ status: 'delivered' }, { paymentStatus: 'paid' }] } }, { $group: { _id: null, total: { $sum: '$totalAmount' } } }]),
@@ -73,14 +75,21 @@ export async function dashboard() {
       { $unwind: '$items' },
       { $group: { _id: '$items.product', name: { $first: '$items.productName' }, quantity: { $sum: '$items.quantity' }, revenue: { $sum: { $multiply: ['$items.price', '$items.quantity'] } } } },
       { $sort: { quantity: -1 } },
-      { $limit: 5 }
+      { $limit: 5 },
+      // Ảnh và giá hiện tại lấy từ sản phẩm (tên giữ theo đơn để sản phẩm đã xóa vẫn hiển thị)
+      { $lookup: { from: 'products', localField: '_id', foreignField: '_id', as: 'product', pipeline: [{ $project: { images: { $slice: ['$images', 1] }, price: 1, unit: 1, slug: 1 } }] } },
+      { $set: { product: { $first: '$product' } } },
+      { $project: { name: 1, quantity: 1, revenue: 1, image: { $first: '$product.images' }, price: '$product.price', unit: '$product.unit', slug: '$product.slug' } }
     ]),
     Product.countDocuments(LOW_STOCK_FILTER),
-    Order.find().sort({ createdAt: -1 }).limit(5).populate('user', 'fullName email').select('orderCode status paymentStatus totalAmount createdAt user').lean()
+    Order.find().sort({ createdAt: -1 }).limit(5).populate('user', 'fullName email').select('orderCode status paymentStatus totalAmount createdAt user').lean(),
+    Review.find().sort({ createdAt: -1 }).limit(4).populate('user', 'fullName').populate('product', 'name images').select('rating comment isApproved createdAt user product').lean()
   ]);
 
   return {
     users,
+    customers,
+    pendingOrders,
     products,
     orders,
     revenue: revenue[0]?.total || 0,
@@ -89,7 +98,8 @@ export async function dashboard() {
     monthlyRevenue,
     topProducts,
     lowStockCount: lowStock,
-    recentOrders
+    recentOrders,
+    latestReviews
   };
 }
 
