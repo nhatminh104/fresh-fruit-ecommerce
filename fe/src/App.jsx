@@ -1,12 +1,70 @@
-import React from 'react';
-import { Route, Routes, Link } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
+import AdminLayout from './layouts/AdminLayout';
+import AuthLayout from './layouts/AuthLayout';
+import MainLayout from './layouts/MainLayout';
+import ShopAuthLayout from './layouts/ShopAuthLayout';
+import Dashboard from './pages/admin/Dashboard';
+import NotFound from './pages/NotFound';
+import Unauthorized from './pages/Unauthorized';
 import HomePage from './pages/user/Home';
-import { appRoutes } from './routes';
-
-function NotFound() {
-  return <main className="grid min-h-[60vh] place-items-center px-5 text-center"><div><p className="eyebrow justify-center">Fresh market</p><h1 className="mt-4 font-display text-5xl text-forest">Không tìm thấy trang</h1><Link className="btn-primary mt-7 inline-flex" to="/">Về trang chủ</Link></div></main>;
-}
+import ScrollToTop from './components/common/ScrollToTop';
+import { RequireAdmin, RequireCustomer, adminRoutes, authRoutes, protectedRoutes, publicRoutes, adminAuthRoutes } from './routes';
 
 export default function App() {
-  return <Routes><Route path="/" element={<HomePage />} />{appRoutes.map(([path, Component]) => <Route key={path} path={path} element={<Component />} />)}<Route path="*" element={<NotFound />} /></Routes>;
+  return (
+    <>
+      <ScrollToTop />
+    <Routes>
+      <Route element={<MainLayout />}>
+        <Route path="/" element={<HomePage />} />
+        {publicRoutes.map(([path, Component]) => (
+          <Route key={path} path={path} element={<Component />} />
+        ))}
+        <Route path="/unauthorized" element={<Unauthorized />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+
+      <Route
+        element={
+          <RequireCustomer>
+            <MainLayout />
+          </RequireCustomer>
+        }
+      >
+        {protectedRoutes.map(([path, Component]) => (
+          <Route key={path} path={path} element={<Component />} />
+        ))}
+      </Route>
+
+      <Route element={<MainLayout />}>
+        <Route element={<ShopAuthLayout />}>
+          {authRoutes.map(([path, Component]) => (
+            <Route key={path} path={path} element={<Component />} />
+          ))}
+        </Route>
+      </Route>
+
+      <Route element={<AuthLayout />}>
+        {adminAuthRoutes.map(([path, Component]) => (
+          <Route key={path} path={path} element={<Component />} />
+        ))}
+      </Route>
+
+      <Route
+        path="/admin"
+        element={
+          <RequireAdmin>
+            <AdminLayout />
+          </RequireAdmin>
+        }
+      >
+        <Route index element={<Dashboard />} />
+        {adminRoutes.map(([path, Component]) => (
+          <Route key={path} path={path} element={<Component />} />
+        ))}
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+    </>
+  );
 }

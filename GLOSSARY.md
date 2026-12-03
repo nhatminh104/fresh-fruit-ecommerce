@@ -1,0 +1,99 @@
+# Fresh Fruit
+
+Cửa hàng trái cây tươi bán trực tuyến: **Khách hàng** đặt mua **Sản phẩm**, **Admin** vận hành catalog, **Tồn kho** và **Đơn hàng**.
+
+## Người dùng
+
+**Khách hàng** (Customer):
+Người dùng mua hàng; là người duy nhất có **Giỏ hàng**, **Đơn hàng**, **Sổ địa chỉ**, **Wishlist** và viết **Đánh giá**.
+_Avoid_: user (khi ý là người mua), buyer, client
+
+**Admin**:
+Người vận hành cửa hàng, đăng nhập qua cổng riêng; không mua hàng.
+_Avoid_: quản lý, staff
+
+## Catalog & tồn kho
+
+**Sản phẩm** (Product):
+Một mặt hàng trái cây được bán theo một **đơn vị tính** (kg, hộp, trái…), thuộc một **Danh mục**.
+
+**Danh mục** (Category):
+Nhóm phân loại **Sản phẩm**.
+
+**Tồn kho** (Stock):
+Số lượng còn bán được của một **Sản phẩm**; chỉ có một nguồn duy nhất, gắn với chính **Sản phẩm**. Giảm khi **Đơn hàng** được tạo, tăng lại khi **Hủy đơn**.
+_Avoid_: inventory quantity (như một con số riêng)
+
+**Giá gốc** (Original price):
+Giá niêm yết trước khi giảm của một **Sản phẩm**; chỉ có ý nghĩa khi cao hơn giá bán hiện tại.
+
+**Đang giảm giá** (On sale):
+Trạng thái của **Sản phẩm** có giá bán thấp hơn **Giá gốc**, hiển thị bằng phần trăm giảm. Áp cho mọi **Khách hàng**, không cần mã; khác **Giảm giá voucher**.
+_Avoid_: khuyến mãi, sale (khi không nói rõ loại giảm)
+
+**Ngưỡng sắp hết hàng** (Low-stock threshold):
+Mức **Tồn kho** mà dưới đó **Admin** được cảnh báo nhập thêm.
+
+**Điều chỉnh tồn kho** (Stock adjustment):
+Thay đổi **Tồn kho** do **Admin** thực hiện, luôn là một lượng cộng hoặc trừ (nhập/xuất), không ghi đè con số.
+
+## Mua hàng
+
+**Giỏ hàng** (Cart):
+Danh sách **Sản phẩm** và số lượng một **Khách hàng** định mua; chính là nội dung của **Đơn hàng** khi **Checkout**.
+
+**Checkout**:
+Hành động biến toàn bộ **Giỏ hàng** thành một **Đơn hàng**, kèm **Địa chỉ giao hàng**, phương thức thanh toán và tùy chọn **Voucher**.
+_Avoid_: thanh toán (dành cho **Thanh toán**)
+
+**Sổ địa chỉ** (Address book):
+Các địa chỉ đã lưu của một **Khách hàng**, có một địa chỉ mặc định.
+
+**Địa chỉ giao hàng** (Shipping address):
+Bản chụp một địa chỉ trong **Sổ địa chỉ** tại thời điểm **Checkout**; không đổi theo sổ sau đó.
+
+**Voucher**:
+Mã giảm giá theo phần trăm hoặc số tiền cố định, có thời hạn, giá trị đơn tối thiểu và tổng lượt dùng giới hạn chung (không giới hạn theo từng **Khách hàng**).
+_Avoid_: coupon, mã khuyến mãi
+
+**Giảm giá voucher** (Voucher discount):
+Số tiền **Voucher** trừ vào tạm tính của **Đơn hàng** khi **Checkout**; không làm đổi giá bán của **Sản phẩm**.
+_Avoid_: giảm giá (đứng một mình)
+
+**Phí giao hàng** (Shipping fee):
+Phí cố định cho mỗi **Đơn hàng**, được miễn khi tạm tính đạt ngưỡng.
+
+## Đơn hàng & thanh toán
+
+**Đơn hàng** (Order):
+Cam kết mua của một **Khách hàng**, chụp lại giá, sản phẩm và **Địa chỉ giao hàng** tại lúc **Checkout**.
+_Avoid_: purchase, transaction
+
+**Trạng thái đơn** (Order status):
+Tiến trình xử lý **Đơn hàng**: `chờ xác nhận (pending) → đã xác nhận (confirmed) → đang giao (shipping) → đã giao (delivered)`, hoặc `đã hủy (cancelled)`.
+_Avoid_: processing, shipped, completed
+
+**Hủy đơn** (Cancellation):
+Kết thúc **Đơn hàng** trước khi giao, hoàn lại **Tồn kho** và lượt **Voucher** đúng một lần. **Khách hàng** chỉ hủy được đơn chưa **Thanh toán** ở `pending`/`confirmed`; đơn đã thanh toán chỉ **Admin** hủy.
+
+**Thanh toán** (Payment):
+Việc trả tiền cho một **Đơn hàng**; mỗi đơn có tối đa một bản ghi thanh toán.
+
+**COD**:
+Phương thức trả tiền mặt khi nhận hàng; được ghi nhận đã thanh toán khi đơn chuyển `đã giao`.
+
+**Thanh toán mock** (Mock payment):
+Phương thức online giả lập để demo, thành công ngay và xác nhận đơn; không phải giao dịch tiền thật.
+_Avoid_: thanh toán online (khi chưa nói rõ là giả lập), VNPay, MoMo
+
+**Trạng thái thanh toán** (Payment status):
+`chưa thanh toán (pending)`, `đã thanh toán (paid)`, `thất bại (failed)`, `đã hoàn tiền (refunded)`. **Hủy đơn** chưa thanh toán không đổi trạng thái này (vẫn là chưa thanh toán); hủy đơn đã thanh toán chuyển sang đã hoàn tiền.
+
+## Sau mua
+
+**Đánh giá** (Review):
+Nhận xét và số sao của một **Khách hàng** cho **Sản phẩm** đã nhận trong **Đơn hàng** `đã giao`; mỗi khách một đánh giá mỗi sản phẩm, chỉ hiển thị công khai sau khi **Admin** duyệt.
+
+**Wishlist**:
+Danh sách **Sản phẩm** yêu thích của một **Khách hàng**.
+_Avoid_: favorites, yêu thích (như tên tính năng riêng)

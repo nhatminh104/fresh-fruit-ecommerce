@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addItemBlocker,
+  addItemPayload,
+  canUseCart,
+  cartErrorMessage,
+  cartItemsFromServer,
+  cartSubtotal,
+  checkoutTotals,
+  isRemoval,
+} from './cart';
+import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE, shippingFeeFor } from '../constants/shipping';
+import * as backendPricing from '../../../be/src/modules/orders/pricing.js';
+
+describe('cartItemsFromServer', () => {
+  it('maps populated cart lines and drops lines whose product was deleted', () => {
+    const cart = {
+      items: [
+        { product: { _id: 'p1', name: 'Táo', price: 90000, stock: 3 }, quantity: 2 },
+        { product: null, quantity: 1 },
+      ],
+    };
+    expect(cartItemsFromServer(cart)).toEqual([
+      { _id: 'p1', id: 'p1', name: 'Táo', price: 90000, stock: 3, quantity: 2 },
+    ]);
+  });
+
+  it('treats a missing cart as empty', () => {
+    expect(cartItemsFromServer(undefined)).toEqual([]);
+    expect(cartItemsFromServer({})).toEqual([]);
+  });
+});
+
+describe('cartSubtotal', () => {
+  it('sums price × quantity', () => {
+    expect(cartSubtotal([{ price: 90000, quantity: 2 }, { price: 15000, quantity: 3 }])).toBe(225000);
+  });
+
+  it('ignores lines without a usable price or quantity', () => {
+    expect(cartSubtotal([{ price: undefined, quantity: 2 }, { price: 10000 }])).toBe(0);
+    expect(cartSubtotal()).toBe(0);
+  });
+});
+
+describe('checkoutTotals', () => {
+  it('adds the shipping fee below the free-shipping threshold', () => {
+    expect(checkoutTotals(200000, null)).toEqual({ subtotal: 200000, shipping: 30000, discount: 0, total: 230000 });
+  });
+
+  it('ships free from the threshold upward', () => {
+    expect(checkoutTotals(500000, null)).toEqual({ subtotal: 500000, shipping: 0, discount: 0, total: 500000 });
+  });
+
+  it('uses the backend voucher quote as-is once a voucher is applied', () => {
+    const quote = { subtotal: 200000, shippingFee: 30000, discountAmount: 20000, totalAmount: 210000 };
+    expect(checkoutTotals(999999, quote)).toEqual({ subtotal: 200000, shipping: 30000, discount: 20000, total: 210000 });
+  });
+});
+
+describe('shipping rules', () => {
+  it('match the backend order pricing', () => {
+    expect(SHIPPING_FEE).toBe(backendPricing.SHIPPING_FEE);
+    expect(FREE_SHIPPING_THRESHOLD).toBe(backendPricing.FREE_SHIPPING_THRESHOLD);
+    for (const subtotal of [0, 499999, 500000, 1200000]) {
+      expect(shippingFeeFor(subtotal)).toBe(backendPricing.shippingFeeFor(subtotal));
+    }
+  });
+});
+
+describe('canUseCart', () => {
+  it('only a signed-in Customer with a token loads the cart', () => {
+    expect(canUseCart({ userId: 'u1', isCustomer: true, hasToken: true })).toBe(true);
+    expect(canUseCart({ userId: 'u1', isCustomer: false, hasToken: true })).toBe(false);
+    expect(canUseCart({ userId: 'u1', isCustomer: true, hasToken: false })).toBe(false);
+    expect(canUseCart({ userId: undefined, isCustomer: true, hasToken: true })).toBe(false);
+  });
+});
+
+describe('addItemBlocker', () => {
+  it('asks guests to sign in before checking the role', () => {
+    expect(addItemBlocker({ hasToken: false, isCustomer: false })).toBe('requiresAuth');
+  });
+  it('blocks admins, lets Customers through', () => {
+    expect(addItemBlocker({ hasToken: true, isCustomer: false })).toBe('notAllowed');
+    expect(addItemBlocker({ hasToken: true, isCustomer: true })).toBeNull();
+  });
+});
+
+describe('addItemPayload', () => {
+  it('uses id or _id and defaults the quantity to 1', () => {
+    expect(addItemPayload({ id: 'p1', quantity: 3 })).toEqual({ product: 'p1', quantity: 3 });
+    expect(addItemPayload({ _id: 'p2' })).toEqual({ product: 'p2', quantity: 1 });
+  });
+});
+
+describe('isRemoval', () => {
+  it('a quantity below 1 removes the line', () => {
+    expect(isRemoval(0)).toBe(true);
+    expect(isRemoval(-1)).toBe(true);
+    expect(isRemoval(1)).toBe(false);
+  });
+});
+
+describe('cartErrorMessage', () => {
+  it('prefers the backend message, otherwise the fallback', () => {
+    const backend = { response: { data: { message: 'Sản phẩm chỉ còn 2 kg' } } };
+    expect(cartErrorMessage(backend, 'Không thể cập nhật số lượng')).toBe('Sản phẩm chỉ còn 2 kg');
+    expect(cartErrorMessage(new Error('Network Error'), 'Không thể cập nhật số lượng')).toBe('Không thể cập nhật số lượng');
+    expect(cartErrorMessage(undefined, 'x')).toBe('x');
+  });
+});

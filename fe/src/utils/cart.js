@@ -1,0 +1,47 @@
+import { shippingFeeFor } from '../constants/shipping';
+
+// Giỏ từ server (items[].product đã populate) → danh sách hiển thị.
+// Dòng có sản phẩm đã bị xóa (populate trả null) bị bỏ qua.
+export const cartItemsFromServer = (cart) =>
+  (cart?.items || [])
+    .filter(({ product }) => product?._id)
+    .map(({ product, quantity }) => ({ ...product, id: product._id, quantity }));
+
+export const cartSubtotal = (items = []) =>
+  items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0);
+
+// Tổng tiền ở Checkout. Đã kiểm tra voucher thì dùng nguyên số backend trả về
+// (cùng luật với lúc tạo đơn); chưa có thì chỉ cộng phí giao hàng, không giảm giá.
+export const checkoutTotals = (subtotal, quote) => {
+  if (quote) {
+    return {
+      subtotal: quote.subtotal,
+      shipping: quote.shippingFee,
+      discount: quote.discountAmount,
+      total: quote.totalAmount,
+    };
+  }
+  const shipping = shippingFeeFor(subtotal);
+  return { subtotal, shipping, discount: 0, total: subtotal + shipping };
+};
+
+// --- Quyết định của CartContext, tách thành hàm thuần để test ---
+
+// Chỉ Khách hàng đã đăng nhập mới có giỏ; admin gọi /carts sẽ bị 403.
+export const canUseCart = ({ userId, isCustomer, hasToken }) => Boolean(userId && isCustomer && hasToken);
+
+// Lý do chặn thêm vào giỏ: chưa đăng nhập → 'requiresAuth', không phải Khách hàng → 'notAllowed'.
+export const addItemBlocker = ({ hasToken, isCustomer }) => {
+  if (!hasToken) return 'requiresAuth';
+  if (!isCustomer) return 'notAllowed';
+  return null;
+};
+
+// Body gửi POST /carts/items: sản phẩm từ danh sách có `id`, từ server có `_id`; mặc định 1.
+export const addItemPayload = (item) => ({ product: item.id || item._id, quantity: item.quantity || 1 });
+
+// Số lượng dưới 1 nghĩa là bỏ dòng khỏi giỏ.
+export const isRemoval = (quantity) => quantity < 1;
+
+// Lỗi thao tác giỏ: ưu tiên thông báo backend (vượt tồn kho, ngừng bán...), không có thì dùng câu dự phòng.
+export const cartErrorMessage = (error, fallback) => error?.response?.data?.message || fallback;

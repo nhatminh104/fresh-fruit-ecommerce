@@ -14,3 +14,12 @@ coverage/
 Thumbs.db
 .idea/
 .vscode/
+
+# Migration backups (may contain production data)
+be/backups/
+
+# Ảnh admin tải lên: là dữ liệu, sao lưu cùng database, không đưa vào Git
+be/uploads/
+
+# Ảnh chụp và kết quả của kiểm thử e2e trên trình duyệt
+e2e-output/
