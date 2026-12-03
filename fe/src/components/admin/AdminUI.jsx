@@ -1,6 +1,8 @@
 // Khối dựng dùng chung cho các trang admin: cùng thẻ, bảng, ô nhập, nhãn trạng thái với Dashboard.
 // Tiêu đề trang đã nằm ở topbar (AdminHeader), nên trang chỉ có dòng mô tả ngắn + nút thao tác.
 
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+
 export function AdminPage({ children, className = '' }) {
   return <div className={`mx-auto w-full max-w-7xl space-y-5 ${className}`}>{children}</div>;
 }
@@ -109,5 +111,39 @@ export function EmptyRow({ colSpan, children }) {
         {children}
       </td>
     </tr>
+  );
+}
+
+// Chân bảng: "Hiển thị from–to / total noun" + nút trang (chỉ hiện khi có hơn 1 trang).
+export function ListPagination({ page, totalPages, from, to, total, noun, onPage }) {
+  if (!total) return null;
+  const pageBtn = 'grid h-8 w-8 place-items-center rounded-md border border-surface-border bg-white text-ink hover:border-brand-400 disabled:opacity-40';
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-border px-5 py-3 text-xs text-ink-muted">
+      <p>
+        Hiển thị {from}–{to} / {total} {noun}
+      </p>
+      {totalPages > 1 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)} className={pageBtn} aria-label="Trang trước">
+            <ChevronLeft size={14} />
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => onPage(n)}
+              aria-current={n === page ? 'page' : undefined}
+              className={`h-8 min-w-8 rounded-md px-2 font-bold ${n === page ? 'bg-brand-500 text-white' : 'border border-surface-border bg-white text-ink hover:border-brand-400'}`}
+            >
+              {n}
+            </button>
+          ))}
+          <button type="button" disabled={page >= totalPages} onClick={() => onPage(page + 1)} className={pageBtn} aria-label="Trang sau">
+            <ChevronRight size={14} />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

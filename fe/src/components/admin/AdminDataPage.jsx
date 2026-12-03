@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
-import { AdminPage, EmptyRow, PageIntro, Panel } from './AdminUI';
+import { Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { AdminPage, EmptyRow, ListPagination, PageIntro, Panel } from './AdminUI';
+import { useListQuery } from '../../hooks/useListQuery';
+import { getNested } from '../../utils/listQuery';
 import { inputCls, table, selectCls } from './adminStyles';
 import Loading from '../common/Loading';
 import ErrorMessage from '../common/ErrorMessage';
@@ -11,7 +13,6 @@ import * as adminService from '../../services/adminService';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { formatCurrency } from '../../utils/formatCurrency';
 
-const PAGE_SIZE = 10;
 
 const display = (value, column) => {
   if (value === null || value === undefined || value === '') return '-';
@@ -27,8 +28,6 @@ const display = (value, column) => {
   return String(value);
 };
 
-const getNested = (item, path) =>
-  path.split('.').reduce((acc, key) => (acc == null ? acc : acc[key]), item);
 
 export default function AdminDataPage({
   title,
@@ -45,10 +44,7 @@ export default function AdminDataPage({
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filterValues, setFilterValues] = useState({});
-  const [page, setPage] = useState(1);
   const [actionLoading, setActionLoading] = useState(null);
   const [pendingAction, setPendingAction] = useState(null);
 
@@ -68,37 +64,8 @@ export default function AdminDataPage({
     load();
   }, [load]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search.trim().toLowerCase()), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
+  const { search, setSearch, filtered, pageItems, page, totalPages, from, to, setPage, hasQuery } = useListQuery(items, { searchFields, filters: filterValues });
 
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, filterValues, resource]);
-
-  const filtered = useMemo(() => {
-    let result = items;
-    if (debouncedSearch && searchFields.length) {
-      result = result.filter((item) =>
-        searchFields.some((field) =>
-          String(getNested(item, field) ?? '').toLowerCase().includes(debouncedSearch)
-        )
-      );
-    }
-    for (const filter of filters) {
-      const value = filterValues[filter.key];
-      if (value) {
-        result = result.filter((item) => String(getNested(item, filter.key) ?? '') === value);
-      }
-    }
-    return result;
-  }, [items, debouncedSearch, filterValues, searchFields, filters]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const hasQuery = Boolean(debouncedSearch) || Object.values(filterValues).some(Boolean);
 
   const executeAction = async (action, item) => {
     setActionLoading(`${item._id || item.id}:${action.label}`);
@@ -277,46 +244,7 @@ export default function AdminDataPage({
           </div>
         )}
 
-        {!loading && filtered.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-border px-5 py-3 text-xs text-ink-muted">
-            <p>
-              Hiển thị {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} / {filtered.length} {noun}
-            </p>
-            {totalPages > 1 && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage(safePage - 1)}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-surface-border bg-white text-ink hover:border-brand-400 disabled:opacity-40"
-                  aria-label="Trang trước"
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setPage(n)}
-                    aria-current={n === safePage ? 'page' : undefined}
-                    className={`h-8 min-w-8 rounded-md px-2 font-bold ${n === safePage ? 'bg-brand-500 text-white' : 'border border-surface-border bg-white text-ink hover:border-brand-400'}`}
-                  >
-                    {n}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage(safePage + 1)}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-surface-border bg-white text-ink hover:border-brand-400 disabled:opacity-40"
-                  aria-label="Trang sau"
-                >
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+        {!loading && <ListPagination page={page} totalPages={totalPages} from={from} to={to} total={filtered.length} noun={noun} onPage={setPage} />}
       </Panel>
 
       {pendingAction && (

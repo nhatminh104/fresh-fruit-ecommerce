@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Clock, EyeOff, MessageSquare, RefreshCw, Search, Star, Trash2, X } from 'lucide-react';
-import { AdminPage, Badge, EmptyRow, FilterTabs, PageIntro, Panel, StatTile } from '../../components/admin/AdminUI';
+import { Check, Clock, EyeOff, MessageSquare, RefreshCw, Search, Star, Trash2, X } from 'lucide-react';
+import { AdminPage, Badge, EmptyRow, FilterTabs, ListPagination, PageIntro, Panel, StatTile } from '../../components/admin/AdminUI';
+import { useListQuery } from '../../hooks/useListQuery';
 import { inputCls, table, selectCls } from '../../components/admin/adminStyles';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
@@ -12,10 +13,8 @@ import RatingStars from '../../components/product/RatingStars';
 import * as adminService from '../../services/adminService';
 import { getErrorMessage } from '../../utils/errorMessage';
 
-const PAGE_SIZE = 10;
 const SEARCH_FIELDS = ['comment', 'product.name', 'user.fullName', 'user.email'];
 
-const getNested = (item, path) => path.split('.').reduce((acc, key) => (acc == null ? acc : acc[key]), item);
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString('vi-VN') : '');
 
 function ReviewCommentCell({ item }) {
@@ -49,11 +48,8 @@ export default function Reviews() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [approval, setApproval] = useState('');
   const [rating, setRating] = useState('');
-  const [page, setPage] = useState(1);
   const [actionLoading, setActionLoading] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
 
@@ -74,15 +70,6 @@ export default function Reviews() {
     load();
   }, [load]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search.trim().toLowerCase()), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, approval, rating]);
-
   const stats = useMemo(() => {
     const approved = items.filter((r) => r.isApproved).length;
     const sum = items.reduce((acc, r) => acc + (Number(r.rating) || 0), 0);
@@ -94,22 +81,11 @@ export default function Reviews() {
     };
   }, [items]);
 
-  const filtered = useMemo(() => {
-    let result = items;
-    if (debouncedSearch) {
-      result = result.filter((item) =>
-        SEARCH_FIELDS.some((field) => String(getNested(item, field) ?? '').toLowerCase().includes(debouncedSearch))
-      );
-    }
-    if (approval) result = result.filter((item) => String(item.isApproved ?? '') === approval);
-    if (rating) result = result.filter((item) => String(item.rating ?? '') === rating);
-    return result;
-  }, [items, debouncedSearch, approval, rating]);
+  const { search, setSearch, filtered, pageItems, page, totalPages, from, to, setPage, hasQuery } = useListQuery(items, {
+    searchFields: SEARCH_FIELDS,
+    filters: { isApproved: approval, rating },
+  });
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const hasQuery = Boolean(debouncedSearch) || Boolean(approval) || Boolean(rating);
 
   const runAction = async (key, item, run) => {
     setActionLoading(`${item._id}:${key}`);
@@ -332,46 +308,7 @@ export default function Reviews() {
           </div>
         )}
 
-        {!loading && filtered.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-border px-5 py-3 text-xs text-ink-muted">
-            <p>
-              Hiển thị {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} / {filtered.length} đánh giá
-            </p>
-            {totalPages > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage(safePage - 1)}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-surface-border bg-white text-ink hover:border-brand-400 disabled:opacity-40"
-                  aria-label="Trang trước"
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setPage(n)}
-                    aria-current={n === safePage ? 'page' : undefined}
-                    className={`h-8 min-w-8 rounded-md px-2 font-bold ${n === safePage ? 'bg-brand-500 text-white' : 'border border-surface-border bg-white text-ink hover:border-brand-400'}`}
-                  >
-                    {n}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage(safePage + 1)}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-surface-border bg-white text-ink hover:border-brand-400 disabled:opacity-40"
-                  aria-label="Trang sau"
-                >
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+        {!loading && <ListPagination page={page} totalPages={totalPages} from={from} to={to} total={filtered.length} noun="đánh giá" onPage={setPage} />}
       </Panel>
 
       {pendingDelete && (
