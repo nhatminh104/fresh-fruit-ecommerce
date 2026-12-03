@@ -51,6 +51,7 @@ Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập 
 │   └── tests/             # node:test trên database *-test
 ├── fe/
 │   └── src/{pages,components,services,contexts,hooks,routes,layouts,constants,utils}
+├── scripts/e2e-browser.mjs # kiểm thử e2e trên Chrome headless (DB fresh-fruit-e2e-test)
 ├── docs/adr/              # quyết định kiến trúc (tồn kho, replica set)
 ├── GLOSSARY.md            # thuật ngữ nghiệp vụ
 ├── .github/workflows/ci.yml
@@ -112,12 +113,26 @@ npm --prefix be run migrate:inventory -- --apply   # chuyển ngưỡng sang Pro
 ## Kiểm thử
 
 ```bash
-npm --prefix be test        # backend: node:test (~100 test — auth, giỏ hàng, checkout, đơn, voucher, payment, admin, bảo mật HTTP)
+npm --prefix be test        # backend: node:test (~110 test — auth, giỏ hàng, checkout, đơn, voucher, payment, admin, phân quyền, bảo mật HTTP)
 npm --prefix be run check   # syntax check toàn bộ backend
-npm --prefix fe test        # frontend: vitest (tiện ích giỏ hàng, giảm giá, biểu đồ)
+npm --prefix fe test        # frontend: vitest (giỏ hàng, giảm giá, biểu đồ, lọc/phân trang, nhãn trạng thái)
 npm --prefix fe run lint    # eslint
 npm --prefix fe run build   # production build
 ```
+
+### Kiểm thử e2e trên trình duyệt
+
+`scripts/e2e-browser.mjs` điều khiển Chrome headless qua DevTools Protocol (không cần thêm thư viện) và đi qua 26 bước: khách đăng ký, đăng nhập, thêm vào giỏ, đặt hàng COD, bị chặn ở `/admin`; admin đăng nhập, xác nhận đơn, xem chi tiết đơn, tìm sản phẩm, mở các trang quản trị.
+
+```bash
+npm --prefix fe run build   # script dùng fe/dist qua vite preview (:4174)
+npm run test:e2e
+```
+
+- Chạy trên database riêng **`fresh-fruit-e2e-test`** (cùng máy chủ MongoDB với `MONGODB_URI`): script xóa sạch database này, chạy `seed` + `seed:demo`, rồi tự bật API (:5001) và web (:4174). Database dev không bị đụng tới.
+- Cần `MONGODB_URI` và `SEED_ADMIN_PASSWORD` trong `.env`, và Google Chrome/Chromium (tự tìm ở vị trí cài mặc định; nếu khác thì đặt `CHROME_PATH`).
+- Tắt `npm run dev` trước khi chạy: script dừng lại nếu cổng 5001 đang có API.
+- Ảnh chụp từng bước và `results.json` nằm trong `e2e-output/` (đổi bằng `E2E_OUTPUT`). Có bước lỗi thì exit code là 1.
 
 ## Thanh toán
 

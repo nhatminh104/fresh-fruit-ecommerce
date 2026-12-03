@@ -10,7 +10,7 @@ import { getAccessToken } from '../utils/authStorage';
 import { useToast } from './ToastContext';
 import { useAuth } from '../hooks/useAuth';
 import { CUSTOMER_ONLY_MESSAGE } from '../constants/messages';
-import { cartItemsFromServer } from '../utils/cart';
+import { addItemBlocker, addItemPayload, canUseCart, cartErrorMessage, cartItemsFromServer, isRemoval } from '../utils/cart';
 export const CartContext = React.createContext({
   items: [],
   loading: false,
@@ -32,7 +32,7 @@ export function CartProvider({ children }) {
   }, []);
   React.useEffect(() => {
     // Chỉ Khách hàng có giỏ; admin không gọi /carts (backend trả 403).
-    if (!user?.id || !isCustomer || !getAccessToken()) {
+    if (!canUseCart({ userId: user?.id, isCustomer, hasToken: Boolean(getAccessToken()) })) {
       setItems([]);
       setLoading(false);
       return undefined;
@@ -54,19 +54,20 @@ export function CartProvider({ children }) {
     };
   }, [sync, user?.id, isCustomer]);
   const addItem = async (item) => {
-    if (!getAccessToken()) return { requiresAuth: true };
-    if (!isCustomer) {
+    const blocker = addItemBlocker({ hasToken: Boolean(getAccessToken()), isCustomer });
+    if (blocker === 'requiresAuth') return { requiresAuth: true };
+    if (blocker === 'notAllowed') {
       toast.info(CUSTOMER_ONLY_MESSAGE);
       return { notAllowed: true };
     }
     setLoading(true);
     try {
-      const { data } = await addCartItem({ product: item.id || item._id, quantity: item.quantity || 1 });
+      const { data } = await addCartItem(addItemPayload(item));
       sync(data.data);
       toast.success('Đã thêm sản phẩm vào giỏ');
       return data.data;
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Không thể thêm sản phẩm vào giỏ');
+      toast.error(cartErrorMessage(error, 'Không thể thêm sản phẩm vào giỏ'));
       throw error;
     } finally {
       setLoading(false);
@@ -79,7 +80,7 @@ export function CartProvider({ children }) {
       const { data } = await request();
       return sync(data.data);
     } catch (error) {
-      toast.error(error.response?.data?.message || fallbackMessage);
+      toast.error(cartErrorMessage(error, fallbackMessage));
       return null;
     } finally {
       setLoading(false);
@@ -87,7 +88,7 @@ export function CartProvider({ children }) {
   };
   const removeItem = (id) => runCartAction(() => removeCartItem(id), 'Không thể xóa sản phẩm khỏi giỏ');
   const updateQuantity = (id, quantity) => {
-    if (quantity < 1) return removeItem(id);
+    if (isRemoval(quantity)) return removeItem(id);
     return runCartAction(() => updateCartItem({ product: id, quantity }), 'Không thể cập nhật số lượng');
   };
   const clear = () => runCartAction(() => clearRemoteCart(), 'Không thể xóa giỏ hàng');

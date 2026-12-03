@@ -63,6 +63,18 @@ describe('lastSixMonths', () => {
     expect(months[3]).toEqual({ label: 'T1/26', value: 500, count: 2 });
     expect(months[4].value).toBe(0);
   });
+  it('bỏ qua tháng ngoài cửa sổ 6 tháng; không có dữ liệu thì toàn 0', () => {
+    const months = lastSixMonths(
+      [
+        { _id: '2026-06', total: 999, count: 9 },
+        { _id: '2026-12', total: 300, count: 1 },
+      ],
+      new Date(2026, 11, 3),
+    );
+    expect(months.map((m) => m.label)).toEqual(['T7/26', 'T8/26', 'T9/26', 'T10/26', 'T11/26', 'T12/26']);
+    expect(months.reduce((sum, m) => sum + m.value, 0)).toBe(300);
+    expect(lastSixMonths(undefined, new Date(2026, 11, 3)).every((m) => m.value === 0)).toBe(true);
+  });
 });
 
 describe('daysOfMonthSoFar', () => {

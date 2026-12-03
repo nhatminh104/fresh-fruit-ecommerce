@@ -17,3 +17,6 @@ Thumbs.db
 
 # Migration backups (may contain production data)
 be/backups/
+
+# Ảnh chụp và kết quả của kiểm thử e2e trên trình duyệt
+e2e-output/

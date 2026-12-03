@@ -12,6 +12,7 @@ import Voucher from '../src/modules/vouchers/voucher.model.js';
 import User from '../src/modules/users/user.model.js';
 import AuthSession from '../src/modules/auth/auth.model.js';
 import Review from '../src/modules/reviews/review.model.js';
+import Order from '../src/modules/orders/order.model.js';
 import { testDatabaseUri } from './helpers/db.js';
 import { startTestServer, createUserWithToken } from './helpers/http.js';
 
@@ -30,7 +31,7 @@ after(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([Review.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), Voucher.deleteMany({}), User.deleteMany({}), AuthSession.deleteMany({})]);
+  await Promise.all([Order.deleteMany({}), Review.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), Voucher.deleteMany({}), User.deleteMany({}), AuthSession.deleteMany({})]);
   ({ token: adminToken } = await createUserWithToken('admin'));
 });
 
@@ -217,4 +218,70 @@ test('đổi trạng thái đơn: giá trị lạ bị validator từ chối tr�
   const res = await api.request('PATCH', `/admin/orders/${new mongoose.Types.ObjectId()}`, { token: adminToken, body: { status: 'xong' } });
   assert.equal(res.status, 400);
   assert.equal(res.body.message, 'Trạng thái đơn hàng không hợp lệ');
+});
+
+test('sửa/xóa đánh giá: id sai trả 400, không tồn tại trả 404, xóa xong thì mất', async () => {
+  const { product } = await seedCatalog();
+  const { user } = await createUserWithToken('customer');
+  const review = await Review.create({ user: user._id, product: product._id, order: new mongoose.Types.ObjectId(), rating: 5, comment: 'Ngọt', isApproved: false });
+  const ghost = new mongoose.Types.ObjectId();
+
+  const badPatch = await api.request('PATCH', '/admin/reviews/khong-hop-le', { token: adminToken, body: { isApproved: true } });
+  assert.equal(badPatch.status, 400);
+  assert.equal(badPatch.body.message, 'Mã đánh giá không hợp lệ');
+  const missingPatch = await api.request('PATCH', `/admin/reviews/${ghost}`, { token: adminToken, body: { isApproved: true } });
+  assert.equal(missingPatch.status, 404);
+  assert.equal(missingPatch.body.message, 'Không tìm thấy đánh giá');
+
+  const badDelete = await api.request('DELETE', '/admin/reviews/khong-hop-le', { token: adminToken });
+  assert.equal(badDelete.status, 400);
+  assert.equal(badDelete.body.message, 'Mã đánh giá không hợp lệ');
+  const missingDelete = await api.request('DELETE', `/admin/reviews/${ghost}`, { token: adminToken });
+  assert.equal(missingDelete.status, 404);
+  assert.equal(missingDelete.body.message, 'Không tìm thấy đánh giá');
+
+  assert.equal((await api.request('DELETE', `/admin/reviews/${review._id}`, { token: adminToken })).status, 200);
+  assert.equal(await Review.countDocuments({ _id: review._id }), 0);
+  assert.equal((await api.request('DELETE', `/admin/reviews/${review._id}`, { token: adminToken })).status, 404);
+});
+
+test('phân quyền: khách hàng bị 403, chưa đăng nhập bị 401 trên mọi nhóm route admin', async () => {
+  const { token: customerToken } = await createUserWithToken('customer');
+  const id = String(new mongoose.Types.ObjectId());
+  const routes = [
+    ['GET', '/admin/dashboard'],
+    ['GET', '/admin/counters'],
+    ['GET', '/admin/products'],
+    ['POST', '/admin/products'],
+    ['PATCH', `/admin/categories/${id}`],
+    ['GET', '/admin/orders'],
+    ['PATCH', `/admin/orders/${id}`],
+    ['GET', '/admin/users'],
+    ['POST', `/admin/users/${id}/temporary-password`],
+    ['GET', '/admin/reviews'],
+    ['DELETE', `/admin/reviews/${id}`],
+    ['GET', '/admin/vouchers'],
+    ['DELETE', `/admin/vouchers/${id}`],
+    ['GET', '/admin/inventory'],
+    ['PATCH', `/admin/inventory/${id}`],
+  ];
+  for (const [method, path] of routes) {
+    const body = method === 'GET' ? undefined : {};
+    assert.equal((await api.request(method, path, { token: customerToken, body })).status, 403, `${method} ${path} với khách hàng`);
+    assert.equal((await api.request(method, path, { body })).status, 401, `${method} ${path} khi chưa đăng nhập`);
+  }
+});
+
+test('GET /admin/counters trả số đơn chờ xác nhận và số sản phẩm sắp hết hàng', async () => {
+  const { category } = await seedCatalog();
+  await Product.create([
+    { name: 'Ổi', slug: 'oi', category: category._id, price: 30000, unit: 'kg', origin: 'Việt Nam', stock: 2, images: ['https://img/oi.jpg'] },
+    { name: 'Nho', slug: 'nho', category: category._id, price: 90000, unit: 'kg', origin: 'Việt Nam', stock: 8, lowStockAt: 10, images: ['https://img/nho.jpg'] },
+    { name: 'Lê', slug: 'le', category: category._id, price: 50000, unit: 'kg', origin: 'Việt Nam', stock: 0, isActive: false, images: ['https://img/le.jpg'] },
+  ]);
+  // Chỉ đếm theo trạng thái, nên chèn thẳng bản ghi tối thiểu (bỏ qua validate của Order).
+  await Order.collection.insertMany(['pending', 'pending', 'confirmed', 'cancelled'].map((status, i) => ({ orderCode: `FF-TEST-${i}`, status })));
+  const res = await api.request('GET', '/admin/counters', { token: adminToken });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.data, { pendingOrders: 2, lowStockCount: 2 }, 'Ổi (2 ≤ 5) và Nho (8 ≤ 10); Lê ngừng bán không tính');
 });
