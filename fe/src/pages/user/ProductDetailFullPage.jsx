@@ -21,7 +21,8 @@ import ProductCard from '../../components/product/ProductCard';
 import ProductImage from '../../components/common/ProductImage';
 import { getProduct, getProducts } from '../../services/productService';
 import { getReviews, createReview } from '../../services/reviewService';
-import { addWishlistItem, removeWishlistItem, getWishlist } from '../../services/wishlistService';
+import { addWishlistItem, removeWishlistItem } from '../../services/wishlistService';
+import { useWishlistIds } from '../../hooks/useWishlistIds';
 import { CUSTOMER_ONLY_MESSAGE } from '../../constants/messages';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useCart } from '../../hooks/useCart';
@@ -47,32 +48,21 @@ export default function ProductDetailFullPage() {
   const [submittingReview, setSubmittingReview] = useState(false);
   const [error, setError] = useState('');
   const [reviewError, setReviewError] = useState('');
-  const [isWished, setIsWished] = useState(false);
+  const wishlist = useWishlistIds();
+  const isWished = wishlist.has(id);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
 
-    Promise.all([
-      getProduct(id),
-      getReviews(id),
-      // Chỉ Khách hàng có wishlist; lỗi wishlist không được làm hỏng cả trang sản phẩm.
-      isCustomer
-        ? getWishlist().catch(() => ({ data: { data: { products: [] } } }))
-        : Promise.resolve({ data: { data: { products: [] } } }),
-    ])
-      .then(([prodRes, reviewRes, wishRes]) => {
+    Promise.all([getProduct(id), getReviews(id)])
+      .then(([prodRes, reviewRes]) => {
         if (!active) return;
         const prodData = prodRes.data.data;
         setProduct(prodData);
         setSelectedImage(prodData.images?.[0] || prodData.image || '');
         setReviews(reviewRes.data.data || []);
-
-        const wished = (wishRes.data?.data?.products || []).some(
-          (p) => (p._id || p.id) === (prodData._id || prodData.id)
-        );
-        setIsWished(wished);
 
         // Fetch related products
         if (prodData?.category) {
@@ -98,7 +88,7 @@ export default function ProductDetailFullPage() {
     return () => {
       active = false;
     };
-  }, [id, isCustomer]);
+  }, [id]);
 
   const handleAddToCart = async () => {
     if (!product || !product.stock) return;
@@ -128,11 +118,11 @@ export default function ProductDetailFullPage() {
     try {
       if (isWished) {
         await removeWishlistItem(product._id);
-        setIsWished(false);
+        wishlist.setWished(product._id, false);
         toast.info('Đã xóa khỏi danh sách yêu thích');
       } else {
         await addWishlistItem(product._id);
-        setIsWished(true);
+        wishlist.setWished(product._id, true);
         toast.success('Đã thêm vào danh sách yêu thích');
       }
     } catch {
@@ -567,7 +557,12 @@ export default function ProductDetailFullPage() {
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {relatedProducts.map((relProduct) => (
-              <ProductCard key={relProduct._id} product={relProduct} />
+              <ProductCard
+                key={relProduct._id}
+                product={relProduct}
+                inWishlist={wishlist.has(relProduct._id)}
+                onWishlistChange={wishlist.setWished}
+              />
             ))}
           </div>
         </section>

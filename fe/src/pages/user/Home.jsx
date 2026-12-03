@@ -16,6 +16,7 @@ import {
   Truck,
 } from 'lucide-react';
 import ProductCard from '../../components/product/ProductCard';
+import { useWishlistIds } from '../../hooks/useWishlistIds';
 import { homeData } from '../../data/homeData';
 import { getCategories } from '../../services/categoryService';
 import { getProducts } from '../../services/productService';
@@ -27,6 +28,7 @@ import { useToast } from '../../contexts/ToastContext';
 
 export default function Home() {
   const toast = useToast();
+  const wishlist = useWishlistIds();
   const [categories, setCategories] = useState([]);
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [seasonalProducts, setSeasonalProducts] = useState([]);
@@ -232,7 +234,12 @@ export default function Home() {
             ) : featuredProducts.length > 0 ? (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {featuredProducts.map((product) => (
-                  <ProductCard key={product._id} product={product} />
+                  <ProductCard
+                key={product._id}
+                product={product}
+                inWishlist={wishlist.has(product._id)}
+                onWishlistChange={wishlist.setWished}
+              />
                 ))}
               </div>
             ) : (

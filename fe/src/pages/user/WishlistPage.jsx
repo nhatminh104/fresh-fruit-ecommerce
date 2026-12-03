@@ -44,7 +44,13 @@ export default function WishlistPage() {
         <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((product) => (
             <div key={product._id}>
-              <ProductCard product={product} />
+              <ProductCard
+                product={product}
+                inWishlist
+                onWishlistChange={(id, wished) => {
+                  if (!wished) setProducts((current) => current.filter((item) => item._id !== id));
+                }}
+              />
               <button
                 className="mt-2 text-sm font-semibold text-red-600 hover:text-red-700"
                 onClick={() => remove(product._id)}

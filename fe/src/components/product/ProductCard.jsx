@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, Heart, ShoppingBag } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -18,6 +18,7 @@ export default function ProductCard({ product, className = '', inWishlist = fals
   const [adding, setAdding] = useState(false);
   const [isWished, setIsWished] = useState(inWishlist);
   const [wishLoading, setWishLoading] = useState(false);
+  useEffect(() => setIsWished(inWishlist), [inWishlist]);
 
   if (!product) return null;
 

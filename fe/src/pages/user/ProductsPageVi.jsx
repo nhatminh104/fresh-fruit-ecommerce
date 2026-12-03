@@ -6,12 +6,14 @@ import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
 import EmptyState from '../../components/common/EmptyState';
 import ProductCard from '../../components/product/ProductCard';
+import { useWishlistIds } from '../../hooks/useWishlistIds';
 import ProductFilters from '../../components/product/ProductFilters';
 import { getProducts } from '../../services/productService';
 import { getCategories } from '../../services/categoryService';
 
 export default function ProductsPageVi() {
   const [params, setParams] = useSearchParams();
+  const wishlist = useWishlistIds();
   const [result, setResult] = useState({ items: [], pagination: {} });
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -170,7 +172,12 @@ export default function ProductsPageVi() {
         <>
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {result.items.map((product) => (
-              <ProductCard key={product._id} product={product} />
+              <ProductCard
+                key={product._id}
+                product={product}
+                inWishlist={wishlist.has(product._id)}
+                onWishlistChange={wishlist.setWished}
+              />
             ))}
           </div>
 
