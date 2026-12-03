@@ -4,15 +4,19 @@ import { Star } from 'lucide-react';
 import PageContainer from '../../components/layout/PageContainer';
 import Loading from '../../components/common/Loading';
 import EmptyState from '../../components/common/EmptyState';
+import ErrorMessage from '../../components/common/ErrorMessage';
+import { getErrorMessage } from '../../utils/errorMessage';
 import { getMyReviews } from '../../services/reviewService';
 
 export default function ReviewsPage() {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     getMyReviews()
       .then(({ data }) => setReviews(data.data || []))
+      .catch((err) => setError(getErrorMessage(err, 'Không thể tải đánh giá của bạn.')))
       .finally(() => setLoading(false));
   }, []);
 
@@ -22,6 +26,10 @@ export default function ReviewsPage() {
       <h1 className="mt-3 font-display text-5xl text-forest">Đánh giá của tôi</h1>
       {loading ? (
         <Loading />
+      ) : error ? (
+        <div className="mt-6">
+          <ErrorMessage message={error} />
+        </div>
       ) : reviews.length ? (
         <div className="mt-8 space-y-4">
           {reviews.map((review) => (

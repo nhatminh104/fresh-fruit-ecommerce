@@ -35,10 +35,13 @@ export default function Home() {
   const [vouchers, setVouchers] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [productsError, setProductsError] = useState(false);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
+    // Mỗi khối tải độc lập: một API lỗi không làm trống cả trang chủ.
+    const value = (result, pick) => (result.status === 'fulfilled' ? pick(result.value.data.data) || [] : []);
+    Promise.allSettled([
       getCategories(),
       getProducts({ limit: 8, featured: true }),
       getProducts({ limit: 4, sort: 'popular' }),
@@ -47,23 +50,13 @@ export default function Home() {
     ])
       .then(([catRes, prodRes, seasonRes, voucherRes, reviewRes]) => {
         if (!active) return;
-        setCategories(catRes.data.data || []);
-        setFeaturedProducts(prodRes.data.data?.items || []);
-        setSeasonalProducts(seasonRes.data.data?.items || []);
-        setVouchers(voucherRes.data.data || []);
-        setReviews(reviewRes.data.data || []);
-      })
-      .catch(() => {
-        if (active) {
-          setCategories([]);
-          setFeaturedProducts([]);
-          setSeasonalProducts([]);
-          setVouchers([]);
-          setReviews([]);
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        setCategories(value(catRes, (data) => data));
+        setFeaturedProducts(value(prodRes, (data) => data?.items));
+        setSeasonalProducts(value(seasonRes, (data) => data?.items));
+        setVouchers(value(voucherRes, (data) => data));
+        setReviews(value(reviewRes, (data) => data));
+        setProductsError(prodRes.status === 'rejected');
+        setLoading(false);
       });
 
     return () => {
@@ -235,16 +228,18 @@ export default function Home() {
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {featuredProducts.map((product) => (
                   <ProductCard
-                key={product._id}
-                product={product}
-                inWishlist={wishlist.has(product._id)}
-                onWishlistChange={wishlist.setWished}
-              />
+                    key={product._id}
+                    product={product}
+                    inWishlist={wishlist.has(product._id)}
+                    onWishlistChange={wishlist.setWished}
+                  />
                 ))}
               </div>
             ) : (
               <div className="rounded-3xl border border-surface-border bg-white p-12 text-center text-ink-muted">
-                Hiện chưa có sản phẩm nổi bật.
+                {productsError
+                  ? 'Không thể tải sản phẩm nổi bật. Vui lòng thử lại sau.'
+                  : 'Hiện chưa có sản phẩm nổi bật.'}
               </div>
             )}
           </div>
