@@ -1,5 +1,5 @@
 // Mô tả OpenAPI 3 của Fresh Fruit API, hiển thị bằng Swagger UI tại /api/docs.
-// Khi thêm/sửa endpoint, cập nhật cả file này và docs/API_DOCUMENTATION.md.
+// Đây là tài liệu API duy nhất của dự án: khi thêm/sửa endpoint hoặc trường trả về, cập nhật file này.
 
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 const idParam = (name = 'id', description = 'ObjectId') => ({ name, in: 'path', required: true, schema: { type: 'string' }, description });
@@ -181,7 +181,7 @@ export const openapiSpec = {
       })
     },
 
-    '/admin/dashboard': { get: op('Admin', 'Số liệu tổng quan', { secured: true }) },
+    '/admin/dashboard': { get: op('Admin', 'Số liệu tổng quan', { secured: true, description: 'Trả về: users, customers, products (đang bán), orders, pendingOrders, revenue (đơn đã giao hoặc đã thanh toán, trừ hủy/hoàn tiền), ordersByStatus, ordersByPayment, monthlyRevenue (6 tháng), topProducts (kèm image, price, unit, slug), lowStockCount, recentOrders, latestReviews (4 đánh giá mới nhất).' }) },
     '/admin/products': {
       get: op('Admin', 'Danh sách sản phẩm (gồm cả ngừng bán)', { secured: true }),
       post: op('Admin', 'Tạo sản phẩm', { secured: true, status: 201, codes: [400, 409], body: json(productBody) })
@@ -214,7 +214,7 @@ export const openapiSpec = {
       get: op('Admin', 'Chi tiết người dùng', { secured: true, params: [idParam()], codes: [404] }),
       patch: op('Admin', 'Sửa người dùng (không tự đổi role/status của chính mình)', { secured: true, params: [idParam()], codes: [400, 404], body: json({ type: 'object', properties: { fullName: { type: 'string' }, phone: { type: 'string' }, role: { type: 'string', enum: ['customer', 'admin'] }, status: { type: 'string', enum: ['active', 'inactive', 'blocked'] } } }) })
     },
-    '/admin/reviews': { get: op('Admin', 'Tất cả đánh giá', { secured: true }) },
+    '/admin/reviews': { get: op('Admin', 'Tất cả đánh giá', { secured: true, description: 'Kèm user { fullName, email } và product { name, images }.' }) },
     '/admin/reviews/{id}': {
       patch: op('Admin', 'Duyệt / bỏ duyệt đánh giá', { secured: true, params: [idParam()], codes: [400, 404], body: json({ type: 'object', required: ['isApproved'], properties: { isApproved: { type: 'boolean' } } }) }),
       delete: op('Admin', 'Xóa đánh giá', { secured: true, params: [idParam()], codes: [404] })
@@ -228,7 +228,7 @@ export const openapiSpec = {
       patch: op('Admin', 'Sửa voucher', { secured: true, params: [idParam()], codes: [400, 404], body: json(voucherBody) }),
       delete: op('Admin', 'Xóa voucher', { secured: true, params: [idParam()], codes: [404] })
     },
-    '/admin/inventory': { get: op('Admin', 'Tồn kho theo sản phẩm', { secured: true }) },
+    '/admin/inventory': { get: op('Admin', 'Tồn kho theo sản phẩm', { secured: true, description: 'Mỗi phần tử: product { _id, name, unit, isActive, images (ảnh đầu tiên) }, quantity, lowStockAt.' }) },
     '/admin/inventory/{productId}': {
       patch: op('Admin', 'Điều chỉnh tồn kho (cộng/trừ)', {
         secured: true, params: [idParam('productId')], codes: [400, 404, 409],

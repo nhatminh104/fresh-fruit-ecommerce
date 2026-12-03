@@ -37,7 +37,8 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage({ response: { data: { message: 'Email đã được đăng ký' } } })).toBe(
       'Email đã được đăng ký'
     );
-    expect(getErrorMessage(new Error('Network Error'))).toBe('Network Error');
+    expect(getErrorMessage({ message: 'Network Error', request: {} })).toBe('Không kết nối được máy chủ, vui lòng thử lại.');
+    expect(getErrorMessage(new Error('Lỗi khác'))).toBe('Lỗi khác');
     expect(getErrorMessage(null, 'Lỗi dự phòng')).toBe('Lỗi dự phòng');
   });
 });

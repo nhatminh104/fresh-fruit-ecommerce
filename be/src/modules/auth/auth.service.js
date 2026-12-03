@@ -140,7 +140,7 @@ export async function logout(refreshToken) {
 export async function requestPasswordReset(email) {
   const normalizedEmail = String(email || '').trim().toLowerCase();
   const user = await User.findOne({ email: normalizedEmail, status: 'active' });
-  const response = { message: 'If the email exists, a password reset link has been created.' };
+  const response = { message: 'Nếu email tồn tại, liên kết đặt lại mật khẩu đã được tạo.' };
   if (!user) return response;
 
   const token = crypto.randomBytes(32).toString('hex');
@@ -180,7 +180,7 @@ export async function resetPassword(payload = {}) {
   );
   await AuthSession.updateMany({ user: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
 
-  return { message: 'Password has been reset. Please sign in again.' };
+  return { message: 'Đã đặt lại mật khẩu. Vui lòng đăng nhập lại.' };
 }
 
 export async function logoutAll(userId) {
@@ -190,7 +190,7 @@ export async function logoutAll(userId) {
 
 export async function changePassword(userId, { currentPassword, newPassword }) {
   const user = await User.findById(userId).select('+password');
-  if (!user) throw new ApiError(404, 'User not found');
+  if (!user) throw new ApiError(404, 'Không tìm thấy người dùng');
   if (!(await verifyPassword(currentPassword, user.password))) {
     throw new ApiError(400, 'Mật khẩu hiện tại không đúng');
   }

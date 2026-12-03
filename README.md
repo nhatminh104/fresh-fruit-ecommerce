@@ -4,7 +4,7 @@ Nền tảng mua sắm trái cây tươi chạy thực tế trên MongoDB: React
 
 ## Mục tiêu
 
-Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng trái cây: từ duyệt sản phẩm, giỏ hàng, checkout, thanh toán đến quản lý đơn hàng, tồn kho, voucher và người dùng — với dữ liệu thật từ MongoDB, không dùng mock data.
+Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng trái cây: từ duyệt sản phẩm, giỏ hàng, checkout, thanh toán đến quản lý đơn hàng, tồn kho, voucher và người dùng — mọi màn hình đọc dữ liệu thật từ MongoDB; dữ liệu mẫu (khách, đơn, đánh giá) chỉ được tạo bởi các script seed ở mục Cài đặt.
 
 ## Chức năng User
 
@@ -19,7 +19,7 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 
 ## Chức năng Admin
 
-- Dashboard: KPI doanh thu/đơn/người dùng/sản phẩm, biểu đồ doanh thu 6 tháng, cơ cấu thanh toán, đơn theo trạng thái, top sản phẩm bán chạy, đơn gần đây, cảnh báo sắp hết hàng — tất cả aggregate từ MongoDB.
+- Dashboard: KPI doanh thu/đơn/khách hàng/sản phẩm đang bán, biểu đồ doanh thu 6 tháng, đơn theo trạng thái, cơ cấu thanh toán, top sản phẩm bán chạy, đánh giá mới nhất (duyệt nhanh), đơn gần đây, số đơn chờ xác nhận và sản phẩm sắp hết hàng — tất cả aggregate từ MongoDB.
 - Sản phẩm & danh mục: tìm kiếm, lọc, phân trang, thêm/sửa/ẩn-hiện.
 - Đơn hàng: tìm kiếm, lọc trạng thái/thanh toán, chuyển trạng thái theo quy tắc (`pending→confirmed→shipping→delivered`, hủy hoàn stock + voucher).
 - Người dùng: tìm kiếm, lọc vai trò/trạng thái, khóa-mở khóa, đổi vai trò; backend chặn tự hạ quyền và bảo vệ admin cuối cùng.
@@ -45,16 +45,14 @@ Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập 
 │   │                      # admin — mỗi module route/controller/service/model
 │   ├── src/middlewares/   # authMiddleware, errorHandler, notFound, rateLimit
 │   ├── src/config/        # database connection
-│   ├── seeds/             # seed danh mục/sản phẩm/voucher + tài khoản demo (idempotent)
-│   ├── scripts/           # check-syntax, fix ảnh sản phẩm, start-dev
-│   └── tests/             # node:test — auth, validation, commerce, business-logic
+│   ├── src/docs/          # đặc tả OpenAPI phục vụ Swagger UI tại /api/docs
+│   ├── seeds/             # seed cơ bản, dữ liệu demo, đơn lịch sử (idempotent) — xem seeds/README.md
+│   ├── scripts/           # check-syntax, start-dev, migrate inventory, cập nhật ảnh sản phẩm
+│   └── tests/             # node:test trên database *-test
 ├── fe/
 │   └── src/{pages,components,services,contexts,hooks,routes,layouts,constants,utils}
-├── docs/
-│   ├── API_DOCUMENTATION.md   # đặc tả REST API
-│   ├── DATABASE_DESIGN.md     # thiết kế schema & quan hệ
-│   ├── TESTING_GUIDE.md       # hướng dẫn kiểm thử
-│   └── PROJECT_GUIDELINES.md  # quy ước kiến trúc & code
+├── docs/adr/              # quyết định kiến trúc (tồn kho, replica set)
+├── GLOSSARY.md            # thuật ngữ nghiệp vụ
 ├── .github/workflows/ci.yml
 └── .env.example           # biến môi trường backend (copy thành .env ở root)
 ```
@@ -72,8 +70,15 @@ npm install
 npm --prefix fe install
 npm --prefix be install
 cp .env.example .env        # file .env đặt ở ROOT repo (backend tự đọc)
-npm --prefix be run seed    # danh mục + sản phẩm + voucher mẫu (idempotent)
+npm --prefix be run seed    # danh mục + sản phẩm + voucher mẫu + tài khoản admin/khách (idempotent)
 npm run dev                 # chạy cả FE (:5173) và BE (:5001) song song
+```
+
+Dữ liệu demo (tùy chọn, để các màn hình có nội dung):
+
+```bash
+npm --prefix be run seed:demo      # ~20 khách, địa chỉ, giỏ, wishlist, đơn đủ trạng thái, đánh giá
+npm --prefix be run seed:history   # ~55 đơn demo lùi ngày 6 tháng cho biểu đồ doanh thu (chạy sau seed:demo)
 ```
 
 ### MongoDB replica set
@@ -107,9 +112,9 @@ npm --prefix be run migrate:inventory -- --apply   # chuyển ngưỡng sang Pro
 ## Kiểm thử
 
 ```bash
-npm --prefix be test        # backend: node:test (50 tests — auth, giỏ hàng, đơn, voucher, payment, admin)
+npm --prefix be test        # backend: node:test (~100 test — auth, giỏ hàng, checkout, đơn, voucher, payment, admin, bảo mật HTTP)
 npm --prefix be run check   # syntax check toàn bộ backend
-npm --prefix fe test        # frontend: vitest
+npm --prefix fe test        # frontend: vitest (tiện ích giỏ hàng, giảm giá, biểu đồ)
 npm --prefix fe run lint    # eslint
 npm --prefix fe run build   # production build
 ```
@@ -125,9 +130,15 @@ npm --prefix fe run build   # production build
 - Admin đăng nhập tại `/admin-login` — cổng riêng; backend từ chối đăng nhập sai cổng.
 - API `/api/admin/*` yêu cầu role `admin`; API giỏ hàng/đơn/payment/wishlist/review/address yêu cầu role `customer`.
 
+## Quy ước
+
+- Chữ hiển thị cho người dùng (giao diện, thông báo lỗi trả về từ API) bằng tiếng Việt; thuật ngữ theo [`GLOSSARY.md`](GLOSSARY.md).
+- Màn hình chỉ hiển thị dữ liệu thật từ API, không viết cứng số liệu hay nội dung giả.
+- Test backend chỉ chạy trên database có hậu tố `-test` (`be/tests/helpers/db.js`), không bao giờ đụng database dev.
+- Quyết định kiến trúc ghi ở `docs/adr/`: [tồn kho chỉ nằm ở Product](docs/adr/0001-ton-kho-chi-nam-o-product.md), [bắt buộc replica set](docs/adr/0002-bat-buoc-mongodb-replica-set.md).
+
 ## Tài liệu liên quan
 
-- [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md) — danh sách endpoint, request/response; thử trực tiếp qua Swagger UI tại `http://localhost:5001/api/docs`
-- [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) — schema collections, index, quan hệ
-- [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md) — kịch bản kiểm thử thủ công
-- [`docs/PROJECT_GUIDELINES.md`](docs/PROJECT_GUIDELINES.md) — quy ước kiến trúc & code
+- **API:** Swagger UI tại `http://localhost:5001/api/docs` (đặc tả ở `be/src/docs/openapi.js`).
+- **Schema:** các model Mongoose trong `be/src/modules/*/*.model.js`.
+- **Dữ liệu mẫu:** [`be/seeds/README.md`](be/seeds/README.md).

@@ -10,7 +10,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { cancelOrder } from '../orders/order.service.js';
 
 const id = (value, label = 'Id') => {
-  if (!mongoose.isValidObjectId(value)) throw new ApiError(400, `${label} is invalid`);
+  if (!mongoose.isValidObjectId(value)) throw new ApiError(400, `${label} không hợp lệ`);
   return value;
 };
 
@@ -32,8 +32,8 @@ const toUpdate = (source, fields) => {
 };
 
 const findOr404 = async (Model, value, label) => {
-  const item = await Model.findById(id(value, `${label} id`)).lean();
-  if (!item) throw new ApiError(404, `${label} not found`);
+  const item = await Model.findById(id(value, `Mã ${label}`)).lean();
+  if (!item) throw new ApiError(404, `Không tìm thấy ${label}`);
   return item;
 };
 
@@ -104,7 +104,7 @@ export async function dashboard() {
 }
 
 export const listProducts = () => Product.find().populate('category', 'name slug').sort({ createdAt: -1 }).lean();
-export const getProduct = (productId) => findOr404(Product, productId, 'Product');
+export const getProduct = (productId) => findOr404(Product, productId, 'sản phẩm');
 async function assertCategoryExists(categoryId) {
   if (categoryId === undefined || categoryId === null || categoryId === '') return;
   if (!mongoose.isValidObjectId(categoryId)) throw new ApiError(400, 'Danh mục không hợp lệ');
@@ -125,8 +125,8 @@ export async function createProduct(payload) {
 export async function updateProduct(productId, payload) {
   if (payload.stock !== undefined) throw new ApiError(400, 'Dùng màn hình Tồn kho để điều chỉnh số lượng');
   await assertCategoryExists(payload.category);
-  const product = await Product.findByIdAndUpdate(id(productId, 'Product id'), toUpdate(payload, ['name', 'slug', 'description', 'category', 'price', 'originalPrice', 'unit', 'origin', 'images', 'isFeatured', 'isActive']), { new: true, runValidators: true });
-  if (!product) throw new ApiError(404, 'Product not found');
+  const product = await Product.findByIdAndUpdate(id(productId, 'Mã sản phẩm'), toUpdate(payload, ['name', 'slug', 'description', 'category', 'price', 'originalPrice', 'unit', 'origin', 'images', 'isFeatured', 'isActive']), { new: true, runValidators: true });
+  if (!product) throw new ApiError(404, 'Không tìm thấy sản phẩm');
   return product;
 }
 export async function archiveProduct(productId) {
@@ -134,32 +134,32 @@ export async function archiveProduct(productId) {
 }
 
 export const listCategories = () => Category.find().sort({ name: 1 }).lean();
-export const getCategory = (categoryId) => findOr404(Category, categoryId, 'Category');
+export const getCategory = (categoryId) => findOr404(Category, categoryId, 'danh mục');
 export async function createCategory(payload) { return Category.create(pick(payload, ['name', 'slug', 'description', 'image', 'isActive'])); }
 export async function updateCategory(categoryId, payload) {
-  const category = await Category.findByIdAndUpdate(id(categoryId, 'Category id'), toUpdate(payload, ['name', 'slug', 'description', 'image', 'isActive']), { new: true, runValidators: true });
-  if (!category) throw new ApiError(404, 'Category not found');
+  const category = await Category.findByIdAndUpdate(id(categoryId, 'Mã danh mục'), toUpdate(payload, ['name', 'slug', 'description', 'image', 'isActive']), { new: true, runValidators: true });
+  if (!category) throw new ApiError(404, 'Không tìm thấy danh mục');
   return category;
 }
 export async function archiveCategory(categoryId) { return updateCategory(categoryId, { isActive: false }); }
 
 export const listOrders = () => Order.find().populate('user', 'fullName email').sort({ createdAt: -1 }).lean();
-export async function getOrder(orderId) { const order = await Order.findById(id(orderId, 'Order id')).populate('user', 'fullName email').lean(); if (!order) throw new ApiError(404, 'Order not found'); return order; }
+export async function getOrder(orderId) { const order = await Order.findById(id(orderId, 'Mã đơn hàng')).populate('user', 'fullName email').lean(); if (!order) throw new ApiError(404, 'Không tìm thấy đơn hàng'); return order; }
 // Đổi Trạng thái đơn có điều kiện trên trạng thái hiện tại (compare-and-swap) trong một transaction:
 // nếu khách vừa hủy đơn, admin không thể "hồi sinh" đơn đó.
 export async function updateOrder(orderId, status) {
-  id(orderId, 'Order id');
+  id(orderId, 'Mã đơn hàng');
   if (status === 'cancelled') return cancelOrder({ orderId });
   const fromStatuses = Object.keys(Order.allowedTransitions).filter((from) => Order.allowedTransitions[from].includes(status));
-  if (!fromStatuses.length) throw new ApiError(400, 'Invalid order status transition');
+  if (!fromStatuses.length) throw new ApiError(400, 'Không thể chuyển đơn hàng sang trạng thái này');
 
   const session = await mongoose.startSession();
   try {
     let updated;
     await session.withTransaction(async () => {
       const current = await Order.findById(orderId).session(session).lean();
-      if (!current) throw new ApiError(404, 'Order not found');
-      if (!fromStatuses.includes(current.status)) throw new ApiError(400, 'Invalid order status transition');
+      if (!current) throw new ApiError(404, 'Không tìm thấy đơn hàng');
+      if (!fromStatuses.includes(current.status)) throw new ApiError(400, 'Không thể chuyển đơn hàng sang trạng thái này');
 
       const codDelivered = status === 'delivered' && current.paymentMethod === 'cod';
       updated = await Order.findOneAndUpdate(
@@ -185,14 +185,14 @@ export async function updateOrder(orderId, status) {
 }
 
 export const listUsers = () => User.find().sort({ createdAt: -1 }).lean();
-export async function getUser(userId) { const user = await User.findById(id(userId, 'User id')).lean(); if (!user) throw new ApiError(404, 'User not found'); return user; }
+export async function getUser(userId) { const user = await User.findById(id(userId, 'Mã người dùng')).lean(); if (!user) throw new ApiError(404, 'Không tìm thấy người dùng'); return user; }
 export async function updateUser(userId, payload, actorId) {
   const set = pick(payload, ['fullName', 'phone', 'role', 'status']);
   if (actorId && String(userId) === String(actorId) && (set.role !== undefined || set.status !== undefined)) {
     throw new ApiError(400, 'Không thể tự thay đổi vai trò hoặc trạng thái tài khoản của chính mình');
   }
-  const target = await User.findById(id(userId, 'User id')).lean();
-  if (!target) throw new ApiError(404, 'User not found');
+  const target = await User.findById(id(userId, 'Mã người dùng')).lean();
+  if (!target) throw new ApiError(404, 'Không tìm thấy người dùng');
   const demotesAdmin =
     (set.role !== undefined && set.role !== 'admin') ||
     (set.status !== undefined && set.status !== 'active');
@@ -206,8 +206,8 @@ export async function updateUser(userId, payload, actorId) {
       throw new ApiError(400, 'Không thể hạ quyền hoặc vô hiệu hóa quản trị viên đang hoạt động cuối cùng');
     }
   }
-  const user = await User.findByIdAndUpdate(id(userId, 'User id'), { $set: set }, { new: true, runValidators: true });
-  if (!user) throw new ApiError(404, 'User not found');
+  const user = await User.findByIdAndUpdate(id(userId, 'Mã người dùng'), { $set: set }, { new: true, runValidators: true });
+  if (!user) throw new ApiError(404, 'Không tìm thấy người dùng');
   return user;
 }
 
@@ -221,14 +221,14 @@ const parseBoolean = (value) => {
 export async function updateReview(reviewId, isApproved) {
   const approved = parseBoolean(isApproved);
   if (approved === undefined) throw new ApiError(400, 'Trạng thái duyệt phải là true hoặc false');
-  const review = await Review.findByIdAndUpdate(id(reviewId, 'Review id'), { $set: { isApproved: approved } }, { new: true });
-  if (!review) throw new ApiError(404, 'Review not found');
+  const review = await Review.findByIdAndUpdate(id(reviewId, 'Mã đánh giá'), { $set: { isApproved: approved } }, { new: true });
+  if (!review) throw new ApiError(404, 'Không tìm thấy đánh giá');
   return review;
 }
-export async function deleteReview(reviewId) { const result = await Review.findByIdAndDelete(id(reviewId, 'Review id')); if (!result) throw new ApiError(404, 'Review not found'); return { deleted: true }; }
+export async function deleteReview(reviewId) { const result = await Review.findByIdAndDelete(id(reviewId, 'Mã đánh giá')); if (!result) throw new ApiError(404, 'Không tìm thấy đánh giá'); return { deleted: true }; }
 
 export const listVouchers = () => Voucher.find().sort({ createdAt: -1 }).lean();
-export const getVoucher = (voucherId) => findOr404(Voucher, voucherId, 'Voucher');
+export const getVoucher = (voucherId) => findOr404(Voucher, voucherId, 'voucher');
 export async function createVoucher(payload) { return Voucher.create(pick(payload, ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'isActive'])); }
 // Validator của schema dựa vào this.startDate / this.discountType nên không chạy đúng khi update;
 // kiểm tra lại trên dữ liệu sau khi gộp.
@@ -242,16 +242,16 @@ function assertVoucherRules(voucher) {
 }
 
 export async function updateVoucher(voucherId, payload) {
-  const existing = await Voucher.findById(id(voucherId, 'Voucher id')).lean();
-  if (!existing) throw new ApiError(404, 'Voucher not found');
+  const existing = await Voucher.findById(id(voucherId, 'Mã voucher')).lean();
+  if (!existing) throw new ApiError(404, 'Không tìm thấy voucher');
   assertVoucherRules({ ...existing, ...pick(payload, ['discountType', 'discountValue', 'startDate', 'endDate']) });
   if (payload.usageLimit !== undefined && !isEmpty(payload.usageLimit)) {
     const limit = Number(payload.usageLimit);
     if (!Number.isInteger(limit) || limit < 1) throw new ApiError(400, 'Giới hạn lượt dùng phải là số nguyên >= 1');
     if (limit < (existing.usedCount || 0)) throw new ApiError(400, `Không thể giảm giới hạn xuống dưới số lượt đã dùng (${existing.usedCount})`);
   }
-  const voucher = await Voucher.findByIdAndUpdate(id(voucherId, 'Voucher id'), toUpdate(payload, ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'isActive']), { new: true, runValidators: true });
-  if (!voucher) throw new ApiError(404, 'Voucher not found');
+  const voucher = await Voucher.findByIdAndUpdate(id(voucherId, 'Mã voucher'), toUpdate(payload, ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'isActive']), { new: true, runValidators: true });
+  if (!voucher) throw new ApiError(404, 'Không tìm thấy voucher');
   return voucher;
 }
 export async function archiveVoucher(voucherId) { return updateVoucher(voucherId, { isActive: false }); }
@@ -270,7 +270,7 @@ export async function listInventory() {
 // Điều chỉnh tồn kho: cộng (nhập) hoặc trừ (xuất) một lượng, không bao giờ ghi đè con số,
 // để không đè lên phần đơn hàng vừa trừ cùng lúc (ADR 0001).
 export async function adjustStock(productId, { adjustment, lowStockAt } = {}) {
-  id(productId, 'Product id');
+  id(productId, 'Mã sản phẩm');
   const delta = adjustment === undefined || adjustment === '' ? 0 : Number(adjustment);
   if (!Number.isInteger(delta)) throw new ApiError(400, 'Lượng điều chỉnh phải là số nguyên');
   if (delta === 0 && lowStockAt === undefined) throw new ApiError(400, 'Không có thay đổi tồn kho');
@@ -283,7 +283,7 @@ export async function adjustStock(productId, { adjustment, lowStockAt } = {}) {
   const product = await Product.findOneAndUpdate(filter, update, { new: true, runValidators: true }).select({ name: 1, stock: 1, unit: 1, isActive: 1, lowStockAt: 1, images: { $slice: 1 } }).lean();
   if (!product) {
     const exists = await Product.exists({ _id: productId });
-    if (!exists) throw new ApiError(404, 'Product not found');
+    if (!exists) throw new ApiError(404, 'Không tìm thấy sản phẩm');
     throw new ApiError(409, 'Không thể xuất nhiều hơn số lượng đang tồn kho');
   }
   return toInventoryItem(product);
