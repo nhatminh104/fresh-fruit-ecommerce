@@ -6,7 +6,7 @@ const fields = [
     key: 'slug',
     label: 'Slug',
     required: true,
-    placeholder: 'vi-du:-trai-cay-nhiet-doi',
+    placeholder: 'trai-cay-nhiet-doi',
     helpText: 'Chữ thường, gạch ngang, không dấu.',
   },
   { key: 'description', label: 'Mô tả', type: 'textarea' },

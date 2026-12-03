@@ -5,7 +5,6 @@ import Input from '../common/Input';
 import Button from '../common/Button';
 import Loading from '../common/Loading';
 import ErrorMessage from '../common/ErrorMessage';
-import api from '../../services/api';
 import * as adminService from '../../services/adminService';
 import { getErrorMessage } from '../../utils/errorMessage';
 import ProductImage from '../common/ProductImage';
@@ -128,21 +127,23 @@ export default function EntityForm({ title, resource, fields, initial = {}, toPa
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     if (!isEdit) return undefined;
     let active = true;
-    api
-      .get(`/admin/${resource}/${id}`)
-      .then((response) => {
+    adminService
+      .getAdmin(resource, id)
+      .then((item) => {
         if (!active) return;
-        const item = response.data.data;
         const next = {};
         for (const field of fields)
           next[field.key] = field.toForm ? field.toForm(item[field.key], item) : item[field.key];
         setForm(next);
       })
-      .catch((requestError) => setError(getErrorMessage(requestError, 'Không thể tải dữ liệu.')))
+      .catch((requestError) => {
+        if (active) setLoadError(getErrorMessage(requestError, 'Không thể tải dữ liệu.'));
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -175,6 +176,17 @@ export default function EntityForm({ title, resource, fields, initial = {}, toPa
     return (
       <PageContainer>
         <Loading />
+      </PageContainer>
+    );
+
+  // Không hiện form khi tải dữ liệu cũ thất bại, tránh lưu đè bằng giá trị mặc định.
+  if (loadError)
+    return (
+      <PageContainer>
+        <ErrorMessage message={loadError} />
+        <Button type="button" variant="secondary" className="mt-4" onClick={() => navigate(`/admin/${resource}`)}>
+          Quay lại danh sách
+        </Button>
       </PageContainer>
     );
 

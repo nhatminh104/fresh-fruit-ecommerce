@@ -153,10 +153,11 @@ export async function requestPasswordReset(email) {
     }
   );
 
-  if (process.env.NODE_ENV !== 'production') {
+  // Chưa có dịch vụ email: chỉ khi chạy dev (NODE_ENV=development đặt rõ ràng) mới trả token
+  // để test luồng đặt lại. Mọi môi trường khác không bao giờ lộ token.
+  if (process.env.NODE_ENV === 'development') {
     response.resetToken = token;
     response.expiresInMinutes = RESET_TOKEN_TTL_MS / 60000;
-    console.info(`[auth] Password reset token for ${normalizedEmail}: ${token}`);
   }
   return response;
 }

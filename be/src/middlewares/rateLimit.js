@@ -1,15 +1,18 @@
-const buckets = new Map();
-
-function sweep(now) {
-  if (buckets.size < 10000) return;
-  for (const [key, bucket] of buckets) {
-    if (now - bucket.resetAt > 0) buckets.delete(key);
-  }
-}
-
+// Rate limit trong bộ nhớ, cửa sổ cố định. Mỗi limiter có bộ đếm riêng,
+// nên vượt giới hạn đăng nhập không chặn luôn đặt đơn hay thanh toán.
+// Khi chạy sau reverse proxy, đặt TRUST_PROXY để req.ip là IP thật của người dùng.
 export function rateLimit({ windowMs = 15 * 60 * 1000, max = 30, message = 'Quá nhiều yêu cầu, vui lòng thử lại sau' } = {}) {
+  const buckets = new Map();
+
+  const sweep = (now) => {
+    if (buckets.size < 10000) return;
+    for (const [key, bucket] of buckets) {
+      if (now > bucket.resetAt) buckets.delete(key);
+    }
+  };
+
   return (req, res, next) => {
-    const key = `${req.ip || req.socket?.remoteAddress || 'unknown'}`;
+    const key = req.ip || req.socket?.remoteAddress || 'unknown';
     const now = Date.now();
     sweep(now);
     let bucket = buckets.get(key);

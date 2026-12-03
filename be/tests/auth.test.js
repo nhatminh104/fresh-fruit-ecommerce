@@ -160,3 +160,16 @@ test('error handler maps common mongoose errors to safe API responses', () => {
   assert.equal(response.statusCode, 400);
   assert.match(response.body.message, /Invalid/);
 });
+
+test('error handler không trả chi tiết lỗi 500 cho client', () => {
+  const response = { status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    errorHandler(new Error('MongoServerError: secret internals'), {}, response, () => {});
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(response.statusCode, 500);
+  assert.doesNotMatch(response.body.message, /MongoServerError|secret/);
+});

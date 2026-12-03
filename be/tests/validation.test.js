@@ -67,3 +67,20 @@ test('rate limiter blocks requests over the limit and resets after the window', 
   limiter(req, res(), next);
   assert.equal(nextCalls, 3);
 });
+
+test('mỗi rate limiter có bộ đếm riêng cho cùng một IP', () => {
+  const loginLimiter = rateLimit({ windowMs: 60000, max: 1 });
+  const orderLimiter = rateLimit({ windowMs: 60000, max: 1 });
+  const res = () => ({ status(code) { this.code = code; return this; }, json() { return this; }, set() { return this; } });
+  const req = { ip: '127.0.0.10' };
+  let nextCalls = 0;
+  const next = () => { nextCalls += 1; };
+
+  loginLimiter(req, res(), next);
+  const blocked = res();
+  loginLimiter(req, blocked, next);
+  assert.equal(blocked.code, 429);
+
+  orderLimiter(req, res(), next);
+  assert.equal(nextCalls, 2, 'đặt đơn không bị chặn vì đăng nhập vượt giới hạn');
+});
