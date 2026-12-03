@@ -7,6 +7,7 @@ import Cart from '../carts/cart.model.js';
 import Payment from '../payments/payment.model.js';
 import Address from '../addresses/address.model.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { assertVoucherUsable, priceOrder } from './pricing.js';
 
 const addressFields = ['recipientName', 'phone', 'province', 'district', 'ward', 'streetAddress'];
 
@@ -128,20 +129,13 @@ async function placeOrder(input, idempotencyKey, session) {
 
   const subtotal = orderItems.reduce((sum, item) => sum + item.subtotal, 0);
 
-  let discountAmount = 0;
   let voucher;
   if (voucherCode) {
-    voucher = await Voucher.findOne({ code: String(voucherCode).toUpperCase(), isActive: true }).session(session);
-    const now = new Date();
-    if (!voucher || now < voucher.startDate || now > voucher.endDate || subtotal < voucher.minOrderValue || (voucher.usageLimit && voucher.usedCount >= voucher.usageLimit)) {
-      throw new ApiError(400, 'Mã giảm giá không hợp lệ hoặc không còn khả dụng');
-    }
-    discountAmount = voucher.discountType === 'percent' ? (subtotal * voucher.discountValue) / 100 : voucher.discountValue;
-    if (voucher.maxDiscount) discountAmount = Math.min(discountAmount, voucher.maxDiscount);
-    discountAmount = Math.min(discountAmount, subtotal);
+    voucher = await Voucher.findOne({ code: String(voucherCode).trim().toUpperCase(), isActive: true }).session(session);
+    assertVoucherUsable(voucher, subtotal);
   }
+  const { discountAmount, shippingFee, totalAmount } = priceOrder(subtotal, voucher);
 
-  const shippingFee = subtotal >= 500000 ? 0 : 30000;
   await reserveStock(orderItems, session);
 
   if (voucher) {
@@ -164,7 +158,7 @@ async function placeOrder(input, idempotencyKey, session) {
     subtotal,
     discountAmount,
     shippingFee,
-    totalAmount: Math.max(0, subtotal - discountAmount + shippingFee),
+    totalAmount,
     voucher: voucher?._id,
     paymentMethod,
     note

@@ -184,3 +184,56 @@ test('admin chuyển trạng thái sai thứ tự bị từ chối; giao COD đ�
   assert.equal(saved.paymentStatus, 'paid');
   assert.equal((await as(admin).patch(`/admin/orders/${order._id}`, { status: 'cancelled' })).status, 400);
 });
+
+const day = 86400000;
+const voucherData = (extra) => ({ discountType: 'percent', discountValue: 10, startDate: new Date(Date.now() - day), endDate: new Date(Date.now() + day), ...extra });
+
+test('trang voucher công khai chỉ hiện voucher đang dùng được', async () => {
+  await Voucher.create([
+    voucherData({ code: 'DANGDUNG', usageLimit: 10, usedCount: 2 }),
+    voucherData({ code: 'KHONGGIOIHAN' }),
+    voucherData({ code: 'HETHAN', startDate: new Date(Date.now() - 3 * day), endDate: new Date(Date.now() - day) }),
+    voucherData({ code: 'CHUABATDAU', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 2 * day) }),
+    voucherData({ code: 'HETLUOT', usageLimit: 5, usedCount: 5 }),
+    voucherData({ code: 'DATAT', isActive: false })
+  ]);
+  const res = await api.request('GET', '/vouchers');
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.data.map((voucher) => voucher.code).sort(), ['DANGDUNG', 'KHONGGIOIHAN']);
+});
+
+test('kiểm tra voucher cho giỏ dùng đúng luật tạo đơn và làm tròn tiền giảm', async () => {
+  const me = as(customer);
+  await Product.updateOne({ _id: product._id }, { $set: { price: 33333 } });
+  await me.post('/carts/items', { product: String(product._id), quantity: 1 });
+  await Voucher.create(voucherData({ code: 'GIAM15', discountValue: 15 }));
+
+  const quote = await me.post('/vouchers/quote', { code: ' giam15 ' });
+  assert.equal(quote.status, 200, JSON.stringify(quote.body));
+  assert.equal(quote.body.data.subtotal, 33333);
+  assert.equal(quote.body.data.discountAmount, 5000, '15% của 33.333 = 4.999,95 → làm tròn 5.000');
+  assert.equal(quote.body.data.shippingFee, 30000);
+  assert.equal(quote.body.data.totalAmount, 33333 - 5000 + 30000);
+
+  const addressId = await addressFor(customer);
+  const order = (await me.post('/orders', { addressId, paymentMethod: 'cod', voucherCode: 'GIAM15' })).body.data;
+  assert.equal(order.discountAmount, quote.body.data.discountAmount);
+  assert.equal(order.totalAmount, quote.body.data.totalAmount);
+});
+
+test('kiểm tra voucher: báo đơn tối thiểu, mã sai, giỏ rỗng, và chặn admin/khách chưa đăng nhập', async () => {
+  const me = as(customer);
+  await Voucher.create(voucherData({ code: 'TOITHIEU', minOrderValue: 1000000 }));
+  assert.equal((await me.post('/vouchers/quote', { code: 'TOITHIEU' })).status, 400, 'giỏ rỗng');
+
+  await me.post('/carts/items', { product: String(product._id), quantity: 1 });
+  const minOrder = await me.post('/vouchers/quote', { code: 'TOITHIEU' });
+  assert.equal(minOrder.status, 400);
+  assert.match(minOrder.body.message, /tối thiểu/);
+  assert.equal((await me.post('/vouchers/quote', { code: 'KHONGCO' })).status, 400);
+  assert.equal((await me.post('/vouchers/quote', {})).status, 400);
+
+  const admin = await createUserWithToken('admin');
+  assert.equal((await as(admin).post('/vouchers/quote', { code: 'TOITHIEU' })).status, 403);
+  assert.equal((await api.request('POST', '/vouchers/quote', { body: { code: 'TOITHIEU' } })).status, 401);
+});
