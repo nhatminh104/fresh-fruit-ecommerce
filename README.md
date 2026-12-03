@@ -34,7 +34,7 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 | Backend | Node.js, Express, Mongoose (MongoDB), JWT HS256 tự cài, scrypt hash mật khẩu, rate limit in-memory |
 | Database | MongoDB — 12 collections: users, auth_sessions, products, categories, carts, orders, payments, vouchers, wishlists, reviews, addresses, inventories |
 
-Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập trung qua `asyncHandler` + `ApiError` + `errorHandler`. Tạo/hủy đơn dùng MongoDB transaction khi có replica set, fallback tuần tự an toàn trên standalone.
+Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập trung qua `asyncHandler` + `ApiError` + `errorHandler`. Tạo/hủy đơn và thanh toán chạy trong MongoDB transaction, nên MongoDB bắt buộc chạy dạng replica set ([ADR 0002](docs/adr/0002-bat-buoc-mongodb-replica-set.md)).
 
 ## Cấu trúc thư mục
 
@@ -62,7 +62,7 @@ Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập 
 ## Yêu cầu môi trường
 
 - Node.js 18+
-- MongoDB chạy local hoặc URI riêng
+- MongoDB 7+ chạy dạng **replica set** (một node là đủ), local hoặc URI riêng
 - Không cần tài khoản dịch vụ ngoài — thanh toán online là mock nội bộ
 
 ## Cài đặt
@@ -75,6 +75,25 @@ cp .env.example .env        # file .env đặt ở ROOT repo (backend tự đọ
 npm --prefix be run seed    # danh mục + sản phẩm + voucher mẫu (idempotent)
 npm run dev                 # chạy cả FE (:5173) và BE (:5001) song song
 ```
+
+### MongoDB replica set
+
+Backend từ chối khởi động nếu MongoDB là standalone. Bật replica set một node:
+
+- **MongoDB cài như Windows service:** thêm vào `mongod.cfg` (cần quyền admin), rồi khởi động lại service `MongoDB`:
+  ```yaml
+  replication:
+    replSetName: rs0
+  ```
+- **Docker:** `docker run -d --name mongo -p 27017:27017 mongo:8 --replSet rs0`
+
+Sau đó khởi tạo một lần (mongosh):
+
+```js
+rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })
+```
+
+Và dùng `MONGODB_URI=mongodb://127.0.0.1:27017/fresh-fruit?replicaSet=rs0`.
 
 ## Kiểm thử
 

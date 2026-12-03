@@ -25,10 +25,10 @@ import { createPayment } from '../src/modules/payments/payment.service.js';
 import { updateProfile } from '../src/modules/users/user.service.js';
 import { logoutAll, changePassword } from '../src/modules/auth/auth.service.js';
 import { hashPassword, verifyPassword } from '../src/utils/password.js';
+import { testDatabaseUri } from './helpers/db.js';
 
 // Dùng database riêng để tránh xung đột khi node --test chạy song song nhiều file test.
-const baseUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/fresh-fruit-test';
-const MONGODB_URI = baseUri.replace(/\/[^/?]+(\?|$)/, '/fresh-fruit-test-flow$1');
+const MONGODB_URI = testDatabaseUri('fresh-fruit-test-flow');
 
 const validAddress = {
   recipientName: 'Nguyễn Văn A',
