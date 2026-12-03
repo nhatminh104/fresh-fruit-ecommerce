@@ -115,3 +115,72 @@ test('sổ địa chỉ luôn chỉ có một địa chỉ mặc định', async
   await Promise.all([addressFor(customer, { isDefault: true }), addressFor(customer, { isDefault: true })]);
   assert.equal(await Address.countDocuments({ user: customer.user._id, isDefault: true }), 1);
 });
+
+async function placeOrder(user, { paymentMethod = 'cod', quantity = 1 } = {}) {
+  const me = as(user);
+  await me.post('/carts/items', { product: String(product._id), quantity });
+  const addressId = await addressFor(user);
+  const res = await me.post('/orders', { addressId, paymentMethod });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  return res.body.data;
+}
+
+test('khách không hủy được đơn đã thanh toán; admin hủy được và đơn chuyển đã hoàn tiền', async () => {
+  const admin = await createUserWithToken('admin');
+  const order = await placeOrder(customer, { paymentMethod: 'mock' });
+  assert.equal((await as(customer).post('/payments', { orderId: order._id, method: 'mock' })).status, 201);
+
+  const byCustomer = await as(customer).post(`/orders/${order._id}/cancel`);
+  assert.equal(byCustomer.status, 400);
+  assert.equal((await Order.findById(order._id).lean()).status, 'confirmed');
+
+  const byAdmin = await as(admin).patch(`/admin/orders/${order._id}`, { status: 'cancelled' });
+  assert.equal(byAdmin.status, 200);
+  const saved = await Order.findById(order._id).lean();
+  assert.equal(saved.status, 'cancelled');
+  assert.equal(saved.paymentStatus, 'refunded');
+  assert.equal((await Product.findById(product._id).lean()).stock, 10, 'hoàn tồn kho');
+});
+
+test('khách hủy đơn chưa thanh toán: hoàn tồn kho', async () => {
+  const order = await placeOrder(customer, { quantity: 3 });
+  const res = await as(customer).post(`/orders/${order._id}/cancel`);
+  assert.equal(res.status, 200);
+  assert.equal((await Product.findById(product._id).lean()).stock, 10);
+});
+
+test('khách hủy và admin xác nhận cùng lúc: không hồi sinh đơn đã hủy, kho hoàn đúng một lần', async () => {
+  const admin = await createUserWithToken('admin');
+  for (let round = 0; round < 5; round += 1) {
+    await Product.updateOne({ _id: product._id }, { $set: { stock: 10 } });
+    const order = await placeOrder(customer, { quantity: 2 });
+    const [cancel, confirm] = await Promise.all([
+      as(customer).post(`/orders/${order._id}/cancel`),
+      as(admin).patch(`/admin/orders/${order._id}`, { status: 'confirmed' })
+    ]);
+    const saved = await Order.findById(order._id).lean();
+    const stock = (await Product.findById(product._id).lean()).stock;
+    // Thứ tự hợp lệ: (hủy → xác nhận bị từ chối) hoặc (xác nhận → hủy đơn đã xác nhận) hoặc (xác nhận, hủy thua).
+    // Bất biến: khách hủy thành công thì đơn cuối cùng là đã hủy và kho hoàn đúng một lần.
+    if (cancel.status === 200) {
+      assert.equal(saved.status, 'cancelled', `vòng ${round}: đơn đã hủy không được hồi sinh`);
+      assert.equal(stock, 10, `vòng ${round}: kho hoàn đúng một lần`);
+    } else {
+      assert.equal(confirm.status, 200, `vòng ${round}`);
+      assert.equal(saved.status, 'confirmed');
+      assert.equal(stock, 8);
+    }
+  }
+});
+
+test('admin chuyển trạng thái sai thứ tự bị từ chối; giao COD đánh dấu đã thanh toán', async () => {
+  const admin = await createUserWithToken('admin');
+  const order = await placeOrder(customer);
+  assert.equal((await as(admin).patch(`/admin/orders/${order._id}`, { status: 'delivered' })).status, 400);
+  for (const status of ['confirmed', 'shipping', 'delivered']) {
+    assert.equal((await as(admin).patch(`/admin/orders/${order._id}`, { status })).status, 200, status);
+  }
+  const saved = await Order.findById(order._id).lean();
+  assert.equal(saved.paymentStatus, 'paid');
+  assert.equal((await as(admin).patch(`/admin/orders/${order._id}`, { status: 'cancelled' })).status, 400);
+});

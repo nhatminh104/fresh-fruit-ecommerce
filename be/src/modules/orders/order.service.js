@@ -156,7 +156,7 @@ async function placeOrder(input, idempotencyKey, session) {
   }
 
   const [createdOrder] = await Order.create([{
-    orderCode: `FF-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+    orderCode: `FF-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
     user,
     ...(idempotencyKey ? { idempotencyKey } : {}),
     items: orderItems,
@@ -191,9 +191,14 @@ export async function cancelOrder({ userId, orderId }) {
       if (!['pending', 'confirmed'].includes(existing.status)) {
         throw new ApiError(400, 'Đơn hàng ở trạng thái hiện tại không thể hủy');
       }
+      // Khách chỉ hủy được đơn chưa thanh toán; đơn đã thanh toán chỉ admin hủy (GLOSSARY: Hủy đơn).
+      const byCustomer = Boolean(userId);
+      if (byCustomer && existing.paymentStatus === 'paid') {
+        throw new ApiError(400, 'Đơn hàng đã thanh toán, vui lòng liên hệ cửa hàng để hủy');
+      }
 
       const order = await Order.findOneAndUpdate(
-        { _id: orderId, status: { $in: ['pending', 'confirmed'] } },
+        { _id: orderId, status: { $in: ['pending', 'confirmed'] }, ...(byCustomer ? { paymentStatus: { $ne: 'paid' } } : {}) },
         {
           $set: {
             status: 'cancelled',
@@ -205,7 +210,7 @@ export async function cancelOrder({ userId, orderId }) {
         { session, new: true }
       );
       if (!order) {
-        throw new ApiError(400, 'Đơn hàng đã được hủy trước đó');
+        throw new ApiError(409, 'Đơn hàng vừa thay đổi trạng thái, vui lòng tải lại');
       }
 
       await releaseStock(order.items, session);

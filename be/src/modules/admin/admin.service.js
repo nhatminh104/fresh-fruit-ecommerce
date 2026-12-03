@@ -135,28 +135,43 @@ export async function archiveCategory(categoryId) { return updateCategory(catego
 
 export const listOrders = () => Order.find().populate('user', 'fullName email').sort({ createdAt: -1 }).lean();
 export async function getOrder(orderId) { const order = await Order.findById(id(orderId, 'Order id')).populate('user', 'fullName email').lean(); if (!order) throw new ApiError(404, 'Order not found'); return order; }
+// Đổi Trạng thái đơn có điều kiện trên trạng thái hiện tại (compare-and-swap) trong một transaction:
+// nếu khách vừa hủy đơn, admin không thể "hồi sinh" đơn đó.
 export async function updateOrder(orderId, status) {
+  id(orderId, 'Order id');
   if (status === 'cancelled') return cancelOrder({ orderId });
-  const order = await Order.findById(id(orderId, 'Order id'));
-  if (!order) throw new ApiError(404, 'Order not found');
-  if (!Object.keys(Order.allowedTransitions).includes(status) || !Order.allowedTransitions[order.status].includes(status)) throw new ApiError(400, 'Invalid order status transition');
-  order.status = status;
-  if (status === 'delivered' && order.paymentMethod === 'cod') {
-    order.paymentStatus = 'paid';
-    await order.save();
-    // COD có thể chưa từng tạo Payment doc -> upsert để Order/Payment luôn nhất quán
-    await Payment.findOneAndUpdate(
-      { order: order._id },
-      {
-        $set: { status: 'paid' },
-        $setOnInsert: { order: order._id, method: 'cod', amount: order.totalAmount }
-      },
-      { upsert: true, new: true }
-    );
-  } else {
-    await order.save();
+  const fromStatuses = Object.keys(Order.allowedTransitions).filter((from) => Order.allowedTransitions[from].includes(status));
+  if (!fromStatuses.length) throw new ApiError(400, 'Invalid order status transition');
+
+  const session = await mongoose.startSession();
+  try {
+    let updated;
+    await session.withTransaction(async () => {
+      const current = await Order.findById(orderId).session(session).lean();
+      if (!current) throw new ApiError(404, 'Order not found');
+      if (!fromStatuses.includes(current.status)) throw new ApiError(400, 'Invalid order status transition');
+
+      const codDelivered = status === 'delivered' && current.paymentMethod === 'cod';
+      updated = await Order.findOneAndUpdate(
+        { _id: orderId, status: current.status },
+        { $set: { status, ...(codDelivered ? { paymentStatus: 'paid' } : {}) } },
+        { new: true, session }
+      );
+      if (!updated) throw new ApiError(409, 'Đơn hàng vừa thay đổi trạng thái, vui lòng tải lại');
+
+      if (codDelivered) {
+        // COD có thể chưa từng tạo Payment -> upsert để Order/Payment luôn nhất quán
+        await Payment.findOneAndUpdate(
+          { order: updated._id },
+          { $set: { status: 'paid' }, $setOnInsert: { order: updated._id, method: 'cod', amount: updated.totalAmount } },
+          { upsert: true, new: true, session }
+        );
+      }
+    });
+    return updated;
+  } finally {
+    await session.endSession();
   }
-  return order;
 }
 
 export const listUsers = () => User.find().sort({ createdAt: -1 }).lean();
