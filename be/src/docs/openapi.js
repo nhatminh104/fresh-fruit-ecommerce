@@ -154,7 +154,7 @@ export const openapiSpec = {
         body: json({ type: 'object', required: ['addressId', 'paymentMethod'], properties: { addressId: { type: 'string' }, paymentMethod: { type: 'string', enum: ['cod', 'mock'] }, voucherCode: { type: 'string' }, note: { type: 'string' }, idempotencyKey: { type: 'string', minLength: 8, maxLength: 120 } } })
       })
     },
-    '/orders/{id}': { get: op('Đơn hàng & Thanh toán', 'Chi tiết đơn', { secured: true, params: [idParam()], codes: [404] }) },
+    '/orders/{id}': { get: op('Đơn hàng & Thanh toán', 'Chi tiết đơn', { secured: true, description: 'Đơn đã hoàn tiền kèm refund: { amount, refundedAt }.', params: [idParam()], codes: [404] }) },
     '/orders/{id}/cancel': { post: op('Đơn hàng & Thanh toán', 'Hủy đơn chưa thanh toán', { secured: true, params: [idParam()], codes: [400, 404, 409] }) },
     '/payments': {
       post: op('Đơn hàng & Thanh toán', 'Thanh toán đơn (mock = giả lập online, cod = khi nhận hàng)', {
@@ -203,7 +203,7 @@ export const openapiSpec = {
     },
     '/admin/orders': { get: op('Admin', 'Tất cả đơn hàng', { secured: true }) },
     '/admin/orders/{id}': {
-      get: op('Admin', 'Chi tiết đơn', { secured: true, params: [idParam()], codes: [404] }),
+      get: op('Admin', 'Chi tiết đơn', { secured: true, description: 'Đơn đã hoàn tiền kèm refund: { amount, refundedAt }.', params: [idParam()], codes: [404] }),
       patch: op('Admin', 'Đổi trạng thái đơn', {
         secured: true, params: [idParam()], codes: [400, 404, 409],
         description: 'pending → confirmed → shipping → delivered; pending|confirmed → cancelled. 409 nếu trạng thái vừa bị đổi.',

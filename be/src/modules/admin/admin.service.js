@@ -8,7 +8,7 @@ import User from '../users/user.model.js';
 import Voucher from '../vouchers/voucher.model.js';
 import Payment from '../payments/payment.model.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { cancelOrder } from '../orders/order.service.js';
+import { cancelOrder, withRefund } from '../orders/order.service.js';
 import AuthSession from '../auth/auth.model.js';
 import { hashPassword } from '../../utils/password.js';
 
@@ -180,7 +180,7 @@ export async function updateCategory(categoryId, payload) {
 export async function archiveCategory(categoryId) { return updateCategory(categoryId, { isActive: false }); }
 
 export const listOrders = () => Order.find().populate('user', 'fullName email').sort({ createdAt: -1 }).lean();
-export async function getOrder(orderId) { const order = await Order.findById(id(orderId, 'Mã đơn hàng')).populate('user', 'fullName email').lean(); if (!order) throw new ApiError(404, 'Không tìm thấy đơn hàng'); return order; }
+export async function getOrder(orderId) { const order = await Order.findById(id(orderId, 'Mã đơn hàng')).populate('user', 'fullName email').lean(); if (!order) throw new ApiError(404, 'Không tìm thấy đơn hàng'); return withRefund(order); }
 // Đổi Trạng thái đơn có điều kiện trên trạng thái hiện tại (compare-and-swap) trong một transaction:
 // nếu khách vừa hủy đơn, admin không thể "hồi sinh" đơn đó.
 export async function updateOrder(orderId, status) {

@@ -121,6 +121,7 @@ export default function OrderDetail() {
   const timeline = [
     order.createdAt && { label: 'Đặt hàng', at: order.createdAt },
     order.cancelledAt && { label: 'Đã hủy', at: order.cancelledAt, danger: true },
+    order.refund && { label: `Hoàn ${formatCurrency(order.refund.amount)}`, at: order.refund.refundedAt },
     order.updatedAt && order.updatedAt !== order.createdAt && { label: 'Cập nhật gần nhất', at: order.updatedAt },
   ].filter(Boolean);
 
@@ -239,6 +240,11 @@ export default function OrderDetail() {
             <InfoRow label="Trạng thái">
               <PaymentStatusBadge status={order.paymentStatus} />
             </InfoRow>
+            {order.refund && (
+              <InfoRow label="Đã hoàn">
+                {formatCurrency(order.refund.amount)} · {formatDateTime(order.refund.refundedAt)}
+              </InfoRow>
+            )}
           </Panel>
 
           {timeline.length > 0 && (

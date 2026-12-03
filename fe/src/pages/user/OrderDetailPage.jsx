@@ -286,6 +286,13 @@ export default function OrderDetailPage() {
               <Row label="Trạng thái">
                 <span className="font-semibold text-ink">{paymentStatusLabel(order)}</span>
               </Row>
+              {order.refund && (
+                <Row label="Đã hoàn">
+                  <span className="text-ink">
+                    {formatCurrency(order.refund.amount)} · {new Date(order.refund.refundedAt).toLocaleString('vi-VN')}
+                  </span>
+                </Row>
+              )}
             </dl>
           </section>
         </div>

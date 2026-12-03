@@ -81,7 +81,8 @@ async function main() {
         createdAt, updatedAt
       });
       await order.save({ timestamps: false });
-      await new Payment({ order: order._id, method: paymentMethod, status: order.paymentStatus, amount: totalAmount, createdAt, updatedAt }).save({ timestamps: false });
+      const refund = order.paymentStatus === 'refunded' ? { refundedAt: updatedAt, refundedAmount: totalAmount } : {};
+      await new Payment({ order: order._id, method: paymentMethod, status: order.paymentStatus, amount: totalAmount, ...refund, createdAt, updatedAt }).save({ timestamps: false });
       if (!cancelled) await Product.bulkWrite(items.map((i) => ({ updateOne: { filter: { _id: i.product }, update: { $inc: { soldCount: i.quantity } } } })));
       stats.created++;
       if (cancelled) stats.cancelled++;

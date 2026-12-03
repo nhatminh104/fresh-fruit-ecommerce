@@ -140,6 +140,12 @@ test('khách không hủy được đơn đã thanh toán; admin hủy được 
   assert.equal(saved.status, 'cancelled');
   assert.equal(saved.paymentStatus, 'refunded');
   assert.equal((await Product.findById(product._id).lean()).stock, 10, 'hoàn tồn kho');
+
+  // Thời điểm và số tiền hoàn lưu trên Thanh toán, hiện ở chi tiết đơn của khách và admin.
+  for (const res of [await as(customer).get(`/orders/${order._id}`), await as(admin).get(`/admin/orders/${order._id}`)]) {
+    assert.equal(res.body.data.refund.amount, order.totalAmount);
+    assert.equal(new Date(res.body.data.refund.refundedAt).getTime(), new Date(saved.cancelledAt).getTime());
+  }
 });
 
 test('khách hủy đơn chưa thanh toán: hoàn tồn kho', async () => {
