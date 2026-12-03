@@ -13,7 +13,7 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 - Chi tiết sản phẩm: ảnh, giá, tồn kho, đánh giá, sản phẩm tương tự, yêu thích.
 - Giỏ hàng đồng bộ server: thêm/sửa số lượng/xóa/tải lại đúng tồn kho.
 - Checkout: chọn địa chỉ có sẵn hoặc thêm mới, áp dụng/gỡ voucher (kiểm tra hạn dùng, đơn tối thiểu, lượt sử dụng), ghi chú, idempotency key chống tạo đơn trùng.
-- Thanh toán: **COD** (trả khi nhận hàng) và **mock online** (demo, tự xác nhận đơn). Đơn mock lỗi có nút **Thanh toán lại** ở trang chi tiết đơn.
+- Thanh toán: **COD** (trả khi nhận hàng) và **mock online** (demo, tự xác nhận đơn). Nếu bước thanh toán mock bị gián đoạn (mất kết nối), đơn vẫn được tạo và trang chi tiết đơn có nút **Thanh toán lại**. Hủy đơn chưa thanh toán giữ trạng thái "chưa thanh toán", không ghi "thất bại".
 - Đơn hàng: danh sách, chi tiết, tiến trình trạng thái, hủy đơn khi còn `pending`/`confirmed` và chưa thanh toán.
 - Wishlist, đánh giá sản phẩm (chỉ sau khi nhận hàng, chờ admin duyệt), quản lý địa chỉ và hồ sơ.
 
@@ -22,7 +22,7 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 - Dashboard: KPI doanh thu/đơn/khách hàng/sản phẩm đang bán, biểu đồ doanh thu 6 tháng, đơn theo trạng thái, cơ cấu thanh toán, top sản phẩm bán chạy, đánh giá mới nhất (duyệt nhanh), đơn gần đây, số đơn chờ xác nhận và sản phẩm sắp hết hàng — tất cả aggregate từ MongoDB.
 - Sản phẩm & danh mục: tìm kiếm, lọc, phân trang, thêm/sửa/ẩn-hiện.
 - Đơn hàng: tìm kiếm, lọc trạng thái/thanh toán, chuyển trạng thái theo quy tắc (`pending→confirmed→shipping→delivered`, hủy hoàn stock + voucher).
-- Người dùng: tìm kiếm, lọc vai trò/trạng thái, khóa-mở khóa, đổi vai trò; backend chặn tự hạ quyền và bảo vệ admin cuối cùng.
+- Người dùng: tìm kiếm, lọc vai trò/trạng thái, khóa-mở khóa, đổi vai trò, đặt mật khẩu tạm cho khách quên mật khẩu (chưa có email); backend chặn tự hạ quyền và bảo vệ admin cuối cùng.
 - Voucher: CRUD, bật/tắt, theo dõi `usedCount`; admin vẫn xem được voucher hết hạn/đã tắt.
 - Đánh giá: kiểm duyệt, xóa; Tồn kho: xem, nhập/xuất (cộng/trừ, không ghi đè) và ngưỡng sắp hết hàng.
 
@@ -78,7 +78,7 @@ Dữ liệu demo (tùy chọn, để các màn hình có nội dung):
 
 ```bash
 npm --prefix be run seed:demo      # ~20 khách, địa chỉ, giỏ, wishlist, đơn đủ trạng thái, đánh giá
-npm --prefix be run seed:history   # ~55 đơn demo lùi ngày 6 tháng cho biểu đồ doanh thu (chạy sau seed:demo)
+npm --prefix be run seed:history   # ~50 đơn demo lùi ngày trong 6 tháng cho biểu đồ doanh thu (chạy sau seed:demo)
 ```
 
 ### MongoDB replica set

@@ -300,12 +300,27 @@ test('5. Hủy đơn thành công: hoàn lại tồn kho chính xác, cập nh�
   assert.equal(cancelled.status, 'cancelled');
   assert.ok(cancelled.cancelledAt);
   assert.ok(cancelled.stockRestoredAt);
-  assert.equal(cancelled.paymentStatus, 'failed');
+  assert.equal(cancelled.paymentStatus, 'pending', 'hủy đơn chưa trả tiền không phải là thanh toán thất bại');
 
   const productAfterCancel = await Product.findById(product._id);
   assert.equal(productAfterCancel.stock, 10);
   assert.equal(productAfterCancel.soldCount, 0);
 
+});
+
+test('5b. Hủy đơn mock chưa thanh toán giữ trạng thái thanh toán chưa thanh toán', async () => {
+  const user = await createTestUser();
+  const { product } = await setupTestCatalog(10);
+  const order = await createOrder({
+    user: user._id,
+    items: [{ product: product._id, quantity: 1 }],
+    shippingAddress: validAddress,
+    paymentMethod: 'mock'
+  });
+
+  const cancelled = await cancelOrder({ userId: user._id, orderId: order._id });
+  assert.equal(cancelled.status, 'cancelled');
+  assert.equal(cancelled.paymentStatus, 'pending');
 });
 
 // 6. Hủy đơn hai lần

@@ -3,6 +3,7 @@ import * as service from './admin.service.js';
 
 const send = (res, data) => res.json({ success: true, data });
 export const dashboard = asyncHandler(async (req, res) => send(res, await service.dashboard()));
+export const counters = asyncHandler(async (req, res) => send(res, await service.counters()));
 export const products = asyncHandler(async (req, res) => send(res, await service.listProducts()));
 export const productDetail = asyncHandler(async (req, res) => send(res, await service.getProduct(req.params.id)));
 export const createProduct = asyncHandler(async (req, res) => res.status(201).json({ success: true, data: await service.createProduct(req.body) }));
@@ -19,6 +20,7 @@ export const updateOrder = asyncHandler(async (req, res) => send(res, await serv
 export const users = asyncHandler(async (req, res) => send(res, await service.listUsers()));
 export const userDetail = asyncHandler(async (req, res) => send(res, await service.getUser(req.params.id)));
 export const updateUser = asyncHandler(async (req, res) => send(res, await service.updateUser(req.params.id, req.body, req.user?._id)));
+export const temporaryPassword = asyncHandler(async (req, res) => send(res, await service.setTemporaryPassword(req.params.id, req.user?._id)));
 export const reviews = asyncHandler(async (req, res) => send(res, await service.listReviews()));
 export const updateReview = asyncHandler(async (req, res) => send(res, await service.updateReview(req.params.id, req.body.isApproved)));
 export const deleteReview = asyncHandler(async (req, res) => send(res, await service.deleteReview(req.params.id)));

@@ -118,6 +118,20 @@ const stats = {};
 const bump = (key, n = 1) => { stats[key] = (stats[key] || 0) + n; };
 const skip = (key) => { stats[key] = (stats[key] || 0) + 1; stats[`${key}_skipped`] = (stats[`${key}_skipped`] || 0) + 1; };
 
+// Checkout luôn đặt toàn bộ Giỏ hàng tới một địa chỉ trong Sổ địa chỉ của khách (như trên web):
+// tạm thay giỏ bằng các món của đơn, đặt hàng, rồi trả lại giỏ demo của khách.
+async function placeDemoOrder(user, address, items, input) {
+  if (!address) throw new Error('khách chưa có địa chỉ');
+  const saved = await Cart.findOne({ user: user._id }).lean();
+  await Cart.findOneAndUpdate({ user: user._id }, { $set: { items } }, { upsert: true });
+  try {
+    return await createOrder({ user: user._id, addressId: String(address._id), ...input });
+  } finally {
+    if (saved) await Cart.updateOne({ _id: saved._id }, { $set: { items: saved.items } });
+    else await Cart.deleteOne({ user: user._id });
+  }
+}
+
 async function main() {
   await connectDatabase();
   const password = process.env.SEED_CUSTOMER_PASSWORD;
@@ -235,9 +249,8 @@ async function main() {
     const voucherCode = subtotal >= 200000 && i % 4 === 0 ? 'WELCOME10' : (subtotal >= 300000 && i % 7 === 0 ? 'GIAM50K' : undefined);
     const paymentMethod = i % 3 === 0 ? 'mock' : 'cod';
     const addr = addressMap.get(String(user._id))?.[0];
-    const shippingAddress = addr ? { recipientName: addr.recipientName, phone: addr.phone, province: addr.province, district: addr.district, ward: addr.ward, streetAddress: addr.streetAddress } : { recipientName: user.fullName, phone: '0901234567', province: 'Hồ Chí Minh', district: 'Quận 1', ward: 'Bến Nghé', streetAddress: '1 Nguyễn Huệ' };
     try {
-      const order = await createOrder({ user: user._id, items, shippingAddress, paymentMethod, voucherCode, idempotencyKey: key });
+      const order = await placeDemoOrder(user, addr, items, { paymentMethod, voucherCode, idempotencyKey: key });
       orders.push(order);
       bump('orders_new');
       // Thanh toán (cod → pending, mock → paid + order confirmed)
@@ -272,9 +285,8 @@ async function main() {
     const key = `demo-order-review-${i + 1}`;
     if (await Order.findOne({ idempotencyKey: key }).select('_id').lean()) continue;
     const addr = addressMap.get(String(user._id))?.[0];
-    const shippingAddress = addr ? { recipientName: addr.recipientName, phone: addr.phone, province: addr.province, district: addr.district, ward: addr.ward, streetAddress: addr.streetAddress } : { recipientName: user.fullName, phone: '0901234567', province: 'Hồ Chí Minh', district: 'Quận 1', ward: 'Bến Nghé', streetAddress: '1 Nguyễn Huệ' };
     try {
-      const order = await createOrder({ user: user._id, items: [{ product: p._id, quantity: 1 }], shippingAddress, paymentMethod: i % 2 ? 'cod' : 'mock', idempotencyKey: key });
+      const order = await placeDemoOrder(user, addr, [{ product: p._id, quantity: 1 }], { paymentMethod: i % 2 ? 'cod' : 'mock', idempotencyKey: key });
       await createPayment({ userId: user._id, orderId: order._id, method: order.paymentMethod });
       const fresh = await Order.findById(order._id).lean();
       for (let s = FLOW.indexOf(fresh.status) + 1; s < FLOW.length; s++) await updateOrder(order._id, FLOW[s]);

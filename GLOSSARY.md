@@ -87,7 +87,7 @@ Phương thức online giả lập để demo, thành công ngay và xác nhận
 _Avoid_: thanh toán online (khi chưa nói rõ là giả lập), VNPay, MoMo
 
 **Trạng thái thanh toán** (Payment status):
-`chưa thanh toán (pending)`, `đã thanh toán (paid)`, `thất bại (failed)`, `đã hoàn tiền (refunded)`.
+`chưa thanh toán (pending)`, `đã thanh toán (paid)`, `thất bại (failed)`, `đã hoàn tiền (refunded)`. **Hủy đơn** chưa thanh toán không đổi trạng thái này (vẫn là chưa thanh toán); hủy đơn đã thanh toán chuyển sang đã hoàn tiền.
 
 ## Sau mua
 

@@ -23,6 +23,13 @@ async function snapshotAddress(user, addressId, session) {
 
 export const listOrders = (userId) => Order.find({ user: userId }).sort({ createdAt: -1 }).lean();
 
+// Đơn đã hoàn tiền kèm thời điểm và số tiền hoàn (lưu trên Thanh toán) để trang chi tiết đơn hiển thị.
+export async function withRefund(order) {
+  if (order.paymentStatus !== 'refunded') return order;
+  const payment = await Payment.findOne({ order: order._id }).select('refundedAt refundedAmount').lean();
+  return payment?.refundedAt ? { ...order, refund: { amount: payment.refundedAmount, refundedAt: payment.refundedAt } } : order;
+}
+
 export async function findOrder(userId, orderId) {
   if (!mongoose.isValidObjectId(orderId)) throw new ApiError(400, 'Mã đơn hàng không hợp lệ');
   const order = await Order.findById(orderId).lean();
@@ -30,7 +37,7 @@ export async function findOrder(userId, orderId) {
   if (userId && String(order.user) !== String(userId)) {
     throw new ApiError(403, 'Bạn không có quyền truy cập đơn hàng này');
   }
-  return order;
+  return withRefund(order);
 }
 
 // Chạy trong transaction: lỗi ở bất kỳ sản phẩm nào sẽ hủy toàn bộ thay đổi.
@@ -198,7 +205,8 @@ export async function cancelOrder({ userId, orderId }) {
             status: 'cancelled',
             cancelledAt: new Date(),
             stockRestoredAt: new Date(),
-            paymentStatus: existing.paymentStatus === 'paid' ? 'refunded' : 'failed'
+            // Đơn chưa thanh toán giữ nguyên trạng thái thanh toán: hủy không phải là thanh toán thất bại.
+            ...(existing.paymentStatus === 'paid' ? { paymentStatus: 'refunded' } : {})
           }
         },
         { session, new: true }
@@ -211,7 +219,14 @@ export async function cancelOrder({ userId, orderId }) {
       if (order.voucher) {
         await Voucher.updateOne({ _id: order.voucher, usedCount: { $gt: 0 } }, { $inc: { usedCount: -1 } }, { session });
       }
-      await Payment.updateOne({ order: order._id }, { $set: { status: order.paymentStatus } }, { session });
+      if (order.paymentStatus === 'refunded') {
+        // Hoàn tiền giả lập (mock): hoàn đủ số đã trả, ghi lại thời điểm.
+        await Payment.updateOne(
+          { order: order._id },
+          [{ $set: { status: 'refunded', refundedAt: order.cancelledAt, refundedAmount: '$amount' } }],
+          { session }
+        );
+      }
       result = order;
     });
     return result;

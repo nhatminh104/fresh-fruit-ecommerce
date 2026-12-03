@@ -8,7 +8,7 @@ import OrderStatusBadge from '../../components/order/OrderStatusBadge';
 import RatingStars from '../../components/product/RatingStars';
 import { AreaChart, DonutChart, RingProgress, Sparkline } from '../../components/admin/Charts';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { compactCurrency, ORDER_STATUS_SERIES, PAYMENT_SERIES } from '../../utils/chart';
+import { compactCurrency, daysOfMonthSoFar, lastSixMonths, ORDER_STATUS_SERIES, PAYMENT_SERIES } from '../../utils/chart';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { updateAdmin } from '../../services/adminService';
 import { useToast } from '../../contexts/ToastContext';
@@ -29,18 +29,6 @@ function Card({ title, action, children, className = '' }) {
 }
 
 const linkCls = 'inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700';
-
-// 6 tháng gần nhất, tháng không có doanh thu = 0 (không bỏ trống trên trục).
-function lastSixMonths(monthlyRevenue = []) {
-  const byMonth = Object.fromEntries(monthlyRevenue.map((m) => [m._id, m]));
-  return Array.from({ length: 6 }, (_, i) => {
-    const d = new Date();
-    d.setDate(1);
-    d.setMonth(d.getMonth() - (5 - i));
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    return { label: `T${d.getMonth() + 1}/${String(d.getFullYear()).slice(2)}`, value: byMonth[key]?.total || 0, count: byMonth[key]?.count || 0 };
-  });
-}
 
 export default function Dashboard() {
   const toast = useToast();
@@ -68,11 +56,12 @@ export default function Dashboard() {
   if (!data) return <Loading />;
 
   const monthly = lastSixMonths(data.monthlyRevenue);
+  const daily = daysOfMonthSoFar(data.dailyRevenue);
   const thisMonth = monthly[monthly.length - 1];
   const statusCount = Object.fromEntries((data.ordersByStatus || []).map((s) => [s.status, s.count]));
   const delivered = statusCount.delivered || 0;
   const inStock = Math.max(data.products - (data.lowStockCount || 0), 0);
-  const totalSold = (data.topProducts || []).reduce((sum, p) => sum + p.quantity, 0);
+  const totalSold = data.totalSold || 0;
   const paymentCount = Object.fromEntries((data.ordersByPayment || []).map((p) => [p.method, p.count]));
 
   const kpis = [
@@ -187,12 +176,11 @@ export default function Dashboard() {
 
         <Card title="Đơn hàng gần đây" action={<Link to="/admin/orders" className={linkCls}>Tất cả đơn <ArrowRight size={13} /></Link>}>
           <div className="-mx-5 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-sm">
+            <table className="w-full min-w-[480px] text-sm">
               <thead>
                 <tr className="border-y border-surface-border bg-surface-subtle text-left text-xs font-semibold text-ink-muted">
-                  <th className="px-5 py-2.5">Mã đơn</th>
+                  <th className="px-5 py-2.5">Mã đơn · ngày đặt</th>
                   <th className="px-3 py-2.5">Khách hàng</th>
-                  <th className="px-3 py-2.5">Ngày đặt</th>
                   <th className="px-3 py-2.5 text-right">Tổng tiền</th>
                   <th className="px-5 py-2.5">Trạng thái</th>
                 </tr>
@@ -204,11 +192,11 @@ export default function Dashboard() {
                       <Link to={`/admin/orders/${o._id}`} className="font-semibold text-brand-600 hover:underline">
                         {o.orderCode}
                       </Link>
+                      <p className="text-xs text-ink-muted">{new Date(o.createdAt).toLocaleDateString('vi-VN')}</p>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-ink">{o.user?.fullName || o.user?.email || '—'}</td>
-                    <td className="px-3 py-3 text-ink-muted">{new Date(o.createdAt).toLocaleDateString('vi-VN')}</td>
                     <td className="px-3 py-3 text-right font-semibold text-ink">{formatCurrency(o.totalAmount)}</td>
-                    <td className="px-5 py-3">
+                    <td className="whitespace-nowrap px-5 py-3">
                       <OrderStatusBadge status={o.status} />
                     </td>
                   </tr>
@@ -232,7 +220,7 @@ export default function Dashboard() {
             </span>
           </div>
           <div className="mt-4">
-            <Sparkline data={monthly} formatValue={compactCurrency} label="Doanh thu 6 tháng" />
+            <Sparkline data={daily} formatValue={compactCurrency} label="Doanh thu từng ngày trong tháng này" />
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-surface-border pt-3 text-xs">
             <span className="text-ink-muted">{thisMonth.count} đơn trong tháng</span>
@@ -261,16 +249,33 @@ export default function Dashboard() {
           />
         </Card>
 
-        <Link to="/admin/inventory" className="flex items-center gap-4 rounded-xl border border-surface-border bg-white p-5 shadow-subtle hover:border-brand-300">
-          <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full ${data.lowStockCount ? 'bg-sale-light text-sale' : 'bg-brand-50 text-brand-600'}`}>
-            {data.lowStockCount ? <AlertTriangle size={22} aria-hidden="true" /> : <Package size={22} aria-hidden="true" />}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-display text-lg font-bold text-ink">{data.lowStockCount || 0} sản phẩm</span>
-            <span className="block text-xs text-ink-muted">{data.lowStockCount ? 'đang sắp hết hàng — cần nhập thêm' : 'Tất cả đều đủ hàng'}</span>
-          </span>
-          <ArrowRight size={16} className="text-ink-light" aria-hidden="true" />
-        </Link>
+        <Card title="Sắp hết hàng" action={<Link to="/admin/inventory" className={linkCls}>Tồn kho <ArrowRight size={13} /></Link>}>
+          <div className="flex items-center gap-3">
+            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${data.lowStockCount ? 'bg-sale-light text-sale' : 'bg-brand-50 text-brand-600'}`}>
+              {data.lowStockCount ? <AlertTriangle size={18} aria-hidden="true" /> : <Package size={18} aria-hidden="true" />}
+            </span>
+            <span className="min-w-0">
+              <span className="block font-display text-lg font-bold text-ink">{data.lowStockCount || 0} sản phẩm</span>
+              <span className="block text-xs text-ink-muted">{data.lowStockCount ? 'cần nhập thêm' : 'Tất cả đều đủ hàng'}</span>
+            </span>
+          </div>
+          {data.lowStockProducts?.length > 0 && (
+            <ul className="mt-4 divide-y divide-surface-border border-t border-surface-border">
+              {data.lowStockProducts.map((p) => (
+                <li key={p._id} className="flex items-center gap-3 py-2.5 last:pb-0">
+                  <ProductImage src={p.images?.[0]} alt="" className="h-9 w-9 shrink-0 rounded bg-surface-subtle" imgClassName="p-0.5" />
+                  <p className="min-w-0 flex-1 truncate text-sm text-ink">{p.name}</p>
+                  <p className="shrink-0 text-right text-xs text-ink-muted">
+                    <span className={`font-bold ${p.stock === 0 ? 'text-sale' : 'text-ink'}`}>{p.stock}</span> / ngưỡng {p.lowStockAt}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {data.lowStockCount > (data.lowStockProducts?.length || 0) && (
+            <p className="mt-2 text-xs text-ink-muted">và {data.lowStockCount - data.lowStockProducts.length} sản phẩm khác</p>
+          )}
+        </Card>
 
         <Link to="/admin/orders" className="flex items-center gap-4 rounded-xl border border-surface-border bg-white p-5 shadow-subtle hover:border-brand-300 sm:col-span-2 xl:col-span-1">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent-light text-ink">

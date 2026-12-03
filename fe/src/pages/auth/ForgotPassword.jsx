@@ -49,7 +49,7 @@ export default function ForgotPassword() {
           </p>
           {!result.resetToken && (
             <p className="rounded-md border border-surface-border bg-surface-subtle p-4 text-sm text-ink-muted">
-              Cửa hàng chưa gửi email tự động. Vui lòng liên hệ admin để được hỗ trợ đặt lại mật khẩu.
+              Cửa hàng chưa gửi email tự động. Vui lòng liên hệ cửa hàng: quản trị viên sẽ cấp cho bạn một mật khẩu tạm, hãy đổi mật khẩu ngay sau khi đăng nhập.
             </p>
           )}
           {result.resetToken && (

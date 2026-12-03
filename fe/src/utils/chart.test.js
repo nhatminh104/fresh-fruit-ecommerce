@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactCurrency, monotoneSegments, niceTicks, smoothAreaPath, smoothLinePath } from './chart';
+import { compactCurrency, daysOfMonthSoFar, lastSixMonths, monotoneSegments, niceTicks, smoothAreaPath, smoothLinePath } from './chart';
 
 const pts = (ys) => ys.map((y, i) => ({ x: i * 10, y }));
 
@@ -53,5 +53,25 @@ describe('compactCurrency', () => {
     expect(compactCurrency(1_250_000)).toBe('1,3tr');
     expect(compactCurrency(450_000)).toBe('450k');
     expect(compactCurrency(0)).toBe('0');
+  });
+});
+
+describe('lastSixMonths', () => {
+  it('đủ 6 tháng kết thúc ở tháng này, qua năm đúng, tháng trống = 0', () => {
+    const months = lastSixMonths([{ _id: '2026-01', total: 500, count: 2 }], new Date(2026, 2, 31));
+    expect(months.map((m) => m.label)).toEqual(['T10/25', 'T11/25', 'T12/25', 'T1/26', 'T2/26', 'T3/26']);
+    expect(months[3]).toEqual({ label: 'T1/26', value: 500, count: 2 });
+    expect(months[4].value).toBe(0);
+  });
+});
+
+describe('daysOfMonthSoFar', () => {
+  it('từ mùng 1 đến hôm nay, ngày trống = 0', () => {
+    const days = daysOfMonthSoFar([{ _id: '2026-12-02', total: 90000, count: 1 }], new Date(2026, 11, 3));
+    expect(days).toEqual([
+      { label: '1/12', value: 0, count: 0 },
+      { label: '2/12', value: 90000, count: 1 },
+      { label: '3/12', value: 0, count: 0 },
+    ]);
   });
 });

@@ -154,7 +154,7 @@ export const openapiSpec = {
         body: json({ type: 'object', required: ['addressId', 'paymentMethod'], properties: { addressId: { type: 'string' }, paymentMethod: { type: 'string', enum: ['cod', 'mock'] }, voucherCode: { type: 'string' }, note: { type: 'string' }, idempotencyKey: { type: 'string', minLength: 8, maxLength: 120 } } })
       })
     },
-    '/orders/{id}': { get: op('Đơn hàng & Thanh toán', 'Chi tiết đơn', { secured: true, params: [idParam()], codes: [404] }) },
+    '/orders/{id}': { get: op('Đơn hàng & Thanh toán', 'Chi tiết đơn', { secured: true, description: 'Đơn đã hoàn tiền kèm refund: { amount, refundedAt }.', params: [idParam()], codes: [404] }) },
     '/orders/{id}/cancel': { post: op('Đơn hàng & Thanh toán', 'Hủy đơn chưa thanh toán', { secured: true, params: [idParam()], codes: [400, 404, 409] }) },
     '/payments': {
       post: op('Đơn hàng & Thanh toán', 'Thanh toán đơn (mock = giả lập online, cod = khi nhận hàng)', {
@@ -181,7 +181,8 @@ export const openapiSpec = {
       })
     },
 
-    '/admin/dashboard': { get: op('Admin', 'Số liệu tổng quan', { secured: true, description: 'Trả về: users, customers, products (đang bán), orders, pendingOrders, revenue (đơn đã giao hoặc đã thanh toán, trừ hủy/hoàn tiền), ordersByStatus, ordersByPayment, monthlyRevenue (6 tháng), topProducts (kèm image, price, unit, slug), lowStockCount, recentOrders, latestReviews (4 đánh giá mới nhất).' }) },
+    '/admin/dashboard': { get: op('Admin', 'Số liệu tổng quan', { secured: true, description: 'Trả về: users, customers, products (đang bán), orders, pendingOrders, revenue (đơn đã giao hoặc đã thanh toán, trừ hủy/hoàn tiền), ordersByStatus, ordersByPayment, monthlyRevenue (6 tháng, theo giờ Việt Nam), dailyRevenue (từng ngày của tháng này), topProducts (5 sản phẩm, kèm image, price, unit, slug), totalSold (tổng số lượng đã bán của mọi sản phẩm — mẫu số cho % bán chạy), lowStockCount, lowStockProducts (tối đa 5 sản phẩm tồn thấp nhất: name, stock, lowStockAt, images), recentOrders, latestReviews (4 đánh giá mới nhất).' }) },
+    '/admin/counters': { get: op('Admin', 'Số đếm cho badge topbar/sidebar', { secured: true, description: 'Trả về: pendingOrders (đơn chờ xác nhận), lowStockCount (sản phẩm đang bán sắp hết hàng). Nhẹ hơn /admin/dashboard, gọi mỗi lần đổi trang.' }) },
     '/admin/products': {
       get: op('Admin', 'Danh sách sản phẩm (gồm cả ngừng bán)', { secured: true }),
       post: op('Admin', 'Tạo sản phẩm', { secured: true, status: 201, codes: [400, 409], body: json(productBody) })
@@ -202,7 +203,7 @@ export const openapiSpec = {
     },
     '/admin/orders': { get: op('Admin', 'Tất cả đơn hàng', { secured: true }) },
     '/admin/orders/{id}': {
-      get: op('Admin', 'Chi tiết đơn', { secured: true, params: [idParam()], codes: [404] }),
+      get: op('Admin', 'Chi tiết đơn', { secured: true, description: 'Đơn đã hoàn tiền kèm refund: { amount, refundedAt }.', params: [idParam()], codes: [404] }),
       patch: op('Admin', 'Đổi trạng thái đơn', {
         secured: true, params: [idParam()], codes: [400, 404, 409],
         description: 'pending → confirmed → shipping → delivered; pending|confirmed → cancelled. 409 nếu trạng thái vừa bị đổi.',
@@ -210,6 +211,9 @@ export const openapiSpec = {
       })
     },
     '/admin/users': { get: op('Admin', 'Danh sách người dùng', { secured: true }) },
+    '/admin/users/{id}/temporary-password': {
+      post: op('Admin', 'Đặt mật khẩu tạm cho khách hàng (trả về một lần, thu hồi mọi phiên đăng nhập của khách; không dùng cho chính mình hoặc tài khoản admin)', { secured: true, params: [idParam()], codes: [400, 404] })
+    },
     '/admin/users/{id}': {
       get: op('Admin', 'Chi tiết người dùng', { secured: true, params: [idParam()], codes: [404] }),
       patch: op('Admin', 'Sửa người dùng (không tự đổi role/status của chính mình)', { secured: true, params: [idParam()], codes: [400, 404], body: json({ type: 'object', properties: { fullName: { type: 'string' }, phone: { type: 'string' }, role: { type: 'string', enum: ['customer', 'admin'] }, status: { type: 'string', enum: ['active', 'inactive', 'blocked'] } } }) })

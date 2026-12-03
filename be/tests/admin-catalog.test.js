@@ -188,3 +188,27 @@ test('dashboard và màn hình Tồn kho dùng chung ngưỡng sắp hết hàng
   assert.equal(dashboard.body.data.lowStockCount, 2);
   assert.equal(lowInList.length, 2);
 });
+
+test('admin đặt mật khẩu tạm: khách đăng nhập được bằng mật khẩu mới, phiên cũ bị thu hồi', async () => {
+  const { user: customer, token: customerToken } = await createUserWithToken('customer');
+
+  const res = await api.request('POST', `/admin/users/${customer._id}/temporary-password`, { token: adminToken });
+  assert.equal(res.status, 200);
+  const { temporaryPassword } = res.body.data;
+  assert.match(temporaryPassword, /^(?=.*[a-zA-Z])(?=.*\d)[a-zA-Z\d]{10}$/);
+
+  assert.equal((await api.request('GET', '/auth/me', { token: customerToken })).status, 401, 'phiên cũ bị thu hồi');
+  const login = await api.request('POST', '/auth/login', { body: { email: customer.email, password: temporaryPassword } });
+  assert.equal(login.status, 200);
+});
+
+test('mật khẩu tạm: chỉ cho tài khoản khách, không cho chính mình, khách không gọi được', async () => {
+  const { user: admin, token } = await createUserWithToken('admin');
+  const { user: otherAdmin } = await createUserWithToken('admin');
+  const { user: customer, token: customerToken } = await createUserWithToken('customer');
+
+  assert.equal((await api.request('POST', `/admin/users/${admin._id}/temporary-password`, { token })).status, 400);
+  assert.equal((await api.request('POST', `/admin/users/${otherAdmin._id}/temporary-password`, { token })).status, 400);
+  assert.equal((await api.request('POST', `/admin/users/${customer._id}/temporary-password`, { token: customerToken })).status, 403);
+  assert.equal((await api.request('POST', `/admin/users/${new mongoose.Types.ObjectId()}/temporary-password`, { token })).status, 404);
+});

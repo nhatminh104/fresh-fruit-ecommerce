@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import Category from '../categories/category.model.js';
 import Order from '../orders/order.model.js';
@@ -7,7 +8,9 @@ import User from '../users/user.model.js';
 import Voucher from '../vouchers/voucher.model.js';
 import Payment from '../payments/payment.model.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { cancelOrder } from '../orders/order.service.js';
+import { cancelOrder, withRefund } from '../orders/order.service.js';
+import AuthSession from '../auth/auth.model.js';
+import { hashPassword } from '../../utils/password.js';
 
 const id = (value, label = 'Id') => {
   if (!mongoose.isValidObjectId(value)) throw new ApiError(400, `${label} không hợp lệ`);
@@ -46,42 +49,72 @@ const assertThreshold = (value) => {
   return threshold;
 };
 
-export async function dashboard() {
-  const sixMonthsAgo = new Date();
-  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
-  sixMonthsAgo.setDate(1);
-  sixMonthsAgo.setHours(0, 0, 0, 0);
+// Đơn tính vào doanh thu: chưa hủy, chưa hoàn tiền, đã giao hoặc đã thanh toán.
+const REVENUE_MATCH = { status: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' }, $or: [{ status: 'delivered' }, { paymentStatus: 'paid' }] };
 
-  const [users, customers, pendingOrders, products, orders, revenue, ordersByStatus, ordersByPayment, monthlyRevenue, topProducts, lowStock, recentOrders, latestReviews] = await Promise.all([
+// Cửa hàng ở Việt Nam (UTC+7, không đổi giờ): tháng/ngày trên Dashboard tính theo giờ Việt Nam.
+const SHOP_TIMEZONE = 'Asia/Ho_Chi_Minh';
+const SHOP_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
+export function shopMonthStart(monthsBack = 0, now = new Date()) {
+  const local = new Date(now.getTime() + SHOP_UTC_OFFSET_MS);
+  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth() - monthsBack, 1) - SHOP_UTC_OFFSET_MS);
+}
+
+export async function counters() {
+  const [pendingOrders, lowStockCount] = await Promise.all([
+    Order.countDocuments({ status: 'pending' }),
+    Product.countDocuments(LOW_STOCK_FILTER)
+  ]);
+  return { pendingOrders, lowStockCount };
+}
+
+export async function dashboard() {
+  const sixMonthsAgo = shopMonthStart(5);
+  const monthStart = shopMonthStart(0);
+
+  const [users, customers, pendingOrders, products, orders, revenue, ordersByStatus, ordersByPayment, monthlyRevenue, dailyRevenue, topProducts, lowStock, lowStockProducts, recentOrders, latestReviews] = await Promise.all([
     User.countDocuments(),
     User.countDocuments({ role: 'customer' }),
     Order.countDocuments({ status: 'pending' }),
     Product.countDocuments({ isActive: true }),
     Order.countDocuments(),
-    Order.aggregate([{ $match: { status: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' }, $or: [{ status: 'delivered' }, { paymentStatus: 'paid' }] } }, { $group: { _id: null, total: { $sum: '$totalAmount' } } }]),
+    Order.aggregate([{ $match: REVENUE_MATCH }, { $group: { _id: null, total: { $sum: '$totalAmount' } } }]),
     Order.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
     Order.aggregate([
-      { $match: { status: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' }, $or: [{ status: 'delivered' }, { paymentStatus: 'paid' }] } },
+      { $match: REVENUE_MATCH },
       { $group: { _id: '$paymentMethod', count: { $sum: 1 }, total: { $sum: '$totalAmount' } } }
     ]),
     Order.aggregate([
-      // Cùng quy tắc doanh thu với KPI: loại cancelled/refunded và chỉ tính đơn đã giao hoặc đã thanh toán
-      { $match: { createdAt: { $gte: sixMonthsAgo }, status: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' }, $or: [{ status: 'delivered' }, { paymentStatus: 'paid' }] } },
-      { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } }, total: { $sum: '$totalAmount' }, count: { $sum: 1 } } },
+      { $match: { ...REVENUE_MATCH, createdAt: { $gte: sixMonthsAgo } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$createdAt', timezone: SHOP_TIMEZONE } }, total: { $sum: '$totalAmount' }, count: { $sum: 1 } } },
       { $sort: { _id: 1 } }
     ]),
     Order.aggregate([
-      { $match: { status: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' }, $or: [{ status: 'delivered' }, { paymentStatus: 'paid' }] } },
+      { $match: { ...REVENUE_MATCH, createdAt: { $gte: monthStart } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: SHOP_TIMEZONE } }, total: { $sum: '$totalAmount' }, count: { $sum: 1 } } },
+      { $sort: { _id: 1 } }
+    ]),
+    Order.aggregate([
+      { $match: REVENUE_MATCH },
       { $unwind: '$items' },
       { $group: { _id: '$items.product', name: { $first: '$items.productName' }, quantity: { $sum: '$items.quantity' }, revenue: { $sum: { $multiply: ['$items.price', '$items.quantity'] } } } },
-      { $sort: { quantity: -1 } },
-      { $limit: 5 },
-      // Ảnh và giá hiện tại lấy từ sản phẩm (tên giữ theo đơn để sản phẩm đã xóa vẫn hiển thị)
-      { $lookup: { from: 'products', localField: '_id', foreignField: '_id', as: 'product', pipeline: [{ $project: { images: { $slice: ['$images', 1] }, price: 1, unit: 1, slug: 1 } }] } },
-      { $set: { product: { $first: '$product' } } },
-      { $project: { name: 1, quantity: 1, revenue: 1, image: { $first: '$product.images' }, price: '$product.price', unit: '$product.unit', slug: '$product.slug' } }
+      {
+        $facet: {
+          // Tổng đã bán của mọi sản phẩm: mẫu số cho % của từng sản phẩm bán chạy.
+          total: [{ $group: { _id: null, quantity: { $sum: '$quantity' } } }],
+          top: [
+            { $sort: { quantity: -1 } },
+            { $limit: 5 },
+            // Ảnh và giá hiện tại lấy từ sản phẩm (tên giữ theo đơn để sản phẩm đã xóa vẫn hiển thị)
+            { $lookup: { from: 'products', localField: '_id', foreignField: '_id', as: 'product', pipeline: [{ $project: { images: { $slice: ['$images', 1] }, price: 1, unit: 1, slug: 1 } }] } },
+            { $set: { product: { $first: '$product' } } },
+            { $project: { name: 1, quantity: 1, revenue: 1, image: { $first: '$product.images' }, price: '$product.price', unit: '$product.unit', slug: '$product.slug' } }
+          ]
+        }
+      }
     ]),
     Product.countDocuments(LOW_STOCK_FILTER),
+    Product.find(LOW_STOCK_FILTER).sort({ stock: 1, name: 1 }).limit(5).select({ name: 1, stock: 1, lowStockAt: 1, images: { $slice: 1 } }).lean(),
     Order.find().sort({ createdAt: -1 }).limit(5).populate('user', 'fullName email').select('orderCode status paymentStatus totalAmount createdAt user').lean(),
     Review.find().sort({ createdAt: -1 }).limit(4).populate('user', 'fullName').populate('product', 'name images').select('rating comment isApproved createdAt user product').lean()
   ]);
@@ -96,8 +129,11 @@ export async function dashboard() {
     ordersByStatus: ordersByStatus.map((s) => ({ status: s._id, count: s.count })),
     ordersByPayment: ordersByPayment.map((p) => ({ method: p._id, count: p.count, total: p.total })),
     monthlyRevenue,
-    topProducts,
+    dailyRevenue,
+    topProducts: topProducts[0].top,
+    totalSold: topProducts[0].total[0]?.quantity || 0,
     lowStockCount: lowStock,
+    lowStockProducts: lowStockProducts.map((p) => ({ ...p, lowStockAt: p.lowStockAt ?? 5 })),
     recentOrders,
     latestReviews
   };
@@ -144,7 +180,7 @@ export async function updateCategory(categoryId, payload) {
 export async function archiveCategory(categoryId) { return updateCategory(categoryId, { isActive: false }); }
 
 export const listOrders = () => Order.find().populate('user', 'fullName email').sort({ createdAt: -1 }).lean();
-export async function getOrder(orderId) { const order = await Order.findById(id(orderId, 'Mã đơn hàng')).populate('user', 'fullName email').lean(); if (!order) throw new ApiError(404, 'Không tìm thấy đơn hàng'); return order; }
+export async function getOrder(orderId) { const order = await Order.findById(id(orderId, 'Mã đơn hàng')).populate('user', 'fullName email').lean(); if (!order) throw new ApiError(404, 'Không tìm thấy đơn hàng'); return withRefund(order); }
 // Đổi Trạng thái đơn có điều kiện trên trạng thái hiện tại (compare-and-swap) trong một transaction:
 // nếu khách vừa hủy đơn, admin không thể "hồi sinh" đơn đó.
 export async function updateOrder(orderId, status) {
@@ -209,6 +245,39 @@ export async function updateUser(userId, payload, actorId) {
   const user = await User.findByIdAndUpdate(id(userId, 'Mã người dùng'), { $set: set }, { new: true, runValidators: true });
   if (!user) throw new ApiError(404, 'Không tìm thấy người dùng');
   return user;
+}
+
+// Mật khẩu tạm 10 ký tự, luôn có chữ và số để qua quy tắc mật khẩu khi khách đổi lại.
+function generateTemporaryPassword() {
+  const letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
+  const digits = '23456789';
+  const all = letters + digits;
+  const chars = [letters[crypto.randomInt(letters.length)], digits[crypto.randomInt(digits.length)]];
+  while (chars.length < 10) chars.push(all[crypto.randomInt(all.length)]);
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
+// Chưa có dịch vụ email nên khách quên mật khẩu liên hệ cửa hàng; admin đặt mật khẩu tạm và báo cho khách.
+// Mật khẩu chỉ trả về một lần, mọi phiên đăng nhập cũ của khách bị thu hồi.
+export async function setTemporaryPassword(userId, actorId) {
+  if (actorId && String(userId) === String(actorId)) {
+    throw new ApiError(400, 'Không thể đặt mật khẩu tạm cho chính mình, hãy dùng chức năng đổi mật khẩu');
+  }
+  const target = await User.findById(id(userId, 'Mã người dùng')).lean();
+  if (!target) throw new ApiError(404, 'Không tìm thấy người dùng');
+  if (target.role !== 'customer') throw new ApiError(400, 'Chỉ đặt mật khẩu tạm cho tài khoản khách hàng');
+
+  const temporaryPassword = generateTemporaryPassword();
+  await User.updateOne(
+    { _id: target._id },
+    { $set: { password: await hashPassword(temporaryPassword) }, $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } }
+  );
+  await AuthSession.updateMany({ user: target._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  return { temporaryPassword };
 }
 
 export const listReviews = () => Review.find().populate('user', 'fullName email').populate('product', 'name images').sort({ createdAt: -1 }).lean();

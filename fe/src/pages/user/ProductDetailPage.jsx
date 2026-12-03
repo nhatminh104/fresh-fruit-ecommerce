@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Headphones, Heart, Minus, Plus, RotateCcw, ShoppingCart, Star, Truck, Wallet } from 'lucide-react';
+import { ArrowLeft, Headphones, Heart, Minus, Plus, RotateCcw, ShoppingCart, Truck, Wallet } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
+import ReviewForm from '../../components/product/ReviewForm';
 import Button from '../../components/common/Button';
 import ScrollRow from '../../components/common/ScrollRow';
 import ProductImage from '../../components/common/ProductImage';
@@ -40,11 +41,7 @@ export default function ProductDetailPage() {
   const [reviews, setReviews] = useState([]);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [tab, setTab] = useState('description');
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState('');
   const [reviewPending, setReviewPending] = useState(false);
-  const [submittingReview, setSubmittingReview] = useState(false);
-  const [reviewError, setReviewError] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -129,29 +126,17 @@ export default function ProductDetailPage() {
     }
   };
 
-  const submitReview = async (event) => {
-    event.preventDefault();
+  const submitReview = async ({ rating, comment }) => {
     if (!user) {
       navigate('/login');
       return;
     }
-    if (!isCustomer) {
-      setReviewError(CUSTOMER_ONLY_MESSAGE);
-      return;
-    }
-    setReviewError('');
-    setSubmittingReview(true);
-    try {
-      await createReview({ product: product._id, rating, comment });
-      setComment('');
-      setReviewPending(true);
-      toast.success('Đã gửi đánh giá. Đánh giá sẽ hiển thị sau khi được duyệt.');
-    } catch (err) {
-      setReviewError(err.response?.data?.message || 'Chỉ khách hàng đã nhận sản phẩm mới có thể đánh giá.');
-    } finally {
-      setSubmittingReview(false);
-    }
+    if (!isCustomer) throw new Error(CUSTOMER_ONLY_MESSAGE);
+    await createReview({ product: product._id, rating, comment });
+    setReviewPending(true);
+    toast.success('Đã gửi đánh giá. Đánh giá sẽ hiển thị sau khi được duyệt.');
   };
+
 
   if (loading) {
     return (
@@ -395,34 +380,9 @@ export default function ProductDetailPage() {
                     Cảm ơn bạn! Đánh giá sẽ hiển thị công khai sau khi được quản trị viên duyệt.
                   </div>
                 ) : (
-                  <form onSubmit={submitReview} className="mt-4 space-y-4">
-                    {reviewError && <ErrorMessage message={reviewError} />}
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button type="button" key={star} onClick={() => setRating(star)} aria-label={`Chọn ${star} sao`} aria-pressed={star === rating} className="p-0.5">
-                          <Star size={24} className={star <= rating ? 'fill-accent text-accent' : 'text-surface-border'} />
-                        </button>
-                      ))}
-                      <span className="ml-2 text-xs font-bold text-ink-muted">{rating}/5</span>
-                    </div>
-                    <div>
-                      <label htmlFor="review-comment" className="mb-1.5 block text-xs font-bold text-ink-muted">
-                        Nội dung *
-                      </label>
-                      <textarea
-                        id="review-comment"
-                        rows={4}
-                        required
-                        value={comment}
-                        onChange={(e) => setComment(e.target.value)}
-                        placeholder="Độ tươi, vị ngọt, cách đóng gói..."
-                        className="w-full rounded-md border border-surface-border bg-white p-3 text-sm text-ink outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
-                      />
-                    </div>
-                    <Button type="submit" loading={submittingReview} disabled={!comment.trim() || submittingReview} className="w-full">
-                      Gửi đánh giá
-                    </Button>
-                  </form>
+                  <div className="mt-4">
+                    <ReviewForm onSubmit={submitReview} fallbackError="Chỉ khách hàng đã nhận sản phẩm mới có thể đánh giá." />
+                  </div>
                 )}
               </div>
             </div>

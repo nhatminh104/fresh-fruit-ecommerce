@@ -26,7 +26,7 @@ Expands the database for full-flow testing: ~20 demo customers (`khachNN@freshfr
 npm --prefix be run seed:history
 ```
 
-Run after `seed:demo`. Adds ~55 backdated demo orders spread over the current month and the 6 months before it, so the admin revenue chart shows a realistic trend instead of a single month. Orders are priced like Checkout (product price snapshot, shipping fee, no voucher), ~1 in 8 is cancelled, the rest are delivered and paid, each with a matching payment. They are written directly with backdated `createdAt` (Checkout always uses the live cart and the current time), only bump `soldCount` and leave current stock untouched (old stock counts as restocked). Idempotent via `idempotencyKey` `demo-history-*`. To remove them: delete orders whose `idempotencyKey` starts with `demo-history-` and their payments (product `soldCount` keeps the added quantities).
+Run after `seed:demo`. Adds ~50 backdated demo orders spread over the current month and the 5 months before it (the 6 months the dashboard chart shows), so the admin revenue chart shows a realistic trend instead of a single month. Orders are priced like Checkout (product price snapshot, shipping fee, no voucher), ~1 in 8 is cancelled, the rest are delivered and paid, each with a matching payment. They are written directly with backdated `createdAt` (Checkout always uses the live cart and the current time), only bump `soldCount` and leave current stock untouched (old stock counts as restocked). Idempotent via `idempotencyKey` `demo-history-*`. To remove them: delete orders whose `idempotencyKey` starts with `demo-history-` and their payments (product `soldCount` keeps the added quantities).
 
 ## Product images (`product-images.json`)
 
