@@ -25,7 +25,7 @@ export default function Modal({ open, onClose, title, children, maxWidth = 'max-
       aria-modal="true"
     >
       <div
-        className={`relative w-full ${maxWidth} rounded-3xl border border-surface-border bg-white p-6 shadow-elevated animate-in zoom-in-95 duration-200`}
+        className={`relative w-full ${maxWidth} rounded-lg border border-surface-border bg-white p-6 shadow-elevated animate-in zoom-in-95 duration-200`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-3 border-b border-surface-border">

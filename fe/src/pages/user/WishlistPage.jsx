@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import PageContainer from '../../components/layout/PageContainer';
+import { Heart, Trash2 } from 'lucide-react';
+import AccountLayout from '../../layouts/AccountLayout';
 import Loading from '../../components/common/Loading';
 import EmptyState from '../../components/common/EmptyState';
 import ErrorMessage from '../../components/common/ErrorMessage';
@@ -31,40 +32,48 @@ export default function WishlistPage() {
   };
 
   return (
-    <PageContainer>
-      <p className="eyebrow">Tài khoản</p>
-      <h1 className="mt-3 font-display text-5xl text-forest">Yêu thích</h1>
+    <AccountLayout
+      title="Yêu thích"
+      actions={
+        !loading && !error && products.length > 0 && (
+          <span className="text-sm text-ink-muted">{products.length} sản phẩm</span>
+        )
+      }
+    >
       {loading ? (
         <Loading />
       ) : error ? (
-        <div className="mt-6">
-          <ErrorMessage message={error} />
-        </div>
+        <ErrorMessage message={error} />
       ) : products.length ? (
-        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
           {products.map((product) => (
-            <div key={product._id}>
+            <div key={product._id} className="flex flex-col">
               <ProductCard
                 product={product}
                 inWishlist
+                className="flex-1"
                 onWishlistChange={(id, wished) => {
                   if (!wished) setProducts((current) => current.filter((item) => item._id !== id));
                 }}
               />
               <button
-                className="mt-2 text-sm font-semibold text-red-600 hover:text-red-700"
+                type="button"
+                className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 hover:text-red-700"
                 onClick={() => remove(product._id)}
+                aria-label={`Xóa ${product.name} khỏi yêu thích`}
               >
-                Xóa khỏi yêu thích
+                <Trash2 size={14} aria-hidden="true" /> Xóa khỏi yêu thích
               </button>
             </div>
           ))}
         </div>
       ) : (
-        <div className="mt-8">
-          <EmptyState title="Bạn chưa có sản phẩm yêu thích" />
-        </div>
+        <EmptyState
+          icon={Heart}
+          title="Bạn chưa có sản phẩm yêu thích"
+         
+        />
       )}
-    </PageContainer>
+    </AccountLayout>
   );
 }

@@ -1,15 +1,17 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Header from '../components/layout/Header';
 import Footer from '../components/layout/Footer';
 
 export default function MainLayout() {
+  const { pathname } = useLocation();
   return (
     <div className="flex min-h-screen flex-col bg-white text-ink">
       <Header />
       <div className="flex-1">
         <Outlet />
       </div>
-      <Footer />
+      {/* Trang chủ đã có dải cam kết ngay dưới banner, footer không lặp lại */}
+      <Footer showServices={pathname !== '/'} />
     </div>
   );
 }

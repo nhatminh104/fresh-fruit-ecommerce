@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
-import PageContainer from '../../components/layout/PageContainer';
+import { MapPin, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
+import AccountLayout from '../../layouts/AccountLayout';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
+import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import EmptyState from '../../components/common/EmptyState';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
 import * as addressService from '../../services/addressService';
@@ -32,6 +35,7 @@ export default function AccountAddresses() {
   const [addresses, setAddresses] = useState([]);
   const [form, setForm] = useState(empty);
   const [editingId, setEditingId] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -57,12 +61,19 @@ export default function AccountAddresses() {
   const reset = () => {
     setForm(empty);
     setEditingId(null);
+    setFormOpen(false);
+  };
+
+  const startCreate = () => {
+    setForm(empty);
+    setEditingId(null);
+    setFormOpen(true);
   };
 
   const startEdit = (address) => {
     setEditingId(address._id);
     setForm({ ...empty, ...address });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setFormOpen(true);
   };
 
   const submit = async (event) => {
@@ -84,6 +95,18 @@ export default function AccountAddresses() {
     }
   };
 
+  // Backend tự bỏ cờ mặc định ở địa chỉ khác khi một địa chỉ được đặt mặc định.
+  const makeDefault = async (id) => {
+    setError('');
+    try {
+      await addressService.updateAddress(id, { isDefault: true });
+      toast.success('Đã đặt làm địa chỉ mặc định.');
+      await load();
+    } catch (saveError) {
+      setError(getErrorMessage(saveError, 'Không thể cập nhật địa chỉ.'));
+    }
+  };
+
   const remove = async () => {
     try {
       await addressService.deleteAddress(pendingDelete);
@@ -97,78 +120,104 @@ export default function AccountAddresses() {
   };
 
   return (
-    <PageContainer>
-      <p className="eyebrow">Tài khoản</p>
-      <h1 className="mt-3 font-display text-5xl text-forest">Địa chỉ giao hàng</h1>
-      {error && (
-        <div className="mt-6">
-          <ErrorMessage message={error} />
-        </div>
-      )}
+    <AccountLayout
+      title="Sổ địa chỉ"
+      actions={
+        <Button icon={Plus} onClick={startCreate}>
+          Thêm địa chỉ
+        </Button>
+      }
+    >
+      {error && !formOpen && <ErrorMessage className="mb-5" message={error} />}
       {loading ? (
         <Loading />
+      ) : addresses.length === 0 ? (
+        <EmptyState
+          icon={MapPin}
+          title="Bạn chưa có địa chỉ nào"
+          description="Thêm địa chỉ giao hàng để đặt hàng nhanh hơn."
+         
+        />
       ) : (
-        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_1.2fr]">
-          <form className="space-y-4 rounded-2xl border border-surface-border bg-white p-6 shadow-subtle" onSubmit={submit}>
-            <h2 className="font-display text-3xl text-forest">
-              {editingId ? 'Chỉnh sửa địa chỉ' : 'Thêm địa chỉ'}
-            </h2>
-            {FIELDS.map(([field, label]) => (
-              <Input key={field} label={label} value={form[field]} onChange={update(field)} required />
-            ))}
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={form.isDefault} onChange={update('isDefault')} /> Đặt làm mặc
-              định
-            </label>
-            <div className="flex gap-3">
-              <Button type="submit" disabled={saving}>
-                {saving ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Thêm địa chỉ'}
-              </Button>
-              {editingId && (
-                <Button type="button" variant="secondary" onClick={reset}>
-                  Hủy
+        <div className="grid gap-4 md:grid-cols-2">
+          {addresses.map((address) => (
+            <article
+              key={address._id}
+              className={`flex flex-col rounded-lg border p-4 ${
+                address.isDefault ? 'border-brand-400 bg-brand-50/40' : 'border-surface-border'
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-display text-base font-bold text-ink">{address.recipientName}</h3>
+                {address.isDefault && (
+                  <span className="rounded-full bg-brand-500 px-2.5 py-0.5 text-[11px] font-bold text-white">Mặc định</span>
+                )}
+              </div>
+              <p className="mt-2 flex items-center gap-2 text-sm text-ink-muted">
+                <Phone size={14} className="shrink-0 text-ink-light" aria-hidden="true" /> {address.phone}
+              </p>
+              <p className="mt-1 flex items-start gap-2 text-sm text-ink-muted">
+                <MapPin size={14} className="mt-0.5 shrink-0 text-ink-light" aria-hidden="true" />
+                <span>
+                  {address.streetAddress}, {address.ward}, {address.district}, {address.province}
+                </span>
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-surface-border pt-3">
+                <Button size="sm" variant="secondary" icon={Pencil} onClick={() => startEdit(address)}>
+                  Sửa
                 </Button>
-              )}
-            </div>
-          </form>
-          <div className="space-y-4">
-            {addresses.length === 0 ? (
-              <p className="rounded-2xl border border-surface-border bg-white p-6 text-slate-500">Bạn chưa có địa chỉ nào.</p>
-            ) : (
-              addresses.map((address) => (
-                <article className="rounded-2xl border border-surface-border bg-white p-6 shadow-sm" key={address._id}>
-                  <div className="flex justify-between gap-4">
-                    <div>
-                      <h2 className="font-bold text-forest">
-                        {address.recipientName} · {address.phone}
-                      </h2>
-                      <p className="mt-2 text-sm text-slate-500">
-                        {address.streetAddress}, {address.ward}, {address.district}, {address.province}
-                      </p>
-                      {address.isDefault && (
-                        <span className="mt-3 inline-block rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
-                          Mặc định
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex shrink-0 flex-col gap-2 text-right">
-                      <button className="text-sm font-semibold text-leaf" onClick={() => startEdit(address)}>
-                        Sửa
-                      </button>
-                      <button
-                        className="text-sm font-semibold text-red-600"
-                        onClick={() => setPendingDelete(address._id)}
-                      >
-                        Xóa
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              ))
-            )}
-          </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={Trash2}
+                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                  onClick={() => setPendingDelete(address._id)}
+                >
+                  Xóa
+                </Button>
+                {!address.isDefault && (
+                  <Button size="sm" variant="outline" className="ml-auto" onClick={() => makeDefault(address._id)}>
+                    Đặt làm mặc định
+                  </Button>
+                )}
+              </div>
+            </article>
+          ))}
         </div>
       )}
+
+      <Modal open={formOpen} onClose={reset} title={editingId ? 'Chỉnh sửa địa chỉ' : 'Thêm địa chỉ'} maxWidth="max-w-2xl">
+        <form className="-mx-1 grid max-h-[75vh] gap-4 overflow-y-auto px-1 pb-1 sm:grid-cols-2" onSubmit={submit}>
+          {error && <ErrorMessage className="sm:col-span-2" message={error} />}
+          {FIELDS.map(([field, label]) => (
+            <Input
+              key={field}
+              className={field === 'streetAddress' ? 'sm:col-span-2' : ''}
+              label={label}
+              value={form[field]}
+              onChange={update(field)}
+              required
+            />
+          ))}
+          <label className="flex items-center gap-2 text-sm text-ink sm:col-span-2">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-brand-500"
+              checked={form.isDefault}
+              onChange={update('isDefault')}
+            />
+            Đặt làm mặc định
+          </label>
+          <div className="flex justify-end gap-3 border-t border-surface-border pt-4 sm:col-span-2">
+            <Button type="button" variant="secondary" onClick={reset}>
+              Hủy
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Thêm địa chỉ'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
       <ConfirmDialog
         open={Boolean(pendingDelete)}
         onClose={() => setPendingDelete(null)}
@@ -178,6 +227,6 @@ export default function AccountAddresses() {
         confirmLabel="Xóa"
         danger
       />
-    </PageContainer>
+    </AccountLayout>
   );
 }

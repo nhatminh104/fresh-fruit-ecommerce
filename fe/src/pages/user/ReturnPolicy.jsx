@@ -1,5 +1,5 @@
-import { AlertTriangle, CheckCircle2, PackageX, RefreshCcw } from 'lucide-react';
-import PageContainer from '../../components/layout/PageContainer';
+import { CircleCheck, CircleX } from 'lucide-react';
+import InfoLayout from '../../layouts/InfoLayout';
 
 const conditions = [
   'Sản phẩm bị dập nát, hư hỏng hoặc không đúng mô tả so với đơn hàng.',
@@ -8,55 +8,56 @@ const conditions = [
 ];
 
 const steps = [
-  { icon: AlertTriangle, title: '1. Liên hệ', text: 'Gửi email support@freshfruit.local hoặc liên hệ qua trang Liên hệ, đính kèm mã đơn hàng và ảnh/video minh họa vấn đề.' },
-  { icon: CheckCircle2, title: '2. Xác nhận', text: 'Fresh kiểm tra thông tin đơn hàng và bằng chứng, sau đó xác nhận đủ điều kiện đổi trả.' },
-  { icon: RefreshCcw, title: '3. Đổi / hoàn', text: 'Tùy tình trạng sản phẩm, Fresh sẽ gửi sản phẩm thay thế hoặc hoàn tiền vào phương thức thanh toán ban đầu.' },
-  { icon: PackageX, title: '4. Không áp dụng', text: 'Sản phẩm đã qua sử dụng, hết hạn hoặc lỗi do bảo quản không đúng cách của khách hàng không thuộc diện đổi trả.' }
+  { title: 'Liên hệ', text: 'Gửi email support@freshfruit.local hoặc liên hệ qua trang Liên hệ, đính kèm mã đơn hàng và ảnh/video minh họa vấn đề.' },
+  { title: 'Xác nhận', text: 'Fresh kiểm tra thông tin đơn hàng và bằng chứng, sau đó xác nhận đủ điều kiện đổi trả.' },
+  { title: 'Đổi / hoàn', text: 'Tùy tình trạng sản phẩm, Fresh sẽ gửi sản phẩm thay thế hoặc hoàn tiền vào phương thức thanh toán ban đầu.' }
 ];
+
+const notApplicable =
+  'Sản phẩm đã qua sử dụng, hết hạn hoặc lỗi do bảo quản không đúng cách của khách hàng không thuộc diện đổi trả.';
 
 export default function ReturnPolicy() {
   return (
-    <PageContainer>
-      <div className="max-w-3xl">
-        <span className="eyebrow">Chính sách</span>
-        <h1 className="mt-3 font-display text-4xl sm:text-5xl font-bold tracking-tight text-ink">
-          Chính sách đổi trả
-        </h1>
-        <p className="mt-4 text-base leading-relaxed text-ink-muted">
-          Fresh cam kết mang đến trái cây chất lượng. Nếu sản phẩm có vấn đề, chúng tôi hỗ trợ đổi trả
-          nhanh chóng và minh bạch.
-        </p>
-      </div>
+    <InfoLayout title="Chính sách đổi trả">
+      <p className="text-sm leading-relaxed text-ink-muted">
+        Fresh cam kết mang đến trái cây chất lượng. Nếu sản phẩm có vấn đề, chúng tôi hỗ trợ đổi trả nhanh chóng và
+        minh bạch.
+      </p>
 
-      <section className="mt-10 rounded-3xl border border-amber-200 bg-amber-50/60 p-6 sm:p-8">
-        <h2 className="font-display text-xl font-bold text-ink">Điều kiện đổi trả</h2>
-        <ul className="mt-4 space-y-2.5">
-          {conditions.map((c) => (
-            <li key={c} className="flex items-start gap-3 text-sm text-ink">
-              <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-brand-600" />
-              <span>{c}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        {steps.map(({ icon: Icon, title, text }) => (
-          <article key={title} className="rounded-3xl border border-surface-border bg-white p-6 shadow-subtle">
-            <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-brand-50 text-brand-700">
-                <Icon size={18} />
-              </div>
-              <h3 className="font-display text-base font-bold text-ink">{title}</h3>
-            </div>
-            <p className="mt-3 text-sm leading-relaxed text-ink-muted">{text}</p>
-          </article>
+      <h2 className="mt-8 font-display text-xl font-bold text-ink">Điều kiện đổi trả</h2>
+      <ul className="mt-3 space-y-2.5">
+        {conditions.map((c) => (
+          <li key={c} className="flex items-start gap-2.5 text-sm leading-relaxed text-ink-muted">
+            <CircleCheck size={18} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
+            <span>{c}</span>
+          </li>
         ))}
+      </ul>
+
+      <h2 className="mt-8 font-display text-xl font-bold text-ink">Quy trình đổi trả</h2>
+      <ol className="mt-4 space-y-4">
+        {steps.map((step, i) => (
+          <li key={step.title} className="flex gap-3">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-500 text-xs font-bold text-white">
+              {i + 1}
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-ink">{step.title}</h3>
+              <p className="mt-0.5 text-sm leading-relaxed text-ink-muted">{step.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <h2 className="mt-8 font-display text-xl font-bold text-ink">Không áp dụng</h2>
+      <div className="mt-3 flex items-start gap-2.5 rounded-md border border-sale/20 bg-sale/5 p-4 text-sm leading-relaxed text-ink-muted">
+        <CircleX size={18} className="mt-0.5 shrink-0 text-sale" aria-hidden="true" />
+        <span>{notApplicable}</span>
       </div>
 
-      <p className="mt-8 text-xs text-ink-light">
+      <p className="mt-8 border-t border-surface-border pt-4 text-xs text-ink-light">
         * Quy trình trên là chính sách minh họa của website demo Fresh Fruit.
       </p>
-    </PageContainer>
+    </InfoLayout>
   );
 }

@@ -1,5 +1,5 @@
 import { Clock, MapPin, PackageCheck, Truck } from 'lucide-react';
-import PageContainer from '../../components/layout/PageContainer';
+import InfoLayout from '../../layouts/InfoLayout';
 
 const sections = [
   {
@@ -37,41 +37,45 @@ const steps = [
 
 export default function ShippingPolicy() {
   return (
-    <PageContainer>
-      <div className="max-w-3xl">
-        <span className="eyebrow">Chính sách</span>
-        <h1 className="mt-3 font-display text-4xl sm:text-5xl font-bold tracking-tight text-ink">
-          Chính sách giao hàng
-        </h1>
-        <p className="mt-4 text-base leading-relaxed text-ink-muted">
-          Cam kết giao trái cây tươi đến tay bạn an toàn, đúng hẹn và minh bạch về phí vận chuyển.
+    <InfoLayout title="Chính sách giao hàng">
+      <p className="text-sm leading-relaxed text-ink-muted">
+        Cam kết giao trái cây tươi đến tay bạn an toàn, đúng hẹn và minh bạch về phí vận chuyển.
+      </p>
+
+      <div className="mt-5 rounded-md border border-brand-100 bg-brand-50 p-4">
+        <p className="flex items-start gap-2 text-sm text-ink">
+          <Truck size={18} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
+          <span>
+            <strong>Miễn phí giao hàng</strong> cho đơn từ 500.000đ. Đơn dưới mức này áp dụng phí tiêu chuẩn 30.000đ.
+          </span>
         </p>
       </div>
 
-      <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {steps.map(({ icon: Icon, title, text }) => (
-          <div key={title} className="rounded-2xl border border-surface-border bg-white p-5 text-center shadow-subtle">
-            <div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-brand-50 text-brand-700">
-              <Icon size={20} />
+      <ol className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {steps.map(({ icon: Icon, title, text }, i) => (
+          <li key={title} className="rounded-md border border-surface-border p-4">
+            <div className="flex items-center gap-2">
+              <span className="grid h-9 w-9 place-items-center rounded-md bg-brand-50 text-brand-600">
+                <Icon size={18} aria-hidden="true" />
+              </span>
+              <span className="text-xs font-bold text-brand-700">Bước {i + 1}</span>
             </div>
             <h3 className="mt-3 text-sm font-bold text-ink">{title}</h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">{text}</p>
-          </div>
+            <p className="mt-1 text-xs leading-relaxed text-ink-muted">{text}</p>
+          </li>
         ))}
-      </div>
+      </ol>
 
-      <div className="mt-10 space-y-4">
-        {sections.map((s) => (
-          <section key={s.title} className="rounded-3xl border border-surface-border bg-white p-6 sm:p-8 shadow-subtle">
-            <h2 className="font-display text-xl font-bold text-ink">{s.title}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">{s.text}</p>
-          </section>
-        ))}
-      </div>
+      {sections.map((s) => (
+        <section key={s.title}>
+          <h2 className="mt-8 font-display text-xl font-bold text-ink">{s.title}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">{s.text}</p>
+        </section>
+      ))}
 
-      <p className="mt-8 text-xs text-ink-light">
+      <p className="mt-8 border-t border-surface-border pt-4 text-xs text-ink-light">
         * Chính sách áp dụng cho website demo Fresh Fruit; thông tin phí ship khớp với cấu hình hệ thống hiện tại.
       </p>
-    </PageContainer>
+    </InfoLayout>
   );
 }

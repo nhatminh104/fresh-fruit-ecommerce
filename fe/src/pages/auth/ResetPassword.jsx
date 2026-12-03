@@ -51,10 +51,9 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="w-full max-w-md rounded-3xl border border-surface-border bg-white p-7 shadow-card sm:p-9">
-      <p className="eyebrow">Tài khoản Fresh</p>
-      <h1 className="mt-2 font-display text-4xl text-forest">Đặt lại mật khẩu</h1>
-      <p className="mt-2 text-sm text-slate-500">Chọn mật khẩu mới cho tài khoản của bạn.</p>
+    <div className="w-full">
+      <h1 className="font-display text-3xl font-bold text-ink">Đặt lại mật khẩu</h1>
+      <p className="mt-1 text-sm text-ink-muted">Chọn mật khẩu mới cho tài khoản của bạn.</p>
 
       {error && (
         <div className="mt-5">
@@ -64,10 +63,10 @@ export default function ResetPassword() {
 
       {result ? (
         <div className="mt-6 space-y-4">
-          <p role="status" className="rounded-xl bg-green-50 p-4 text-sm text-green-800">
+          <p role="status" className="rounded-md bg-brand-50 p-4 text-sm text-brand-800">
             {result.message}
           </p>
-          <Link className="btn-primary inline-flex" to="/login">
+          <Link className="btn-primary flex h-11 w-full items-center justify-center" to="/login">
             Đăng nhập
           </Link>
         </div>
@@ -95,13 +94,13 @@ export default function ResetPassword() {
           <Button
             type="submit"
             disabled={submitting || !token}
-            className="w-full justify-center disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 w-full"
           >
             <ShieldCheck size={17} aria-hidden="true" />
             {submitting ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
           </Button>
           <Link
-            className="inline-flex text-sm font-semibold text-forest hover:text-leaf"
+            className="inline-flex text-sm font-semibold text-brand-600 hover:text-brand-700"
             to="/forgot-password"
           >
             Gửi lại yêu cầu

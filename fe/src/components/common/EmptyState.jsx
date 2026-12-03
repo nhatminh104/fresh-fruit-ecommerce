@@ -9,9 +9,9 @@ export default function EmptyState({
 }) {
   return (
     <div
-      className={`flex flex-col items-center justify-center rounded-3xl border border-surface-border bg-white p-10 text-center shadow-subtle ${className}`}
+      className={`flex flex-col items-center justify-center rounded-lg border border-surface-border bg-white p-10 text-center ${className}`}
     >
-      <div className="grid h-16 w-16 place-items-center rounded-2xl bg-surface-subtle text-brand-500 mb-4">
+      <div className="grid h-16 w-16 place-items-center rounded-full bg-brand-50 text-brand-500 mb-4">
         <Icon size={32} strokeWidth={1.75} />
       </div>
       <h3 className="font-display text-xl font-bold text-ink">{title}</h3>

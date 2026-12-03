@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Leaf } from 'lucide-react';
-import PageContainer from '../../components/layout/PageContainer';
+import { ArrowRight } from 'lucide-react';
+import PageHeader from '../../components/layout/PageHeader';
 import Loading from '../../components/common/Loading';
 import EmptyState from '../../components/common/EmptyState';
-import { getCategories } from '../../services/categoryService';
 import ProductImage from '../../components/common/ProductImage';
+import { getCategories } from '../../services/categoryService';
 
 export default function CategoriesPage() {
   const [categories, setCategories] = useState([]);
@@ -19,61 +19,50 @@ export default function CategoriesPage() {
   }, []);
 
   return (
-    <PageContainer>
-      <div className="pb-6 border-b border-surface-border">
-        <span className="eyebrow">
-          <Leaf size={14} /> Khám phá thực đơn
-        </span>
-        <h1 className="section-title mt-2">Danh mục trái cây</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Tìm kiếm dễ dàng các loại trái cây nội địa và nhập khẩu theo từng nhóm sở thích
+    <>
+      <PageHeader title="Danh mục sản phẩm" crumbs={[{ label: 'Danh mục sản phẩm' }]} />
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <p className="text-sm text-ink-muted">
+          Tìm kiếm dễ dàng các loại trái cây nội địa và nhập khẩu theo từng nhóm sở thích.
         </p>
-      </div>
 
-      {loading ? (
-        <Loading message="Đang tải danh mục..." minHeight="min-h-80" />
-      ) : categories.length > 0 ? (
-        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((category) => (
-            <Link
-              key={category._id}
-              to={`/products?category=${category.slug}`}
-              className="group relative flex flex-col overflow-hidden rounded-3xl border border-surface-border bg-white p-6 shadow-subtle transition-all duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-card"
-            >
-              <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl bg-surface-subtle mb-5">
-                <ProductImage
-                  src={category.image}
-                  alt={category.name}
-                  fit="cover"
-                  className="h-full w-full transition-transform duration-500 group-hover:scale-105"
-                />
-              </div>
-
-              <div className="flex-1 flex flex-col justify-between">
-                <div>
-                  <h3 className="font-display text-2xl font-bold text-ink group-hover:text-brand-500 transition-colors">
-                    {category.name}
-                  </h3>
-                  <p className="mt-2 text-sm text-ink-muted line-clamp-2 leading-relaxed">
-                    {category.description || 'Trái cây tươi ngon được tuyển chọn kỹ lưỡng mỗi ngày.'}
-                  </p>
-                </div>
-
-                <div className="mt-5 flex items-center justify-between border-t border-surface-border/60 pt-4 text-xs font-bold text-brand-700">
-                  <span>Xem sản phẩm</span>
-                  <div className="grid h-7 w-7 place-items-center rounded-full bg-brand-50 text-brand-700 transition-transform group-hover:translate-x-1">
-                    <ArrowRight size={14} />
+        {loading ? (
+          <Loading message="Đang tải danh mục..." minHeight="min-h-80" />
+        ) : categories.length > 0 ? (
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {categories.map((category) => (
+              <li key={category._id}>
+                <Link
+                  to={`/products?category=${category.slug}`}
+                  className="group flex h-full flex-col overflow-hidden rounded-lg border border-surface-border bg-white transition-all duration-200 hover:border-brand-300 hover:shadow-card"
+                >
+                  <div className="aspect-[4/3] overflow-hidden bg-surface-subtle">
+                    <ProductImage
+                      src={category.image}
+                      alt={category.name}
+                      fit="cover"
+                      className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+                    />
                   </div>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      ) : (
-        <div className="mt-8">
-          <EmptyState title="Chưa có danh mục nào" />
-        </div>
-      )}
-    </PageContainer>
+                  <div className="flex flex-1 flex-col p-4">
+                    <h2 className="font-display text-lg font-bold text-ink group-hover:text-brand-600">{category.name}</h2>
+                    <p className="mt-1 line-clamp-2 flex-1 text-sm leading-relaxed text-ink-muted">
+                      {category.description || 'Trái cây tươi ngon được tuyển chọn kỹ lưỡng mỗi ngày.'}
+                    </p>
+                    <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-brand-700">
+                      Xem sản phẩm
+                      <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState title="Chưa có danh mục nào" className="mt-6" />
+        )}
+
+      </div>
+    </>
   );
 }

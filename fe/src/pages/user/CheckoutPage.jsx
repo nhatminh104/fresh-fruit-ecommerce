@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Tag } from 'lucide-react';
-import PageContainer from '../../components/layout/PageContainer';
+import { ArrowLeft, Check, CreditCard, MapPin, Plus, ShoppingCart, StickyNote, Tag } from 'lucide-react';
+import PageHeader from '../../components/layout/PageHeader';
+import ProductImage from '../../components/common/ProductImage';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import ErrorMessage from '../../components/common/ErrorMessage';
@@ -36,6 +37,43 @@ const PAYMENT_METHODS = [
   ['cod', 'Thanh toán khi nhận hàng'],
   ['mock', 'Thanh toán online (demo)'],
 ];
+
+const CRUMBS = [{ label: 'Giỏ hàng', to: '/cart' }, { label: 'Thanh toán' }];
+const BOX = 'rounded-lg border border-surface-border bg-white p-4 sm:p-5';
+const BOX_TITLE = 'flex items-center gap-2 font-display text-lg font-bold text-ink';
+const OPTION =
+  'flex cursor-pointer gap-3 rounded-md border border-surface-border p-3 transition-colors hover:border-brand-300 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50';
+
+const STEPS = [
+  { label: 'Giỏ hàng', state: 'done' },
+  { label: 'Thanh toán', state: 'current' },
+  { label: 'Hoàn tất', state: 'todo' },
+];
+
+function CheckoutSteps() {
+  return (
+    <ol className="flex items-center justify-center gap-2 text-xs font-semibold sm:gap-4 sm:text-sm" aria-label="Các bước đặt hàng">
+      {STEPS.map((step, index) => (
+        <li key={step.label} className="flex items-center gap-2 sm:gap-4">
+          <span
+            className="flex items-center gap-2"
+            aria-current={step.state === 'current' ? 'step' : undefined}
+          >
+            <span
+              className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${
+                step.state === 'todo' ? 'border border-surface-border bg-white text-ink-muted' : 'bg-brand-600 text-white'
+              }`}
+            >
+              {step.state === 'done' ? <Check size={14} aria-hidden="true" /> : index + 1}
+            </span>
+            <span className={step.state === 'todo' ? 'text-ink-muted' : 'text-ink'}>{step.label}</span>
+          </span>
+          {index < STEPS.length - 1 && <span className="h-px w-6 bg-surface-border sm:w-12" aria-hidden="true" />}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -92,7 +130,7 @@ export default function CheckoutPage() {
       setVoucherCode(data.data.voucher.code);
     } catch (err) {
       setQuote(null);
-      setVoucherError(getErrorMessage(err, 'Mã giảm giá không hợp lệ hoặc không còn khả dụng.'));
+      setVoucherError(getErrorMessage(err, 'Mã voucher không hợp lệ hoặc không còn khả dụng.'));
     } finally {
       setCheckingVoucher(false);
     }
@@ -166,235 +204,304 @@ export default function CheckoutPage() {
 
   if (cartLoading || loading)
     return (
-      <PageContainer>
+      <>
+        <PageHeader title="Thanh toán" crumbs={CRUMBS} />
         <Loading />
-      </PageContainer>
+      </>
     );
   if (!items.length)
     return (
-      <PageContainer>
-        <EmptyState
-          title="Giỏ hàng đang trống"
-          action={
-            <Link className="btn-primary" to="/products">
-              Xem sản phẩm
-            </Link>
-          }
-        />
-      </PageContainer>
+      <>
+        <PageHeader title="Thanh toán" crumbs={CRUMBS} />
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <EmptyState
+            icon={ShoppingCart}
+            title="Giỏ hàng đang trống"
+            action={
+              <Link className="btn-primary" to="/products">
+                Xem sản phẩm
+              </Link>
+            }
+          />
+        </div>
+      </>
     );
 
   return (
-    <PageContainer>
-      <p className="eyebrow">Đặt hàng</p>
-      <h1 className="mt-3 font-display text-5xl text-forest">Thanh toán</h1>
-      {error && (
-        <div className="mt-6">
-          <ErrorMessage message={error} />
-        </div>
-      )}
-      <form className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]" onSubmit={submit}>
-        <div className="space-y-6">
-          <section className="rounded-2xl border border-surface-border bg-white p-6 shadow-subtle">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-3xl text-forest">Địa chỉ giao hàng</h2>
-              <button
-                type="button"
-                className="text-sm font-bold text-leaf"
-                onClick={() => setNewAddress((value) => !value)}
-              >
-                {newAddress ? 'Chọn địa chỉ có sẵn' : 'Thêm địa chỉ mới'}
-              </button>
-            </div>
-            {newAddress ? (
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                {ADDRESS_FIELDS.map(([field, label]) => (
-                  <Input key={field} label={label} value={form[field]} onChange={update(field)} />
-                ))}
-                {addressError && <p className="text-sm font-semibold text-red-600 sm:col-span-2">{addressError}</p>}
-                <div className="sm:col-span-2">
-                  <Button type="button" onClick={saveNewAddress} disabled={savingAddress}>
-                    {savingAddress ? 'Đang lưu...' : 'Lưu và dùng địa chỉ này'}
-                  </Button>
-                </div>
+    <>
+      <PageHeader title="Thanh toán" crumbs={CRUMBS} />
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <CheckoutSteps />
+
+        {error && (
+          <div className="mt-6">
+            <ErrorMessage message={error} />
+          </div>
+        )}
+
+        <form className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_24rem]" onSubmit={submit}>
+          <div className="space-y-6">
+            {/* Địa chỉ giao hàng */}
+            <section className={BOX}>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-border pb-3">
+                <h2 className={BOX_TITLE}>
+                  <MapPin size={18} className="text-brand-600" aria-hidden="true" />
+                  Địa chỉ giao hàng
+                </h2>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700"
+                  onClick={() => setNewAddress((value) => !value)}
+                >
+                  {!newAddress && <Plus size={14} aria-hidden="true" />}
+                  {newAddress ? 'Chọn địa chỉ có sẵn' : 'Thêm địa chỉ mới'}
+                </button>
               </div>
-            ) : addresses.length ? (
-              <div className="mt-5 grid gap-3">
-                {addresses.map((address) => (
-                  <label
-                    key={address._id}
-                    className="flex cursor-pointer gap-3 rounded-xl border border-slate-200 p-4 has-[:checked]:border-leaf has-[:checked]:bg-green-50/40"
-                  >
+              {newAddress ? (
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  {ADDRESS_FIELDS.map(([field, label]) => (
+                    <Input
+                      key={field}
+                      label={label}
+                      value={form[field]}
+                      onChange={update(field)}
+                      className={field === 'streetAddress' ? 'sm:col-span-2' : ''}
+                    />
+                  ))}
+                  {addressError && <p className="text-sm font-semibold text-red-600 sm:col-span-2">{addressError}</p>}
+                  <div className="sm:col-span-2">
+                    <Button type="button" onClick={saveNewAddress} disabled={savingAddress}>
+                      {savingAddress ? 'Đang lưu...' : 'Lưu và dùng địa chỉ này'}
+                    </Button>
+                  </div>
+                </div>
+              ) : addresses.length ? (
+                <div className="mt-4 grid gap-3">
+                  {addresses.map((address) => (
+                    <label key={address._id} className={OPTION}>
+                      <input
+                        type="radio"
+                        name="address"
+                        className="mt-1 accent-brand-500"
+                        checked={selected === address._id}
+                        onChange={() => setSelected(address._id)}
+                      />
+                      <span className="min-w-0 text-sm">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <strong className="text-ink">{address.recipientName}</strong>
+                          <span className="text-ink-muted">· {address.phone}</span>
+                          {address.isDefault && (
+                            <span className="rounded-sm bg-brand-100 px-1.5 py-0.5 text-[11px] font-bold text-brand-700">
+                              Mặc định
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-1 block text-ink-muted">
+                          {address.streetAddress}, {address.ward}, {address.district}, {address.province}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-4 text-sm text-ink-muted">Bạn chưa có địa chỉ. Hãy thêm địa chỉ mới.</p>
+              )}
+            </section>
+
+            {/* Phương thức thanh toán */}
+            <section className={BOX}>
+              <h2 className={`${BOX_TITLE} border-b border-surface-border pb-3`}>
+                <CreditCard size={18} className="text-brand-600" aria-hidden="true" />
+                Phương thức thanh toán
+              </h2>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {PAYMENT_METHODS.map(([value, label]) => (
+                  <label key={value} className={OPTION}>
                     <input
                       type="radio"
-                      name="address"
-                      checked={selected === address._id}
-                      onChange={() => setSelected(address._id)}
+                      name="payment"
+                      value={value}
+                      className="mt-0.5 accent-brand-500"
+                      checked={paymentMethod === value}
+                      onChange={(event) => setPaymentMethod(event.target.value)}
                     />
-                    <span>
-                      <strong>
-                        {address.recipientName} · {address.phone}
-                      </strong>
-                      <span className="mt-1 block text-sm text-slate-500">
-                        {address.streetAddress}, {address.ward}, {address.district}, {address.province}
-                      </span>
-                    </span>
+                    <span className="text-sm font-semibold text-ink">{label}</span>
                   </label>
                 ))}
               </div>
-            ) : (
-              <p className="mt-5 text-sm text-slate-500">Bạn chưa có địa chỉ. Hãy thêm địa chỉ mới.</p>
-            )}
-          </section>
+            </section>
 
-          <section className="rounded-2xl border border-surface-border bg-white p-6 shadow-subtle">
-            <h2 className="font-display text-3xl text-forest">Thanh toán</h2>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {PAYMENT_METHODS.map(([value, label]) => (
-                <label
-                  key={value}
-                  className="flex cursor-pointer gap-3 rounded-xl border border-slate-200 p-4 has-[:checked]:border-leaf has-[:checked]:bg-green-50/40"
-                >
-                  <input
-                    type="radio"
-                    name="payment"
-                    value={value}
-                    checked={paymentMethod === value}
-                    onChange={(event) => setPaymentMethod(event.target.value)}
-                  />
-                  <span className="text-sm font-semibold">{label}</span>
-                </label>
-              ))}
-            </div>
-            <div className="mt-5">
-              <span className="text-sm font-medium text-slate-600">Mã giảm giá</span>
-              {appliedVoucher ? (
-                <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-leaf bg-green-50 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-forest">{appliedVoucher.code}</p>
-                    <p className="text-xs text-slate-500">
-                      Giảm{' '}
-                      {appliedVoucher.discountType === 'percent'
-                        ? `${appliedVoucher.discountValue}%`
-                        : formatCurrency(appliedVoucher.discountValue)}
-                      {appliedVoucher.minOrderValue
-                        ? ` · Đơn tối thiểu ${formatCurrency(appliedVoucher.minOrderValue)}`
-                        : ''}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={clearVoucher}
-                    className="shrink-0 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-white"
-                  >
-                    Hủy
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div className="relative mt-2">
-                    <Tag size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted" />
-                    <input
-                      type="text"
-                      value={voucherCode}
-                      aria-label="Mã giảm giá"
-                      onChange={(event) => {
-                        setVoucherCode(event.target.value.toUpperCase());
-                        setVoucherError('');
-                      }}
-                      placeholder="Nhập mã voucher (nếu có)"
-                      className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none focus:border-leaf"
-                    />
-                  </div>
-                  <div className="mt-2 flex items-center gap-2">
-                    <Button
+            {/* Voucher */}
+            <section className={BOX}>
+              <h2 className={`${BOX_TITLE} border-b border-surface-border pb-3`}>
+                <Tag size={18} className="text-brand-600" aria-hidden="true" />
+                Mã voucher
+              </h2>
+              <div className="mt-4">
+                {appliedVoucher ? (
+                  <div className="flex items-center justify-between gap-3 rounded-md border border-brand-500 bg-brand-50 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-brand-700">{appliedVoucher.code}</p>
+                      <p className="text-xs text-ink-muted">
+                        Giảm{' '}
+                        {appliedVoucher.discountType === 'percent'
+                          ? `${appliedVoucher.discountValue}%`
+                          : formatCurrency(appliedVoucher.discountValue)}
+                        {appliedVoucher.minOrderValue
+                          ? ` · Đơn tối thiểu ${formatCurrency(appliedVoucher.minOrderValue)}`
+                          : ''}
+                      </p>
+                    </div>
+                    <button
                       type="button"
-                      variant="secondary"
-                      className="px-4 py-2 text-sm"
-                      onClick={() => applyVoucher(voucherCode)}
-                      disabled={!voucherCode.trim() || checkingVoucher}
+                      onClick={clearVoucher}
+                      className="shrink-0 rounded-md border border-surface-border bg-white px-3 py-1.5 text-xs font-bold text-ink-muted hover:text-ink"
                     >
-                      {checkingVoucher ? 'Đang kiểm tra...' : 'Áp dụng'}
-                    </Button>
+                      Hủy
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex gap-2">
+                      <div className="relative min-w-0 flex-1">
+                        <Tag
+                          size={16}
+                          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-light"
+                          aria-hidden="true"
+                        />
+                        <input
+                          type="text"
+                          value={voucherCode}
+                          aria-label="Mã voucher"
+                          onChange={(event) => {
+                            setVoucherCode(event.target.value.toUpperCase());
+                            setVoucherError('');
+                          }}
+                          placeholder="Nhập mã voucher (nếu có)"
+                          className="w-full rounded-md border border-surface-border py-2.5 pl-10 pr-4 text-sm text-ink outline-none placeholder:text-ink-light focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="shrink-0"
+                        onClick={() => applyVoucher(voucherCode)}
+                        disabled={!voucherCode.trim() || checkingVoucher}
+                      >
+                        {checkingVoucher ? 'Đang kiểm tra...' : 'Áp dụng'}
+                      </Button>
+                    </div>
                     {voucherCode.trim() && (
                       <button
                         type="button"
                         onClick={clearVoucher}
-                        className="text-xs font-semibold text-slate-500 hover:text-ink"
+                        className="mt-2 text-xs font-semibold text-ink-muted hover:text-ink"
                       >
                         Xóa
                       </button>
                     )}
+                    {voucherError && <p className="mt-2 text-xs font-semibold text-red-600">{voucherError}</p>}
+                  </>
+                )}
+                {!appliedVoucher && suggestedVouchers.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-xs font-semibold text-ink-muted">Voucher dùng được cho đơn này</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {suggestedVouchers.slice(0, 4).map((voucher) => (
+                        <button
+                          key={voucher._id}
+                          type="button"
+                          disabled={checkingVoucher}
+                          onClick={() => applyVoucher(voucher.code)}
+                          className="rounded-md border border-dashed border-brand-400 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 disabled:opacity-50"
+                        >
+                          {voucher.code} ·{' '}
+                          {voucher.discountType === 'percent'
+                            ? `-${voucher.discountValue}%`
+                            : `-${formatCurrency(voucher.discountValue)}`}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  {voucherError && <p className="mt-2 text-xs font-semibold text-red-600">{voucherError}</p>}
-                </>
-              )}
-              {!appliedVoucher && suggestedVouchers.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {suggestedVouchers
-                    .slice(0, 4)
-                    .map((voucher) => (
-                      <button
-                        key={voucher._id}
-                        type="button"
-                        disabled={checkingVoucher}
-                        onClick={() => applyVoucher(voucher.code)}
-                        className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100"
-                      >
-                        {voucher.code} ·{' '}
-                        {voucher.discountType === 'percent'
-                          ? `-${voucher.discountValue}%`
-                          : `-${formatCurrency(voucher.discountValue)}`}
-                      </button>
-                    ))}
-                </div>
-              )}
-            </div>
-            <label className="mt-5 block text-sm font-medium text-slate-600">
-              Ghi chú đơn hàng
+                )}
+              </div>
+            </section>
+
+            {/* Ghi chú */}
+            <section className={BOX}>
+              <h2 className={`${BOX_TITLE} border-b border-surface-border pb-3`}>
+                <StickyNote size={18} className="text-brand-600" aria-hidden="true" />
+                <label htmlFor="checkout-note">Ghi chú đơn hàng</label>
+              </h2>
               <textarea
-                className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-leaf"
+                id="checkout-note"
+                className="mt-4 w-full rounded-md border border-surface-border px-4 py-3 text-sm text-ink outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
                 rows="3"
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
               />
-            </label>
-          </section>
-        </div>
+            </section>
+          </div>
 
-        <aside className="h-fit rounded-2xl border border-surface-border bg-white p-6 shadow-subtle">
-          <h2 className="font-bold text-forest">Tóm tắt đơn hàng</h2>
-          <div className="mt-5 space-y-3 border-b border-slate-100 pb-5 text-sm">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Tạm tính</span>
-              <span>{formatCurrency(totals.subtotal)}</span>
-            </div>
-            {totals.discount > 0 && (
-              <div className="flex justify-between text-leaf">
-                <span>Giảm giá</span>
-                <span>-{formatCurrency(totals.discount)}</span>
+          {/* Tóm tắt đơn hàng */}
+          <aside className={`${BOX} lg:sticky lg:top-52`}>
+            <h2 className={`${BOX_TITLE} border-b border-surface-border pb-3`}>Đơn hàng ({items.length} sản phẩm)</h2>
+            <ul className="max-h-72 divide-y divide-surface-border overflow-y-auto pt-1">
+              {items.map((item) => (
+                <li key={item.id} className="flex items-center gap-3 py-3">
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md border border-surface-border bg-surface-subtle">
+                    <ProductImage src={item.images?.[0] || item.image} alt={item.name} className="h-full w-full" imgClassName="p-1" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-sm font-semibold text-ink">{item.name}</p>
+                    <p className="text-xs text-ink-muted">
+                      {item.quantity} × {formatCurrency(item.price)}
+                      {item.unit ? ` / ${item.unit}` : ''}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-sm font-bold text-ink">
+                    {formatCurrency((Number(item.price) || 0) * (Number(item.quantity) || 0))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <dl className="space-y-3 border-y border-surface-border py-4 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-ink-muted">Tạm tính</dt>
+                <dd className="font-semibold text-ink">{formatCurrency(totals.subtotal)}</dd>
               </div>
-            )}
-            <div className="flex justify-between">
-              <span className="text-slate-500">Phí giao hàng</span>
-              <span>{totals.shipping ? formatCurrency(totals.shipping) : 'Miễn phí'}</span>
+              <div className="flex justify-between">
+                <dt className="text-ink-muted">Phí giao hàng</dt>
+                <dd className={totals.shipping ? 'font-semibold text-ink' : 'font-semibold text-brand-700'}>
+                  {totals.shipping ? formatCurrency(totals.shipping) : 'Miễn phí'}
+                </dd>
+              </div>
+              {totals.discount > 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-ink-muted">Giảm giá voucher</dt>
+                  <dd className="font-semibold text-sale">-{formatCurrency(totals.discount)}</dd>
+                </div>
+              )}
+            </dl>
+            <div className="mt-4 flex items-baseline justify-between">
+              <span className="font-semibold text-ink">Tổng cộng</span>
+              <span className="font-display text-2xl font-bold text-brand-600">{formatCurrency(totals.total)}</span>
             </div>
-          </div>
-          <div className="mt-5 flex justify-between font-bold text-forest">
-            <span>Tổng cộng</span>
-            <span>{formatCurrency(totals.total)}</span>
-          </div>
-          <p className="mt-2 text-[11px] text-slate-400">
-            Tổng tiền cuối cùng do hệ thống xác nhận khi tạo đơn.
-          </p>
-          <Button className="mt-6 w-full" type="submit" disabled={saving || newAddress || !selected}>
-            {saving ? 'Đang tạo đơn...' : 'Đặt hàng'}
-          </Button>
-          {(newAddress || !selected) && (
-            <p className="mt-2 text-xs text-slate-500">Lưu hoặc chọn một địa chỉ giao hàng để đặt hàng.</p>
-          )}
-        </aside>
-      </form>
-    </PageContainer>
+            <p className="mt-1 text-[11px] text-ink-muted">Tổng tiền cuối cùng do hệ thống xác nhận khi tạo đơn.</p>
+            <Button className="mt-5 w-full" size="lg" type="submit" disabled={saving || newAddress || !selected}>
+              {saving ? 'Đang tạo đơn...' : 'Đặt hàng'}
+            </Button>
+            {(newAddress || !selected) && (
+              <p className="mt-2 text-xs text-ink-muted">Lưu hoặc chọn một địa chỉ giao hàng để đặt hàng.</p>
+            )}
+            <Link to="/cart" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700">
+              <ArrowLeft size={14} aria-hidden="true" />
+              Quay lại giỏ hàng
+            </Link>
+          </aside>
+        </form>
+      </div>
+    </>
   );
 }

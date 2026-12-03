@@ -1,13 +1,15 @@
-import { Check, Copy } from 'lucide-react';
+import { CalendarClock, Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { voucherAmount } from '../../utils/discount';
 import { useToast } from '../../contexts/ToastContext';
 
+// Thẻ voucher kiểu phiếu giảm giá: khối màu bên trái ghi mức Giảm giá voucher,
+// bên phải là mã, điều kiện, hạn dùng và nút sao chép; ngăn cách bằng đường cắt nét đứt.
 export default function VoucherCard({ voucher }) {
   const [copied, setCopied] = useState(false);
   const toast = useToast();
-  const discount =
-    voucher.discountType === 'percent' ? `${voucher.discountValue}%` : formatCurrency(voucher.discountValue);
+  const amount = voucherAmount(voucher);
 
   const copyCode = async () => {
     try {
@@ -21,32 +23,45 @@ export default function VoucherCard({ voucher }) {
   };
 
   return (
-    <article className="relative overflow-hidden rounded-2xl border border-dashed border-amber-300 bg-white p-6">
-      <div className="absolute -right-6 -top-6 h-20 w-20 rounded-full bg-amber-50" />
-      <div className="relative flex items-start justify-between gap-4">
-        <div>
-          <strong className="text-xl text-forest">{voucher.code}</strong>
-          <p className="mt-2 text-sm text-slate-500">
-            {voucher.description || `Giảm ${discount} cho đơn hàng`}
-          </p>
-        </div>
-        <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
-          -{discount}
-        </span>
+    <article className="relative flex overflow-hidden rounded-lg border border-surface-border bg-white shadow-subtle">
+      <div className="flex w-28 shrink-0 flex-col items-center justify-center bg-brand-500 px-2 py-5 text-center text-white sm:w-32">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-white">Voucher</span>
+        <span className="mt-1 break-words font-display text-lg font-bold leading-tight sm:text-xl">{amount}</span>
       </div>
-      <div className="relative mt-5 flex items-center justify-between gap-3">
-        <p className="text-xs text-slate-400">
-          Đơn tối thiểu {formatCurrency(voucher.minOrderValue || 0)} · Hạn dùng{' '}
-          {new Date(voucher.endDate).toLocaleDateString('vi-VN')}
+
+      {/* Đường cắt nét đứt + hai khấc bán nguyệt */}
+      <div className="relative w-0 border-l-2 border-dashed border-surface-border" aria-hidden="true">
+        <span className="absolute -left-2 -top-2 h-4 w-4 rounded-full border border-surface-border bg-white" />
+        <span className="absolute -bottom-2 -left-2 h-4 w-4 rounded-full border border-surface-border bg-white" />
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col p-4">
+        <p className="truncate font-display text-lg font-bold tracking-wider text-brand-700">{voucher.code}</p>
+        <p className="mt-1 line-clamp-2 text-sm text-ink-muted">{voucher.description || `${amount} cho đơn hàng`}</p>
+        <p className="mt-2 text-xs text-ink">
+          Đơn từ <strong>{formatCurrency(voucher.minOrderValue || 0)}</strong>
         </p>
-        <button
-          type="button"
-          onClick={copyCode}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-surface-border bg-surface-subtle px-3.5 py-1.5 text-xs font-bold text-ink transition-colors hover:border-leaf hover:text-leaf"
-        >
-          {copied ? <Check size={13} className="text-leaf" /> : <Copy size={13} />}
-          {copied ? 'Đã chép' : 'Sao chép'}
-        </button>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          {voucher.endDate && (
+            <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+              <CalendarClock size={13} aria-hidden="true" />
+              HSD {new Date(voucher.endDate).toLocaleDateString('vi-VN')}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={copyCode}
+            aria-label={copied ? `Đã sao chép mã ${voucher.code}` : `Sao chép mã ${voucher.code}`}
+            className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+              copied
+                ? 'border border-brand-500 bg-brand-50 text-brand-700'
+                : 'bg-brand-500 text-white hover:bg-brand-600'
+            }`}
+          >
+            {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+            {copied ? 'Đã chép' : 'Sao chép'}
+          </button>
+        </div>
       </div>
     </article>
   );

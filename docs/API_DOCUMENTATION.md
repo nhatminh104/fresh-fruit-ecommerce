@@ -32,7 +32,7 @@ Auth endpoints có rate limit 40 req / 15 phút / IP.
 
 ## Catalog
 
-- `GET /api/products?search=&category=&minPrice=&maxPrice=&sort=newest|price_asc|price_desc|popular&featured=true&page=&limit=` → `{ items, pagination }`.
+- `GET /api/products?search=&category=&minPrice=&maxPrice=&sort=newest|price_asc|price_desc|popular&featured=true&page=&limit=` → `{ items, pagination }`. Mỗi sản phẩm (cả ở chi tiết) kèm `rating: { average, count }` tính từ đánh giá đã duyệt; chưa có đánh giá thì `average: null`.
 - `GET /api/products/:idOrSlug`.
 - `GET /api/categories`.
 

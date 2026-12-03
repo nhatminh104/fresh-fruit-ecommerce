@@ -30,12 +30,12 @@ export default function Input({
         <input
           id={inputId}
           required={required}
-          className={`w-full rounded-xl border bg-white px-4 py-2.5 text-sm text-ink outline-none transition-all duration-200 placeholder:text-ink-light ${
+          className={`w-full rounded-md border bg-white px-4 py-2.5 text-sm text-ink outline-none transition-all duration-200 placeholder:text-ink-light ${
             Icon ? 'pl-10' : ''
           } ${
             error
               ? 'border-red-400 bg-red-50/20 focus:border-red-500 focus:ring-2 focus:ring-red-100'
-              : 'border-surface-border hover:border-brand-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-50'
+              : 'border-surface-border hover:border-brand-300 focus:border-brand-400 focus:ring-2 focus:ring-brand-100'
           }`}
           {...props}
         />

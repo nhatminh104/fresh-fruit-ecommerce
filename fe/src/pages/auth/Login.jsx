@@ -42,11 +42,14 @@ export default function Login({ portal = 'customer' }) {
   };
 
   return (
-    <div className="w-full max-w-md rounded-3xl border border-surface-border bg-white p-7 shadow-card sm:p-9">
-      <p className="eyebrow">Tài khoản Fresh</p>
-      <h1 className="mt-2 font-display text-4xl text-forest">{isAdminPortal ? 'Đăng nhập Admin' : 'Đăng nhập'}</h1>
-      <p className="mt-2 text-sm text-slate-500">
-        {isAdminPortal ? 'Khu vực quản trị dành cho quản trị viên.' : 'Tiếp tục mua sắm và theo dõi đơn hàng của bạn.'}
+    <div className="w-full">
+      <h1 className="font-display text-3xl font-bold text-ink">
+        {isAdminPortal ? 'Đăng nhập quản trị' : 'Đăng nhập'}
+      </h1>
+      <p className="mt-1 text-sm text-ink-muted">
+        {isAdminPortal
+          ? 'Trang đăng nhập dành riêng cho quản trị viên cửa hàng.'
+          : 'Tiếp tục mua sắm và theo dõi đơn hàng của bạn.'}
       </p>
 
       {error && (
@@ -76,29 +79,25 @@ export default function Login({ portal = 'customer' }) {
           onChange={update('password')}
           required
         />
-        <Button
-          type="submit"
-          disabled={submitting}
-          className="w-full justify-center disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        <div className="flex justify-end text-sm">
+          <Link className="font-semibold text-brand-600 hover:text-brand-700" to="/forgot-password">
+            Quên mật khẩu?
+          </Link>
+        </div>
+        <Button type="submit" disabled={submitting} className="h-11 w-full">
           <LogIn size={17} aria-hidden="true" />
           {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
         </Button>
       </form>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-        <Link className="font-semibold text-forest hover:text-leaf" to="/forgot-password">
-          Quên mật khẩu?
-        </Link>
-        {!isAdminPortal && (
-          <span>
-            Chưa có tài khoản?{' '}
-            <Link className="font-semibold text-forest hover:text-leaf" to="/register">
-              Đăng ký
-            </Link>
-          </span>
-        )}
-      </div>
+      {!isAdminPortal && (
+        <p className="mt-6 text-center text-sm text-ink-muted">
+          Chưa có tài khoản?{' '}
+          <Link className="font-semibold text-brand-600 hover:text-brand-700" to="/register">
+            Đăng ký ngay
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

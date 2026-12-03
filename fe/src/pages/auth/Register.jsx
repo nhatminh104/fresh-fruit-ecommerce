@@ -57,10 +57,9 @@ export default function Register() {
   };
 
   return (
-    <div className="w-full max-w-lg rounded-3xl border border-surface-border bg-white p-7 shadow-card sm:p-9">
-      <p className="eyebrow">Tài khoản Fresh</p>
-      <h1 className="mt-2 font-display text-4xl text-forest">Tạo tài khoản</h1>
-      <p className="mt-2 text-sm text-slate-500">Nhận ưu đãi, lưu địa chỉ và theo dõi đơn hàng dễ dàng.</p>
+    <div className="w-full">
+      <h1 className="font-display text-3xl font-bold text-ink">Tạo tài khoản</h1>
+      <p className="mt-1 text-sm text-ink-muted">Nhận ưu đãi, lưu địa chỉ và theo dõi đơn hàng dễ dàng.</p>
 
       {error && (
         <div className="mt-5">
@@ -97,7 +96,7 @@ export default function Register() {
           value={form.phone}
           onChange={update('phone')}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4">
           <Input
             label="Mật khẩu"
             type="password"
@@ -122,16 +121,16 @@ export default function Register() {
         <Button
           type="submit"
           disabled={submitting}
-          className="w-full justify-center disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-11 w-full"
         >
           <UserPlus size={17} aria-hidden="true" />
           {submitting ? 'Đang tạo tài khoản...' : 'Đăng ký'}
         </Button>
       </form>
 
-      <p className="mt-5 text-sm text-slate-500">
+      <p className="mt-6 text-center text-sm text-ink-muted">
         Đã có tài khoản?{' '}
-        <Link className="font-semibold text-forest hover:text-leaf" to="/login">
+        <Link className="font-semibold text-brand-600 hover:text-brand-700" to="/login">
           Đăng nhập
         </Link>
       </p>
