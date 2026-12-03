@@ -24,3 +24,24 @@ export const checkoutTotals = (subtotal, quote) => {
   const shipping = shippingFeeFor(subtotal);
   return { subtotal, shipping, discount: 0, total: subtotal + shipping };
 };
+
+// --- Quyết định của CartContext, tách thành hàm thuần để test ---
+
+// Chỉ Khách hàng đã đăng nhập mới có giỏ; admin gọi /carts sẽ bị 403.
+export const canUseCart = ({ userId, isCustomer, hasToken }) => Boolean(userId && isCustomer && hasToken);
+
+// Lý do chặn thêm vào giỏ: chưa đăng nhập → 'requiresAuth', không phải Khách hàng → 'notAllowed'.
+export const addItemBlocker = ({ hasToken, isCustomer }) => {
+  if (!hasToken) return 'requiresAuth';
+  if (!isCustomer) return 'notAllowed';
+  return null;
+};
+
+// Body gửi POST /carts/items: sản phẩm từ danh sách có `id`, từ server có `_id`; mặc định 1.
+export const addItemPayload = (item) => ({ product: item.id || item._id, quantity: item.quantity || 1 });
+
+// Số lượng dưới 1 nghĩa là bỏ dòng khỏi giỏ.
+export const isRemoval = (quantity) => quantity < 1;
+
+// Lỗi thao tác giỏ: ưu tiên thông báo backend (vượt tồn kho, ngừng bán...), không có thì dùng câu dự phòng.
+export const cartErrorMessage = (error, fallback) => error?.response?.data?.message || fallback;
