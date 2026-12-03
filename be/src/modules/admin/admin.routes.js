@@ -2,7 +2,7 @@ import { Router } from 'express';
 import * as controller from './admin.controller.js';
 
 const router = Router();
-router.get('/dashboard', controller.dashboard);
+router.get('/dashboard', controller.dashboard); router.get('/counters', controller.counters);
 router.get('/products', controller.products); router.get('/products/:id', controller.productDetail); router.post('/products', controller.createProduct); router.patch('/products/:id', controller.updateProduct); router.delete('/products/:id', controller.deleteProduct);
 router.get('/categories', controller.categories); router.get('/categories/:id', controller.categoryDetail); router.post('/categories', controller.createCategory); router.patch('/categories/:id', controller.updateCategory); router.delete('/categories/:id', controller.deleteCategory);
 router.get('/orders', controller.orders); router.get('/orders/:id', controller.orderDetail); router.patch('/orders/:id', controller.updateOrder);

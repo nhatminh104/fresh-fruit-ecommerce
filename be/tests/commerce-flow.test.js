@@ -19,7 +19,7 @@ import { createOrder as createOrderFromCart, cancelOrder } from '../src/modules/
 import { createReview } from '../src/modules/reviews/review.service.js';
 import { addItem, getCart, updateItem, removeItem } from '../src/modules/carts/cart.service.js';
 import { listAddresses, createAddress, updateAddress, deleteAddress } from '../src/modules/addresses/address.service.js';
-import { updateOrder, updateUser, createProduct, updateProduct, updateVoucher, dashboard } from '../src/modules/admin/admin.service.js';
+import { updateOrder, updateUser, createProduct, updateProduct, updateVoucher, dashboard, counters, shopMonthStart } from '../src/modules/admin/admin.service.js';
 import { createPayment } from '../src/modules/payments/payment.service.js';
 import { updateProfile } from '../src/modules/users/user.service.js';
 import { logoutAll, changePassword } from '../src/modules/auth/auth.service.js';
@@ -357,6 +357,62 @@ test('updateVoucher rejects usageLimit below usedCount', async () => {
   assert.equal(ok.usageLimit, 4);
 });
 
+// Ngày/tháng theo giờ Việt Nam (UTC+7), dạng YYYY-MM-DD cắt theo độ dài.
+const vnKey = (date, length) => new Date(date.getTime() + 7 * 3600_000).toISOString().slice(0, length);
+const markPaid = (order) => Order.updateOne({ _id: order._id }, { $set: { paymentStatus: 'paid', status: 'delivered' } });
+
+test('shopMonthStart: đầu tháng theo giờ Việt Nam', () => {
+  // 30/11 18:30 UTC = 01:30 ngày 1/12 giờ VN → tháng hiện tại là tháng 12.
+  const now = new Date('2026-11-30T18:30:00Z');
+  assert.equal(shopMonthStart(0, now).toISOString(), '2026-11-30T17:00:00.000Z');
+  assert.equal(shopMonthStart(5, now).toISOString(), '2026-06-30T17:00:00.000Z');
+});
+
+test('dashboard nhóm doanh thu theo giờ Việt Nam: đơn 0h–7h ngày mùng 1 vào đúng tháng và ngày', async () => {
+  const user = await createUser();
+  const { product } = await setupCatalog(50, 100000);
+  const order = await makeOrder(user, product, 1);
+  await markPaid(order);
+  // 01:00 ngày mùng 1 giờ VN — theo UTC vẫn là ngày cuối tháng trước.
+  const earlyFirstDay = new Date(shopMonthStart(0).getTime() + 3600_000);
+  await Order.collection.updateOne({ _id: order._id }, { $set: { createdAt: earlyFirstDay } });
+
+  const stats = await dashboard();
+  const monthKey = vnKey(earlyFirstDay, 7);
+  assert.equal(stats.monthlyRevenue.find((m) => m._id === monthKey)?.total, order.totalAmount);
+  assert.deepEqual(stats.dailyRevenue.map((d) => d._id), [`${monthKey}-01`]);
+});
+
+test('dashboard: totalSold là tổng đã bán của mọi sản phẩm, không chỉ top 5', async () => {
+  const user = await createUser();
+  const { category } = await setupCatalog();
+  for (let i = 0; i < 6; i += 1) {
+    const product = await Product.create({ name: `SP ${i}`, slug: `sp-${i}-${Date.now()}`, category: category._id, price: 10000, unit: 'kg', origin: 'VN', stock: 50 });
+    await markPaid(await makeOrder(user, product, i === 0 ? 4 : 1));
+  }
+
+  const stats = await dashboard();
+  assert.equal(stats.topProducts.length, 5);
+  assert.equal(stats.totalSold, 9, '4 + 5 × 1');
+  assert.equal(stats.topProducts[0].quantity, 4);
+});
+
+test('dashboard liệt kê sản phẩm sắp hết hàng; counters khớp dashboard', async () => {
+  const user = await createUser();
+  const { category } = await setupCatalog(50); // đủ hàng
+  for (const [name, slug, stock] of [['Cam', 'cam', 1], ['Lê', 'le', 3], ['Ổi', 'oi', 0]]) {
+    await Product.create({ name, slug: `${slug}-${Date.now()}`, category: category._id, price: 1, unit: 'kg', origin: 'VN', stock });
+  }
+  await Product.create({ name: 'Ngừng bán', slug: `ngung-${Date.now()}`, category: category._id, price: 1, unit: 'kg', origin: 'VN', stock: 0, isActive: false });
+  const { product } = await setupCatalog(50);
+  await makeOrder(user, product, 1); // chờ xác nhận
+
+  const stats = await dashboard();
+  assert.deepEqual(stats.lowStockProducts.map((p) => [p.name, p.stock, p.lowStockAt]), [['Ổi', 0, 5], ['Cam', 1, 5], ['Lê', 3, 5]]);
+  assert.deepEqual(await counters(), { pendingOrders: stats.pendingOrders, lowStockCount: stats.lowStockCount });
+  assert.deepEqual(await counters(), { pendingOrders: 1, lowStockCount: 3 });
+});
+
 // Dashboard revenue rules: pending unpaid excluded, delivered/paid included, cancelled excluded
 test('dashboard revenue excludes pending unpaid and cancelled orders', async () => {
   const user = await createUser();
@@ -371,7 +427,7 @@ test('dashboard revenue excludes pending unpaid and cancelled orders', async () 
   const stats = await dashboard();
   // Chỉ paidOrder (đã paid) đủ điều kiện doanh thu; pending & cancelled bị loại
   assert.equal(stats.revenue, paidOrder.totalAmount);
-  const monthly = stats.monthlyRevenue.find((m) => m._id === paidOrder.createdAt.toISOString().slice(0, 7));
+  const monthly = stats.monthlyRevenue.find((m) => m._id === vnKey(paidOrder.createdAt, 7));
   assert.ok(monthly, 'tháng của đơn paid phải có trong monthlyRevenue');
   assert.equal(monthly.total, paidOrder.totalAmount);
 });

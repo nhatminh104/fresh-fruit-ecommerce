@@ -181,7 +181,8 @@ export const openapiSpec = {
       })
     },
 
-    '/admin/dashboard': { get: op('Admin', 'Số liệu tổng quan', { secured: true, description: 'Trả về: users, customers, products (đang bán), orders, pendingOrders, revenue (đơn đã giao hoặc đã thanh toán, trừ hủy/hoàn tiền), ordersByStatus, ordersByPayment, monthlyRevenue (6 tháng), topProducts (kèm image, price, unit, slug), lowStockCount, recentOrders, latestReviews (4 đánh giá mới nhất).' }) },
+    '/admin/dashboard': { get: op('Admin', 'Số liệu tổng quan', { secured: true, description: 'Trả về: users, customers, products (đang bán), orders, pendingOrders, revenue (đơn đã giao hoặc đã thanh toán, trừ hủy/hoàn tiền), ordersByStatus, ordersByPayment, monthlyRevenue (6 tháng, theo giờ Việt Nam), dailyRevenue (từng ngày của tháng này), topProducts (5 sản phẩm, kèm image, price, unit, slug), totalSold (tổng số lượng đã bán của mọi sản phẩm — mẫu số cho % bán chạy), lowStockCount, lowStockProducts (tối đa 5 sản phẩm tồn thấp nhất: name, stock, lowStockAt, images), recentOrders, latestReviews (4 đánh giá mới nhất).' }) },
+    '/admin/counters': { get: op('Admin', 'Số đếm cho badge topbar/sidebar', { secured: true, description: 'Trả về: pendingOrders (đơn chờ xác nhận), lowStockCount (sản phẩm đang bán sắp hết hàng). Nhẹ hơn /admin/dashboard, gọi mỗi lần đổi trang.' }) },
     '/admin/products': {
       get: op('Admin', 'Danh sách sản phẩm (gồm cả ngừng bán)', { secured: true }),
       post: op('Admin', 'Tạo sản phẩm', { secured: true, status: 201, codes: [400, 409], body: json(productBody) })

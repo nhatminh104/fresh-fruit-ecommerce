@@ -78,7 +78,7 @@ Dữ liệu demo (tùy chọn, để các màn hình có nội dung):
 
 ```bash
 npm --prefix be run seed:demo      # ~20 khách, địa chỉ, giỏ, wishlist, đơn đủ trạng thái, đánh giá
-npm --prefix be run seed:history   # ~55 đơn demo lùi ngày 6 tháng cho biểu đồ doanh thu (chạy sau seed:demo)
+npm --prefix be run seed:history   # ~50 đơn demo lùi ngày trong 6 tháng cho biểu đồ doanh thu (chạy sau seed:demo)
 ```
 
 ### MongoDB replica set

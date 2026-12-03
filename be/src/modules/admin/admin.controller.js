@@ -3,6 +3,7 @@ import * as service from './admin.service.js';
 
 const send = (res, data) => res.json({ success: true, data });
 export const dashboard = asyncHandler(async (req, res) => send(res, await service.dashboard()));
+export const counters = asyncHandler(async (req, res) => send(res, await service.counters()));
 export const products = asyncHandler(async (req, res) => send(res, await service.listProducts()));
 export const productDetail = asyncHandler(async (req, res) => send(res, await service.getProduct(req.params.id)));
 export const createProduct = asyncHandler(async (req, res) => res.status(201).json({ success: true, data: await service.createProduct(req.body) }));

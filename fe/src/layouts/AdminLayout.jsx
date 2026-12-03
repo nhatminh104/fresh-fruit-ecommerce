@@ -16,7 +16,7 @@ export default function AdminLayout() {
   useEffect(() => {
     let active = true;
     api
-      .get('/admin/dashboard')
+      .get('/admin/counters')
       .then(({ data }) => active && setStats(data.data))
       .catch(() => {});
     return () => {

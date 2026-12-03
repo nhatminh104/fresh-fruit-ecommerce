@@ -20,7 +20,8 @@ dotenv.config({ path: path.resolve(here, '../../.env') });
 dotenv.config({ path: path.resolve(here, '../.env') });
 
 // Doanh thu mục tiêu (đơn đã giao) cho từng tháng tính lùi từ tháng hiện tại: lên xuống tự nhiên.
-const MONTH_TARGETS = [1_200_000, 600_000, 3_700_000, 4_400_000, 3_100_000, 3_800_000, 3_200_000];
+// Tháng này và 5 tháng trước: đúng 6 tháng biểu đồ Dashboard hiển thị.
+const MONTH_TARGETS = [1_200_000, 600_000, 3_700_000, 4_400_000, 3_100_000, 3_800_000];
 
 // PRNG cố định để mỗi lần chạy trên DB trống cho cùng kết quả.
 let seed = 20261203;
