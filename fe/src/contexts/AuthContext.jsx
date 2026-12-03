@@ -108,6 +108,7 @@ export function AuthProvider({ children }) {
       initializing,
       isAuthenticated: Boolean(user),
       isAdmin: user?.role === 'admin',
+      isCustomer: user?.role === 'customer',
       login,
       register,
       logout,

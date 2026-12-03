@@ -21,7 +21,7 @@ import { useCart } from '../../hooks/useCart';
 export default function Header() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
   const { items } = useCart();
 
   const [query, setQuery] = useState('');
@@ -138,30 +138,34 @@ export default function Header() {
 
           {/* User actions */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Wishlist */}
-            <Link
-              to={user ? '/wishlist' : '/login'}
-              className="icon-button"
-              aria-label="Danh sách yêu thích"
-              title="Yêu thích"
-            >
-              <Heart size={20} />
-            </Link>
+            {/* Wishlist & giỏ hàng: chỉ dành cho khách (admin không mua hàng) */}
+            {!isAdmin && (
+              <>
+                <Link
+                  to={user ? '/wishlist' : '/login'}
+                  className="icon-button"
+                  aria-label="Danh sách yêu thích"
+                  title="Yêu thích"
+                >
+                  <Heart size={20} />
+                </Link>
 
-            {/* Cart */}
-            <Link
-              to={user ? '/cart' : '/login'}
-              className="icon-button relative"
-              aria-label={`Giỏ hàng (${cartCount} sản phẩm)`}
-              title="Giỏ hàng"
-            >
-              <ShoppingBag size={20} />
-              {cartCount > 0 && (
-                <span className="cart-badge animate-in zoom-in-50 duration-150">
-                  {cartCount > 99 ? '99+' : cartCount}
-                </span>
-              )}
-            </Link>
+                {/* Cart */}
+                <Link
+                  to={user ? '/cart' : '/login'}
+                  className="icon-button relative"
+                  aria-label={`Giỏ hàng (${cartCount} sản phẩm)`}
+                  title="Giỏ hàng"
+                >
+                  <ShoppingBag size={20} />
+                  {cartCount > 0 && (
+                    <span className="cart-badge animate-in zoom-in-50 duration-150">
+                      {cartCount > 99 ? '99+' : cartCount}
+                    </span>
+                  )}
+                </Link>
+              </>
+            )}
 
             {/* Account dropdown / Login button */}
             {user ? (
@@ -200,30 +204,34 @@ export default function Header() {
                           <span>Trang quản trị</span>
                         </Link>
                       )}
-                      <Link
-                        to="/profile"
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-subtle hover:text-brand-500 transition-colors"
-                        onClick={() => setUserDropdownOpen(false)}
-                      >
-                        <User size={16} />
-                        <span>Hồ sơ tài khoản</span>
-                      </Link>
-                      <Link
-                        to="/orders"
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-subtle hover:text-brand-500 transition-colors"
-                        onClick={() => setUserDropdownOpen(false)}
-                      >
-                        <ShoppingBag size={16} />
-                        <span>Đơn hàng của tôi</span>
-                      </Link>
-                      <Link
-                        to="/addresses"
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-subtle hover:text-brand-500 transition-colors"
-                        onClick={() => setUserDropdownOpen(false)}
-                      >
-                        <MapPin size={16} />
-                        <span>Sổ địa chỉ</span>
-                      </Link>
+                      {!isAdmin && (
+                        <>
+                          <Link
+                            to="/profile"
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-subtle hover:text-brand-500 transition-colors"
+                            onClick={() => setUserDropdownOpen(false)}
+                          >
+                            <User size={16} />
+                            <span>Hồ sơ tài khoản</span>
+                          </Link>
+                          <Link
+                            to="/orders"
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-subtle hover:text-brand-500 transition-colors"
+                            onClick={() => setUserDropdownOpen(false)}
+                          >
+                            <ShoppingBag size={16} />
+                            <span>Đơn hàng của tôi</span>
+                          </Link>
+                          <Link
+                            to="/addresses"
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-subtle hover:text-brand-500 transition-colors"
+                            onClick={() => setUserDropdownOpen(false)}
+                          >
+                            <MapPin size={16} />
+                            <span>Sổ địa chỉ</span>
+                          </Link>
+                        </>
+                      )}
                     </div>
                     <div className="border-t border-surface-border pt-1">
                       <button
@@ -314,27 +322,31 @@ export default function Header() {
             ))}
             {user ? (
               <>
-                <Link
-                  to="/profile"
-                  className="py-3 text-ink hover:text-brand-500"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Tài khoản cá nhân
-                </Link>
-                <Link
-                  to="/orders"
-                  className="py-3 text-ink hover:text-brand-500"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Đơn hàng của tôi
-                </Link>
-                <Link
-                  to="/addresses"
-                  className="py-3 text-ink hover:text-brand-500"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Sổ địa chỉ
-                </Link>
+                {!isAdmin && (
+                  <>
+                    <Link
+                      to="/profile"
+                      className="py-3 text-ink hover:text-brand-500"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      Tài khoản cá nhân
+                    </Link>
+                    <Link
+                      to="/orders"
+                      className="py-3 text-ink hover:text-brand-500"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      Đơn hàng của tôi
+                    </Link>
+                    <Link
+                      to="/addresses"
+                      className="py-3 text-ink hover:text-brand-500"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      Sổ địa chỉ
+                    </Link>
+                  </>
+                )}
                 {user.role === 'admin' && (
                   <Link
                     to="/admin"

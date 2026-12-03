@@ -22,6 +22,7 @@ import ProductImage from '../../components/common/ProductImage';
 import { getProduct, getProducts } from '../../services/productService';
 import { getReviews, createReview } from '../../services/reviewService';
 import { addWishlistItem, removeWishlistItem, getWishlist } from '../../services/wishlistService';
+import { CUSTOMER_ONLY_MESSAGE } from '../../constants/messages';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useCart } from '../../hooks/useCart';
 import { useAuth } from '../../hooks/useAuth';
@@ -31,7 +32,7 @@ export default function ProductDetailFullPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addItem, loading: cartLoading } = useCart();
-  const { user } = useAuth();
+  const { user, isCustomer } = useAuth();
   const toast = useToast();
 
   const [product, setProduct] = useState(null);
@@ -55,7 +56,10 @@ export default function ProductDetailFullPage() {
     Promise.all([
       getProduct(id),
       getReviews(id),
-      user ? getWishlist() : Promise.resolve({ data: { data: { products: [] } } }),
+      // Chỉ Khách hàng có wishlist; lỗi wishlist không được làm hỏng cả trang sản phẩm.
+      isCustomer
+        ? getWishlist().catch(() => ({ data: { data: { products: [] } } }))
+        : Promise.resolve({ data: { data: { products: [] } } }),
     ])
       .then(([prodRes, reviewRes, wishRes]) => {
         if (!active) return;
@@ -93,7 +97,7 @@ export default function ProductDetailFullPage() {
     return () => {
       active = false;
     };
-  }, [id, user]);
+  }, [id, isCustomer]);
 
   const handleAddToCart = async () => {
     if (!product || !product.stock) return;
@@ -116,6 +120,10 @@ export default function ProductDetailFullPage() {
       navigate('/login');
       return;
     }
+    if (!isCustomer) {
+      toast.info(CUSTOMER_ONLY_MESSAGE);
+      return;
+    }
     try {
       if (isWished) {
         await removeWishlistItem(product._id);
@@ -135,6 +143,10 @@ export default function ProductDetailFullPage() {
     event.preventDefault();
     if (!user) {
       navigate('/login');
+      return;
+    }
+    if (!isCustomer) {
+      setReviewError(CUSTOMER_ONLY_MESSAGE);
       return;
     }
     setReviewError('');

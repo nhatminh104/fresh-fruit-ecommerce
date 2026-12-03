@@ -9,6 +9,7 @@ import {
 import { getAccessToken } from '../utils/authStorage';
 import { useToast } from './ToastContext';
 import { useAuth } from '../hooks/useAuth';
+import { CUSTOMER_ONLY_MESSAGE } from '../constants/messages';
 export const CartContext = React.createContext({
   items: [],
   loading: false,
@@ -21,7 +22,7 @@ export const CartContext = React.createContext({
 export function CartProvider({ children }) {
   const [items, setItems] = React.useState([]);
   const [loading, setLoading] = React.useState(false);
-  const { user } = useAuth();
+  const { user, isCustomer } = useAuth();
   const toast = useToast();
   const sync = React.useCallback((cart) => {
     const next = (cart?.items || [])
@@ -31,7 +32,8 @@ export function CartProvider({ children }) {
     return next;
   }, []);
   React.useEffect(() => {
-    if (!user?.id || !getAccessToken()) {
+    // Chỉ Khách hàng có giỏ; admin không gọi /carts (backend trả 403).
+    if (!user?.id || !isCustomer || !getAccessToken()) {
       setItems([]);
       setLoading(false);
       return undefined;
@@ -51,9 +53,13 @@ export function CartProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [sync, user?.id]);
+  }, [sync, user?.id, isCustomer]);
   const addItem = async (item) => {
     if (!getAccessToken()) return { requiresAuth: true };
+    if (!isCustomer) {
+      toast.info(CUSTOMER_ONLY_MESSAGE);
+      return { notAllowed: true };
+    }
     setLoading(true);
     try {
       const { data } = await addCartItem({ product: item.id || item._id, quantity: item.quantity || 1 });
