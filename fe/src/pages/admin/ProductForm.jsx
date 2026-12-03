@@ -52,10 +52,10 @@ export default function ProductForm() {
     {
       key: 'images',
       section: 'Hình ảnh & mô tả',
-      label: 'Hình ảnh (URL, cách nhau bởi dấu phẩy)',
-      helpText: 'Ảnh đầu tiên làm ảnh chính.',
+      label: 'Hình ảnh',
+      helpText: 'Ảnh đầu tiên là ảnh chính.',
       type: 'images',
-      toForm: (value) => (Array.isArray(value) ? value.join(', ') : value || ''),
+      toForm: (value) => (Array.isArray(value) ? value : []),
     },
     { key: 'description', section: 'Hình ảnh & mô tả', label: 'Mô tả', type: 'textarea' },
     { key: 'isFeatured', section: 'Hiển thị', label: 'Sản phẩm nổi bật', type: 'checkbox', helpText: 'Hiện ở mục nổi bật trên trang chủ.' },
@@ -67,10 +67,7 @@ export default function ProductForm() {
     price: toNumber(form.price),
     originalPrice: toOptionalNumber(form.originalPrice),
     ...(isEdit ? {} : { stock: toNumber(form.stock), lowStockAt: toNumber(form.lowStockAt) }),
-    images: String(form.images || '')
-      .split(',')
-      .map((url) => url.trim())
-      .filter(Boolean),
+    images: Array.isArray(form.images) ? form.images : [],
     isFeatured: Boolean(form.isFeatured),
     isActive: form.isActive === undefined ? true : Boolean(form.isActive),
   });

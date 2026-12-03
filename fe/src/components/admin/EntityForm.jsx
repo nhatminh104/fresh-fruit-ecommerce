@@ -4,7 +4,7 @@ import { ArrowLeft, Save } from 'lucide-react';
 import Button from '../common/Button';
 import Loading from '../common/Loading';
 import ErrorMessage from '../common/ErrorMessage';
-import ProductImage from '../common/ProductImage';
+import ImageUploadField from './ImageUploadField';
 import * as adminService from '../../services/adminService';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { AdminPage, Panel } from './AdminUI';
@@ -23,39 +23,6 @@ function Label({ field }) {
 
 function Help({ text }) {
   return text ? <p className="mt-1.5 text-xs text-ink-muted">{text}</p> : null;
-}
-
-function ImageUrlsField({ field, value, onChange }) {
-  const urls = String(value ?? '')
-    .split(',')
-    .map((url) => url.trim())
-    .filter(Boolean);
-  return (
-    <div className="sm:col-span-2">
-      <Label field={field} />
-      <input
-        id={id(field)}
-        type="text"
-        className={`${inputCls} mt-1.5`}
-        value={value ?? ''}
-        onChange={(event) => onChange(field.key, event.target.value)}
-        placeholder={field.placeholder || 'https://... , https://...'}
-      />
-      <Help text={field.helpText} />
-      {urls.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-3">
-          {urls.slice(0, 6).map((url, index) => (
-            <div key={`${url}-${index}`} className="relative">
-              <ProductImage src={url} alt={`Ảnh ${index + 1}`} className="h-20 w-20 rounded-md border border-surface-border bg-surface-subtle" />
-              {index === 0 && urls.length > 1 && (
-                <span className="absolute bottom-1 left-1 rounded bg-brand-500 px-1.5 text-[10px] font-bold text-white">Ảnh chính</span>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 }
 
 // Công tắc bật/tắt thay checkbox: nhãn bên trái, trạng thái chữ bên phải.
@@ -79,7 +46,7 @@ function Toggle({ field, value, onChange }) {
 function Field({ field, value, onChange }) {
   const update = (event) => onChange(field.key, event.target.value);
 
-  if (field.type === 'images') return <ImageUrlsField field={field} value={value} onChange={onChange} />;
+  if (field.type === 'images') return <ImageUploadField field={field} value={value} onChange={onChange} />;
   if (field.type === 'checkbox') return <Toggle field={field} value={value} onChange={onChange} />;
 
   if (field.type === 'textarea') {

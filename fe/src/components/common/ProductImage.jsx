@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Leaf } from 'lucide-react';
+import { assetUrl } from '../../utils/assetUrl';
 
 /**
  * Component ảnh sản phẩm dùng chung:
  * - Khung cố định qua className của wrapper, ảnh không bao giờ làm vỡ layout.
  * - fit='contain' (mặc định) giữ nguyên hình dáng trái cây; 'cover' cho banner/lifestyle.
  * - Tự fallback về icon khi thiếu ảnh hoặc link lỗi; hỗ trợ lazy loading.
+ * - Ảnh tải lên ("/uploads/...") được ghép với địa chỉ API.
  */
 export default function ProductImage({
   src,
@@ -41,7 +43,7 @@ export default function ProductImage({
 
   return (
     <img
-      src={currentSrc}
+      src={assetUrl(currentSrc)}
       alt={alt}
       className={`${className} ${fitClass} ${imgClassName}`}
       loading={eager ? 'eager' : 'lazy'}
