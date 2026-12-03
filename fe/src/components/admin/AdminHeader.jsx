@@ -80,7 +80,7 @@ export default function AdminHeader({ onMenuClick, onLogout, stats }) {
       </div>
 
       <div className="flex items-center gap-2">
-        <CountButton to="/admin/orders" icon={ClipboardList} count={stats?.pendingOrders || 0} label="Đơn chờ xác nhận" tone="bg-brand-50 text-brand-700 hover:bg-brand-100" />
+        <CountButton to="/admin/orders?status=pending" icon={ClipboardList} count={stats?.pendingOrders || 0} label="Đơn chờ xác nhận" tone="bg-brand-50 text-brand-700 hover:bg-brand-100" />
         <CountButton to="/admin/inventory" icon={AlertTriangle} count={stats?.lowStockCount || 0} label="Sản phẩm sắp hết hàng" tone="bg-accent-light text-ink hover:bg-accent/30" />
 
         <div ref={menuRef} className="relative ml-1 border-l border-surface-border pl-3">

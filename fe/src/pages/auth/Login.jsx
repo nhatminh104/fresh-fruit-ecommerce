@@ -44,7 +44,7 @@ export default function Login({ portal = 'customer' }) {
   return (
     <div className="w-full">
       <h1 className="font-display text-3xl font-bold text-ink">
-        {isAdminPortal ? 'Đăng nhập quản trị' : 'Đăng nhập'}
+        {isAdminPortal ? 'Đăng nhập quản trị' : 'Chào mừng trở lại'}
       </h1>
       <p className="mt-1 text-sm text-ink-muted">
         {isAdminPortal

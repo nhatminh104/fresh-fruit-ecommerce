@@ -90,8 +90,8 @@ export const authRoutes = [
   ['/reset-password', ResetPassword],
 ];
 
-// Trang tự có bố cục riêng, không bọc trong layout nào (VD đăng nhập quản trị).
-export const standaloneRoutes = [['/admin-login', AdminLogin]];
+// Đăng nhập quản trị: bố cục riêng (AuthLayout), không có header/footer cửa hàng.
+export const adminAuthRoutes = [['/admin-login', AdminLogin]];
 
 export const adminRoutes = [
   ['products', AdminProducts],
