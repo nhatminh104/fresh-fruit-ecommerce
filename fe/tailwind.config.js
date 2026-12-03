@@ -41,12 +41,6 @@ export default {
           DEFAULT: '#C2410C',
           light: '#FFEDD5',
         },
-        // Alias cũ, giữ để các trang hiện có nhận màu mới.
-        forest: '#1F2A1F',
-        leaf: '#56802E',
-        cream: '#FFFFFF',
-        'cream-alt': '#F7FAF3',
-        orange: '#C2410C',
       },
       fontFamily: {
         sans: ['"Be Vietnam Pro"', 'sans-serif'],

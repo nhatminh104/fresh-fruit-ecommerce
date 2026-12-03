@@ -27,7 +27,7 @@ export function ToastProvider({ children }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl ${toast.type === 'error' ? 'bg-red-600' : toast.type === 'success' ? 'bg-leaf' : 'bg-forest'}`}
+            className={`rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl ${toast.type === 'error' ? 'bg-red-600' : toast.type === 'success' ? 'bg-brand-500' : 'bg-ink'}`}
           >
             {toast.message}
           </div>
