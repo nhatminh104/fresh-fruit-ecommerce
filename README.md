@@ -127,7 +127,7 @@ npm --prefix fe run build   # production build
 
 ## Tài liệu liên quan
 
-- [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md) — danh sách endpoint, request/response
+- [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md) — danh sách endpoint, request/response; thử trực tiếp qua Swagger UI tại `http://localhost:5001/api/docs`
 - [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) — schema collections, index, quan hệ
 - [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md) — kịch bản kiểm thử thủ công
 - [`docs/PROJECT_GUIDELINES.md`](docs/PROJECT_GUIDELINES.md) — quy ước kiến trúc & code

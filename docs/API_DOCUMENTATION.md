@@ -2,6 +2,8 @@
 
 Base URL: `http://localhost:5001/api` (cấu hình qua `VITE_API_URL` ở frontend).
 
+**Swagger UI:** `http://localhost:5001/api/docs` (mở `http://localhost:5001/` cũng được chuyển tới đó; spec JSON ở `/api/docs.json`). Bật mặc định, tắt khi `NODE_ENV=production` trừ khi đặt `API_DOCS=true`. Spec nằm ở `be/src/docs/openapi.js`; test `be/tests/api-docs.test.js` bảo đảm mọi path trong spec là route có thật.
+
 ## Quy ước response
 
 - Thành công: `{ "success": true, "data": ... }`
