@@ -1,52 +1,70 @@
 /** @type {import('tailwindcss').Config} */
+// Phong cách xanh lá non, nền sáng, viền mảnh, bo góc nhỏ.
+// brand-500/600 là màu nút: chữ trắng trên nền này đạt tương phản ≥ 4.5:1 (WCAG AA).
+// brand-400 là lime của mẫu, chỉ dùng cho icon, viền, điểm nhấn trang trí (không đặt chữ nhỏ lên).
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
       colors: {
         brand: {
-          50: '#EAF5E8',
-          100: '#D5EBD2',
-          200: '#ABDAA5',
-          500: '#2E7D32',
-          600: '#256729',
-          700: '#1B5E20',
-          800: '#144618',
-          900: '#0E3111',
+          50: '#F2F8EA',
+          100: '#E3F0D2',
+          200: '#C8E2A8',
+          300: '#A5CF78',
+          400: '#6BA03A',
+          500: '#56802E',
+          600: '#4A6E27',
+          700: '#3D5B20',
+          800: '#2F4619',
+          900: '#213112',
         },
         surface: {
           DEFAULT: '#FFFFFF',
-          subtle: '#F8FAF7',
-          muted: '#F1F5F0',
-          border: '#E5EAE5',
+          subtle: '#F7FAF3',
+          muted: '#EEF5E6',
+          border: '#E3EADB',
         },
         ink: {
-          DEFAULT: '#263238',
-          muted: '#647067',
-          light: '#94A398',
+          DEFAULT: '#1F2A1F',
+          muted: '#5B6B5B',
+          light: '#8A988A',
         },
+        // Vàng: sao đánh giá, điểm nhấn nhỏ.
         accent: {
-          DEFAULT: '#F59E0B',
-          hover: '#D97706',
-          light: '#FEF3C7',
+          DEFAULT: '#F5B400',
+          hover: '#D99A00',
+          light: '#FFF4CC',
         },
-        // Compatibility aliases with new brand colors:
-        forest: '#1B5E20',
-        leaf: '#2E7D32',
+        // Cam: nhãn Đang giảm giá, badge giỏ hàng (chữ trắng đạt ≥ 4.5:1).
+        sale: {
+          DEFAULT: '#C2410C',
+          light: '#FFEDD5',
+        },
+        // Alias cũ, giữ để các trang hiện có nhận màu mới.
+        forest: '#1F2A1F',
+        leaf: '#56802E',
         cream: '#FFFFFF',
-        'cream-alt': '#F8FAF7',
-        orange: '#F59E0B',
+        'cream-alt': '#F7FAF3',
+        orange: '#C2410C',
       },
       fontFamily: {
-        sans: ['Manrope', 'sans-serif'],
-        display: ['DM Serif Display', 'serif'],
+        sans: ['"Be Vietnam Pro"', 'sans-serif'],
+        display: ['Quicksand', 'sans-serif'],
+        script: ['"Dancing Script"', 'cursive'],
+      },
+      // Bo góc nhỏ như mẫu: thu nhỏ các cấp lớn đang dùng khắp nơi.
+      borderRadius: {
+        xl: '0.625rem',
+        '2xl': '0.75rem',
+        '3xl': '1rem',
       },
       boxShadow: {
-        subtle: '0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.03)',
-        card: '0 4px 20px -2px rgba(46, 125, 50, 0.06), 0 2px 6px -1px rgba(0, 0, 0, 0.04)',
-        elevated: '0 12px 32px -4px rgba(46, 125, 50, 0.12), 0 4px 12px -2px rgba(0, 0, 0, 0.06)',
-      }
-    }
+        subtle: '0 1px 2px 0 rgba(31, 42, 31, 0.05)',
+        card: '0 2px 10px -2px rgba(31, 42, 31, 0.08)',
+        elevated: '0 10px 28px -6px rgba(31, 42, 31, 0.16)',
+      },
+    },
   },
-  plugins: []
+  plugins: [],
 };

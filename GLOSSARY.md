@@ -24,6 +24,13 @@ Nhóm phân loại **Sản phẩm**.
 Số lượng còn bán được của một **Sản phẩm**; chỉ có một nguồn duy nhất, gắn với chính **Sản phẩm**. Giảm khi **Đơn hàng** được tạo, tăng lại khi **Hủy đơn**.
 _Avoid_: inventory quantity (như một con số riêng)
 
+**Giá gốc** (Original price):
+Giá niêm yết trước khi giảm của một **Sản phẩm**; chỉ có ý nghĩa khi cao hơn giá bán hiện tại.
+
+**Đang giảm giá** (On sale):
+Trạng thái của **Sản phẩm** có giá bán thấp hơn **Giá gốc**, hiển thị bằng phần trăm giảm. Áp cho mọi **Khách hàng**, không cần mã; khác **Giảm giá voucher**.
+_Avoid_: khuyến mãi, sale (khi không nói rõ loại giảm)
+
 **Ngưỡng sắp hết hàng** (Low-stock threshold):
 Mức **Tồn kho** mà dưới đó **Admin** được cảnh báo nhập thêm.
 
@@ -48,6 +55,10 @@ Bản chụp một địa chỉ trong **Sổ địa chỉ** tại thời điểm
 **Voucher**:
 Mã giảm giá theo phần trăm hoặc số tiền cố định, có thời hạn, giá trị đơn tối thiểu và tổng lượt dùng giới hạn chung (không giới hạn theo từng **Khách hàng**).
 _Avoid_: coupon, mã khuyến mãi
+
+**Giảm giá voucher** (Voucher discount):
+Số tiền **Voucher** trừ vào tạm tính của **Đơn hàng** khi **Checkout**; không làm đổi giá bán của **Sản phẩm**.
+_Avoid_: giảm giá (đứng một mình)
 
 **Phí giao hàng** (Shipping fee):
 Phí cố định cho mỗi **Đơn hàng**, được miễn khi tạm tính đạt ngưỡng.

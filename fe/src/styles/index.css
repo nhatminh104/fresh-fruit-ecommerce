@@ -1,31 +1,32 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;500;600;700;800&display=swap');
+/* Cả ba font đều có bộ ký tự tiếng Việt. */
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Dancing+Script:wght@600;700&family=Quicksand:wght@500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
   --color-bg: #ffffff;
-  --color-bg-secondary: #f8faf7;
-  --color-primary: #2e7d32;
-  --color-primary-dark: #1b5e20;
-  --color-primary-light: #eaf5e8;
-  --color-accent: #f59e0b;
-  --color-text: #263238;
-  --color-text-secondary: #647067;
-  --color-border: #e5eae5;
-  --color-success: #2e7d32;
+  --color-bg-secondary: #f7faf3;
+  --color-primary: #56802e;
+  --color-primary-dark: #3d5b20;
+  --color-primary-light: #f2f8ea;
+  --color-accent: #f5b400;
+  --color-text: #1f2a1f;
+  --color-text-secondary: #5b6b5b;
+  --color-border: #e3eadb;
+  --color-success: #56802e;
   --color-error: #dc2626;
   --color-warning: #d97706;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
   --radius-full: 9999px;
 
-  --shadow-subtle: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
-  --shadow-card: 0 4px 20px -2px rgba(46, 125, 50, 0.06), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
-  --shadow-elevated: 0 12px 32px -4px rgba(46, 125, 50, 0.12), 0 4px 12px -2px rgba(0, 0, 0, 0.06);
+  --shadow-subtle: 0 1px 2px 0 rgba(31, 42, 31, 0.05);
+  --shadow-card: 0 2px 10px -2px rgba(31, 42, 31, 0.08);
+  --shadow-elevated: 0 10px 28px -6px rgba(31, 42, 31, 0.16);
 }
 
 @layer base {
@@ -38,7 +39,11 @@
   body {
     @apply m-0 bg-white font-sans text-ink antialiased selection:bg-brand-50 selection:text-brand-700;
     background-color: #ffffff;
-    color: #263238;
+    color: #1f2a1f;
+  }
+  /* Tiêu đề dùng Quicksand đậm như mẫu; lớp font-* cụ thể vẫn ghi đè được. */
+  .font-display {
+    font-weight: 700;
   }
   button,
   a {
@@ -56,36 +61,36 @@
 @layer components {
   /* Buttons */
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand-500 px-5 py-3 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:bg-brand-700 hover:shadow active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-brand-500 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:bg-brand-600 hover:shadow active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-white px-5 py-3 text-sm font-bold text-ink transition-all duration-200 hover:border-brand-500 hover:bg-brand-50 hover:text-brand-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-surface-border bg-white px-5 py-2.5 text-sm font-bold text-ink transition-all duration-200 hover:border-brand-500 hover:bg-brand-50 hover:text-brand-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-outline {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-brand-500 bg-transparent px-5 py-3 text-sm font-bold text-brand-500 transition-all duration-200 hover:bg-brand-50 active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-brand-500 bg-transparent px-5 py-2.5 text-sm font-bold text-brand-600 transition-all duration-200 hover:bg-brand-50 active:scale-[0.98];
   }
   .icon-button {
-    @apply relative grid h-10 w-10 place-items-center rounded-full text-ink-muted transition-all duration-150 hover:bg-surface-subtle hover:text-brand-500 active:scale-95;
+    @apply relative grid h-10 w-10 place-items-center rounded-full text-ink transition-all duration-150 hover:bg-brand-50 hover:text-brand-600 active:scale-95;
   }
 
   /* Header & Navigation */
   .announcement-bar {
-    @apply flex min-h-[36px] items-center justify-center gap-2 border-b border-surface-border bg-surface-subtle px-4 py-2 text-center text-xs font-semibold text-ink-muted;
+    @apply flex min-h-[36px] items-center justify-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-2 text-center text-xs font-semibold text-ink-muted;
   }
   .brand-mark {
-    @apply flex items-center gap-2.5 font-display text-2xl font-bold tracking-tight text-brand-700;
+    @apply flex items-center gap-2.5 font-display text-2xl font-bold uppercase tracking-tight text-brand-700;
   }
   .brand-icon {
-    @apply grid h-10 w-10 place-items-center rounded-xl bg-brand-500 text-white shadow-sm;
+    @apply grid h-10 w-10 place-items-center rounded-md bg-brand-500 text-white shadow-sm;
   }
   .nav-link {
-    @apply relative py-1 text-sm font-semibold text-ink-muted transition-colors hover:text-brand-500;
+    @apply relative py-1 text-xs font-bold uppercase tracking-wide text-ink transition-colors hover:text-brand-600;
   }
   .nav-link-active {
-    @apply font-bold text-brand-500 after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:rounded-full after:bg-brand-500;
+    @apply font-bold text-brand-600 after:absolute after:-bottom-0.5 after:left-0 after:h-0.5 after:w-full after:rounded-full after:bg-brand-400;
   }
   .header-search {
-    @apply flex h-11 items-center gap-2.5 rounded-full border border-surface-border bg-surface-subtle px-4 text-sm text-ink transition-all focus-within:border-brand-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-50;
+    @apply flex h-11 items-center gap-2.5 rounded-md border border-surface-border bg-white px-4 text-sm text-ink transition-all focus-within:border-brand-400 focus-within:ring-2 focus-within:ring-brand-100;
   }
   .header-search > * {
     align-self: center;
@@ -95,7 +100,7 @@
     height: 2rem;
   }
   .cart-badge {
-    @apply absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-white shadow-sm;
+    @apply absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-sale px-1.5 text-[11px] font-bold text-white shadow-sm;
   }
   .mobile-nav {
     @apply border-t border-surface-border bg-white px-5 py-4;
@@ -106,54 +111,54 @@
 
   /* Typography & Layout */
   .eyebrow {
-    @apply inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-500;
+    @apply inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-600;
   }
   .section-shell {
-    @apply mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8;
+    @apply mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8;
   }
   .section-title {
-    @apply font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl lg:text-5xl;
+    @apply font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl;
   }
   .section-link {
-    @apply inline-flex items-center gap-1 text-sm font-bold text-brand-500 transition-colors hover:text-brand-700;
+    @apply inline-flex items-center gap-1 text-sm font-bold text-brand-600 transition-colors hover:text-brand-700;
   }
 
   /* Cards */
   .product-card {
-    @apply relative flex flex-col overflow-hidden rounded-2xl border border-surface-border bg-white p-3.5 transition-all duration-300 hover:-translate-y-1 hover:border-brand-100 hover:shadow-card;
+    @apply relative flex flex-col overflow-hidden rounded-lg border border-surface-border bg-white p-3 transition-all duration-200 hover:border-brand-300 hover:shadow-card;
   }
   .product-image-wrap {
-    @apply relative block aspect-square w-full overflow-hidden rounded-xl bg-surface-subtle;
+    @apply relative block aspect-square w-full overflow-hidden rounded-md bg-surface-subtle;
   }
   .product-image {
     @apply h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105;
   }
   .product-tag {
-    @apply absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-brand-700 shadow-sm backdrop-blur-sm;
+    @apply absolute left-2.5 top-2.5 rounded-sm bg-brand-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white;
   }
   .add-button {
-    @apply absolute bottom-2.5 right-2.5 grid h-9 w-9 place-items-center rounded-full bg-brand-500 text-white opacity-90 shadow-sm transition-all duration-200 hover:scale-110 hover:bg-brand-700 hover:opacity-100;
+    @apply absolute bottom-2.5 right-2.5 grid h-8 w-8 place-items-center rounded-md bg-brand-500 text-white shadow-sm transition-all duration-200 hover:bg-brand-600;
   }
   .product-name {
-    @apply line-clamp-1 font-bold text-ink transition-colors hover:text-brand-500;
+    @apply line-clamp-1 text-sm font-semibold text-ink transition-colors hover:text-brand-600;
   }
 
   /* Category card */
   .category-card {
-    @apply relative overflow-hidden rounded-2xl border border-surface-border bg-surface-subtle p-4 text-center transition-all duration-300 hover:-translate-y-1 hover:border-brand-500 hover:shadow-card;
+    @apply relative overflow-hidden rounded-lg border border-surface-border bg-white p-4 text-center transition-all duration-200 hover:border-brand-400 hover:shadow-card;
   }
 
   /* Footer */
   .footer-title {
-    @apply text-sm font-bold uppercase tracking-wider text-ink;
+    @apply font-display text-sm font-bold uppercase tracking-wider text-ink;
   }
   .footer-link {
-    @apply block py-1 text-sm text-ink-muted transition-colors hover:text-brand-500;
+    @apply block py-1 text-sm text-ink-muted transition-colors hover:text-brand-600;
   }
 
   /* Toast & Notification */
   .toast-message {
-    @apply fixed right-5 top-20 z-50 flex items-center gap-2 rounded-2xl border border-surface-border bg-white px-5 py-4 text-sm font-semibold text-ink shadow-elevated;
+    @apply fixed right-5 top-20 z-50 flex items-center gap-2 rounded-lg border border-surface-border bg-white px-5 py-4 text-sm font-semibold text-ink shadow-elevated;
   }
 }
 
