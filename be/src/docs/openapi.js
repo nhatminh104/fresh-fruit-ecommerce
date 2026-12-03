@@ -232,6 +232,13 @@ export const openapiSpec = {
       patch: op('Admin', 'Sửa voucher', { secured: true, params: [idParam()], codes: [400, 404], body: json(voucherBody) }),
       delete: op('Admin', 'Xóa voucher', { secured: true, params: [idParam()], codes: [404] })
     },
+    '/admin/uploads': {
+      post: op('Admin', 'Tải ảnh sản phẩm/danh mục lên', {
+        secured: true, status: 201, codes: [400, 413],
+        description: 'Body là nội dung file ảnh (Content-Type image/jpeg, image/png hoặc image/webp), tối đa 5MB. Định dạng được kiểm tra theo nội dung file. Trả về: url dạng /uploads/images/<uuid>.<đuôi>, dùng cho Product.images hoặc Category.image.',
+        body: { required: true, content: { 'image/jpeg': { schema: { type: 'string', format: 'binary' } }, 'image/png': { schema: { type: 'string', format: 'binary' } }, 'image/webp': { schema: { type: 'string', format: 'binary' } } } }
+      })
+    },
     '/admin/inventory': { get: op('Admin', 'Tồn kho theo sản phẩm', { secured: true, description: 'Mỗi phần tử: product { _id, name, unit, isActive, images (ảnh đầu tiên) }, quantity, lowStockAt.' }) },
     '/admin/inventory/{productId}': {
       patch: op('Admin', 'Điều chỉnh tồn kho (cộng/trừ)', {

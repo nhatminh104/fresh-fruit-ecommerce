@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as controller from './admin.controller.js';
 import { orderStatusValidator, reviewApprovalValidator, stockAdjustmentValidator } from './admin.validator.js';
+import uploadRoutes from '../uploads/upload.routes.js';
 
 const router = Router();
 router.get('/dashboard', controller.dashboard); router.get('/counters', controller.counters);
@@ -10,5 +11,6 @@ router.get('/orders', controller.orders); router.get('/orders/:id', controller.o
 router.get('/users', controller.users); router.get('/users/:id', controller.userDetail); router.patch('/users/:id', controller.updateUser); router.post('/users/:id/temporary-password', controller.temporaryPassword);
 router.get('/reviews', controller.reviews); router.patch('/reviews/:id', reviewApprovalValidator, controller.updateReview); router.delete('/reviews/:id', controller.deleteReview);
 router.get('/vouchers', controller.vouchers); router.get('/vouchers/:id', controller.voucherDetail); router.post('/vouchers', controller.createVoucher); router.patch('/vouchers/:id', controller.updateVoucher); router.delete('/vouchers/:id', controller.deleteVoucher);
+router.use('/uploads', uploadRoutes);
 router.get('/inventory', controller.inventory); router.patch('/inventory/:productId', stockAdjustmentValidator, controller.adjustStock);
 export default router;

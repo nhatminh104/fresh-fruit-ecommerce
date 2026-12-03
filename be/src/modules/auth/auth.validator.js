@@ -1,7 +1,7 @@
 import { ApiError } from '../../utils/ApiError.js';
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/;
 const PHONE_PATTERN = /^[0-9+\-\s]{8,15}$/;
 
 const bodyOf = (req) => req.body || {};

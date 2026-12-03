@@ -1,6 +1,7 @@
 // Kiểm thử end-to-end trên trình duyệt (Chrome headless qua DevTools Protocol), không cần thư viện ngoài.
 // Chạy trên database riêng `fresh-fruit-e2e-test` (cùng máy chủ MongoDB với MONGODB_URI, khác tên database):
-// xóa sạch, seed lại, bật API (:5001) + vite preview (:4174) rồi đi qua 26 bước của khách và admin.
+// xóa sạch, tạo bộ dữ liệu nhỏ của riêng e2e (danh mục, sản phẩm, voucher, đánh giá, admin với mật khẩu ngẫu nhiên),
+// bật API (:5001) + vite preview (:4174) rồi đi qua 27 bước của khách và admin.
 //
 //   npm --prefix fe run build     # cần fe/dist (API mặc định http://localhost:5001/api)
 //   npm run test:e2e              # = node scripts/e2e-browser.mjs
@@ -11,8 +12,9 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = 'http://localhost:4174';
@@ -36,7 +38,6 @@ for (const file of [path.join(ROOT, '.env'), path.join(ROOT, 'be', '.env')]) {
   }
 }
 if (!env.MONGODB_URI) fail('Thiếu MONGODB_URI trong .env');
-if (!env.SEED_ADMIN_PASSWORD) fail('Thiếu SEED_ADMIN_PASSWORD trong .env (dùng để đăng nhập admin sau khi seed)');
 if (!fs.existsSync(path.join(ROOT, 'fe', 'dist', 'index.html'))) fail('Chưa có fe/dist. Chạy: npm --prefix fe run build');
 
 const CHROME =
@@ -55,7 +56,8 @@ if (!CHROME) fail('Không tìm thấy Chrome. Đặt biến CHROME_PATH.');
 const DB_NAME = 'fresh-fruit-e2e-test';
 const [beforeQuery, query] = env.MONGODB_URI.split('?');
 const E2E_URI = `${beforeQuery.match(/^(mongodb(?:\+srv)?:\/\/[^/]+)/)[1]}/${DB_NAME}${query ? `?${query}` : ''}`;
-const childEnv = { ...process.env, MONGODB_URI: E2E_URI, CLIENT_URL: WEB };
+// Ảnh tải lên trong e2e ghi vào thư mục kết quả, không đụng be/uploads.
+const childEnv = { ...process.env, MONGODB_URI: E2E_URI, CLIENT_URL: WEB, UPLOAD_DIR: path.join(OUT, 'uploads') };
 
 if (await fetch(`${API}/health`).then((r) => r.ok).catch(() => false)) {
   fail('Đang có API chạy ở cổng 5001 (có thể trỏ DB dev). Tắt nó trước khi chạy e2e.');
@@ -64,17 +66,39 @@ if (await fetch(`${API}/health`).then((r) => r.ok).catch(() => false)) {
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
-// 1. DB e2e sạch + seed
+// 1. DB e2e sạch + dữ liệu của riêng e2e (đủ cho 27 bước, không phụ thuộc dữ liệu thật hay file mẫu nào)
+const ADMIN = { email: 'admin@e2e.test', password: `E2e-${crypto.randomBytes(9).toString('base64url')}1a` };
 const requireBe = createRequire(path.join(ROOT, 'be', 'package.json'));
 const mongoose = requireBe('mongoose');
+const beModule = (file) => import(pathToFileURL(path.join(ROOT, 'be', 'src', file)).href);
+const [{ default: Category }, { default: Product }, { default: Voucher }, { default: User }, { default: Review }, { hashPassword }] = await Promise.all([
+  beModule('modules/categories/category.model.js'),
+  beModule('modules/products/product.model.js'),
+  beModule('modules/vouchers/voucher.model.js'),
+  beModule('modules/users/user.model.js'),
+  beModule('modules/reviews/review.model.js'),
+  beModule('utils/password.js'),
+]);
 await mongoose.connect(E2E_URI);
 if (mongoose.connection.name !== DB_NAME) throw new Error('Sai database e2e');
 await mongoose.connection.dropDatabase();
+await Promise.all([Category, Product, Voucher, User, Review].map((Model) => Model.init()));
+const [fresh, imported] = await Category.create([
+  { name: 'Trái cây Việt Nam', slug: 'trai-cay-viet-nam' },
+  { name: 'Trái cây nhập khẩu', slug: 'trai-cay-nhap-khau' },
+]);
+const products = await Product.create([
+  { name: 'Xoài cát Hòa Lộc', slug: 'xoai-cat-hoa-loc', category: fresh._id, price: 75000, unit: 'kg', origin: 'Tiền Giang, Việt Nam', stock: 40 },
+  { name: 'Bưởi da xanh', slug: 'buoi-da-xanh', category: fresh._id, price: 65000, unit: 'kg', origin: 'Bến Tre, Việt Nam', stock: 30 },
+  { name: 'Thanh long ruột đỏ', slug: 'thanh-long-ruot-do', category: fresh._id, price: 45000, unit: 'kg', origin: 'Bình Thuận, Việt Nam', stock: 3 },
+  { name: 'Xoài Úc', slug: 'xoai-uc', category: imported._id, price: 210000, unit: 'kg', origin: 'Úc', stock: 12 },
+]);
+await Voucher.create({ code: 'E2E10', description: 'Giảm 10% (dữ liệu e2e)', discountType: 'percent', discountValue: 10, maxDiscount: 50000, startDate: new Date(Date.now() - 86400000), endDate: new Date(Date.now() + 30 * 86400000) });
+await User.create({ fullName: 'Quản trị E2E', email: ADMIN.email, password: await hashPassword(ADMIN.password), role: 'admin' });
+const reviewer = await User.create({ fullName: 'Khách Đánh Giá', email: 'reviewer@e2e.test', password: await hashPassword(crypto.randomBytes(12).toString('hex') + 'a1') });
+await Review.create({ user: reviewer._id, product: products[0]._id, order: new mongoose.Types.ObjectId(), rating: 5, comment: 'Xoài ngọt, giao nhanh', isApproved: true });
 await mongoose.disconnect();
-for (const script of ['seeds/seed.js', 'seeds/demo-data.js']) {
-  execFileSync(process.execPath, [script], { cwd: path.join(ROOT, 'be'), env: childEnv, stdio: 'ignore' });
-}
-console.log('seed e2e xong');
+console.log('dữ liệu e2e xong');
 
 // 2. API + web + Chrome. Trên macOS/Linux chạy thành nhóm tiến trình riêng để tắt được cả cây.
 const isWindows = process.platform === 'win32';
@@ -239,7 +263,7 @@ try {
   });
 
   await step('Đăng nhập sai mật khẩu báo lỗi', async () => {
-    await fill('email', 'customer@freshfruit.local');
+    await fill('email', 'chua-dang-ky@e2e.test');
     await fill('password', 'sai-mat-khau-123');
     await click('Đăng nhập', 'form');
     await waitFor(`document.querySelector('[role=alert]') && !document.body.innerText.includes('Vui lòng nhập email hợp lệ')`, 'lỗi từ server');
@@ -355,8 +379,8 @@ try {
   });
 
   await step('Admin đăng nhập vào Dashboard', async () => {
-    await fill('email', 'admin@freshfruit.local');
-    await fill('password', env.SEED_ADMIN_PASSWORD);
+    await fill('email', ADMIN.email);
+    await fill('password', ADMIN.password);
     await click('Đăng nhập', 'form');
     await waitFor(pathIs('/admin'), 'vào /admin', 15000);
     await waitFor(all(hasText('Doanh thu 6 tháng'), `document.querySelector('svg path')`), 'dashboard có biểu đồ', 10000);
@@ -410,6 +434,18 @@ try {
   await step('Form thêm sản phẩm hiển thị đủ nhóm', async () => {
     await go('/admin/products/new');
     await waitFor(all(hasText('Thông tin chung'), hasText('Giá & tồn kho'), `document.querySelector('[role=switch]')`), 'các nhóm + công tắc');
+  });
+
+  await step('Form sản phẩm: chọn file ảnh từ máy, tải lên và xem trước', async () => {
+    // Ảnh PNG 1x1 thật, ghi ra file tạm rồi gán vào ô chọn file như khi người dùng chọn.
+    const file = path.join(OUT, 'e2e-upload.png');
+    fs.writeFileSync(file, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+    const { root } = await page.send('DOM.getDocument');
+    const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]#field-images' });
+    if (!nodeId) throw new Error('Không thấy ô chọn ảnh');
+    await page.send('DOM.setFileInputFiles', { nodeId, files: [file] });
+    await waitFor(`[...document.images].some((i) => /\\/uploads\\/images\\/[0-9a-f-]{36}\\.png$/.test(i.src))`, 'ảnh xem trước từ /uploads/images', 10000);
+    fs.rmSync(file, { force: true });
   });
 
   await step('Tồn kho, Đánh giá, Voucher, Danh mục tải được', async () => {

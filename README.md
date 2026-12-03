@@ -4,7 +4,7 @@ Nền tảng mua sắm trái cây tươi chạy thực tế trên MongoDB: React
 
 ## Mục tiêu
 
-Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng trái cây: từ duyệt sản phẩm, giỏ hàng, checkout, thanh toán đến quản lý đơn hàng, tồn kho, voucher và người dùng — mọi màn hình đọc dữ liệu thật từ MongoDB; dữ liệu mẫu (khách, đơn, đánh giá) chỉ được tạo bởi các script seed ở mục Cài đặt.
+Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng trái cây: từ duyệt sản phẩm, giỏ hàng, checkout, thanh toán đến quản lý đơn hàng, tồn kho, voucher và người dùng — mọi màn hình đọc dữ liệu thật từ MongoDB. Repo không kèm dữ liệu mẫu: danh mục, sản phẩm, ảnh và voucher do admin nhập trong trang quản trị.
 
 ## Chức năng User
 
@@ -46,8 +46,8 @@ Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập 
 │   ├── src/middlewares/   # authMiddleware, errorHandler, notFound, rateLimit
 │   ├── src/config/        # database connection
 │   ├── src/docs/          # đặc tả OpenAPI phục vụ Swagger UI tại /api/docs
-│   ├── seeds/             # seed cơ bản, dữ liệu demo, đơn lịch sử (idempotent) — xem seeds/README.md
-│   ├── scripts/           # check-syntax, start-dev, migrate inventory, cập nhật ảnh sản phẩm
+│   ├── scripts/           # create-admin, check-syntax, start-dev, migrate inventory
+│   ├── uploads/           # ảnh admin tải lên (không commit, sao lưu cùng database)
 │   └── tests/             # node:test trên database *-test
 ├── fe/
 │   └── src/{pages,components,services,contexts,hooks,routes,layouts,constants,utils}
@@ -71,15 +71,27 @@ npm install
 npm --prefix fe install
 npm --prefix be install
 cp .env.example .env        # file .env đặt ở ROOT repo (backend tự đọc)
-npm --prefix be run seed    # danh mục + sản phẩm + voucher mẫu + tài khoản admin/khách (idempotent)
 npm run dev                 # chạy cả FE (:5173) và BE (:5001) song song
 ```
 
-Dữ liệu demo (tùy chọn, để các màn hình có nội dung):
+Database mới (trống) chưa có admin. Đặt `ADMIN_EMAIL`, `ADMIN_PASSWORD` (8-128 ký tự, có chữ và số) trong `.env` rồi chạy một lần:
 
 ```bash
-npm --prefix be run seed:demo      # ~20 khách, địa chỉ, giỏ, wishlist, đơn đủ trạng thái, đánh giá
-npm --prefix be run seed:history   # ~50 đơn demo lùi ngày trong 6 tháng cho biểu đồ doanh thu (chạy sau seed:demo)
+npm run create-admin        # tạo admin; email đã là admin thì không làm gì, email của khách thì từ chối
+```
+
+Sau đó đăng nhập `/admin-login` để nhập danh mục, sản phẩm (tải ảnh .jpg/.png/.webp từ máy, tối đa 5MB) và voucher.
+
+### Sao lưu và khôi phục
+
+Dữ liệu gồm **database** và **thư mục ảnh `be/uploads/`**, cả hai đều không nằm trong Git. Sao lưu cả hai cùng lúc (công cụ [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/)):
+
+```bash
+mongodump --uri "<MONGODB_URI>" --archive=backup/fresh-fruit.archive --gzip
+# và sao chép be/uploads/ sang backup/uploads/
+
+mongorestore --uri "<MONGODB_URI>" --archive=backup/fresh-fruit.archive --gzip --drop   # khôi phục (--drop: thay collection hiện có)
+# rồi chép backup/uploads/ về be/uploads/
 ```
 
 ### MongoDB replica set
@@ -122,15 +134,15 @@ npm --prefix fe run build   # production build
 
 ### Kiểm thử e2e trên trình duyệt
 
-`scripts/e2e-browser.mjs` điều khiển Chrome headless qua DevTools Protocol (không cần thêm thư viện) và đi qua 26 bước: khách đăng ký, đăng nhập, thêm vào giỏ, đặt hàng COD, bị chặn ở `/admin`; admin đăng nhập, xác nhận đơn, xem chi tiết đơn, tìm sản phẩm, mở các trang quản trị.
+`scripts/e2e-browser.mjs` điều khiển Chrome headless qua DevTools Protocol (không cần thêm thư viện) và đi qua 27 bước: khách đăng ký, đăng nhập, thêm vào giỏ, đặt hàng COD, bị chặn ở `/admin`; admin đăng nhập, xác nhận đơn, xem chi tiết đơn, tìm sản phẩm, tải ảnh sản phẩm từ máy, mở các trang quản trị.
 
 ```bash
 npm --prefix fe run build   # script dùng fe/dist qua vite preview (:4174)
 npm run test:e2e
 ```
 
-- Chạy trên database riêng **`fresh-fruit-e2e-test`** (cùng máy chủ MongoDB với `MONGODB_URI`): script xóa sạch database này, chạy `seed` + `seed:demo`, rồi tự bật API (:5001) và web (:4174). Database dev không bị đụng tới.
-- Cần `MONGODB_URI` và `SEED_ADMIN_PASSWORD` trong `.env`, và Google Chrome/Chromium (tự tìm ở vị trí cài mặc định; nếu khác thì đặt `CHROME_PATH`).
+- Chạy trên database riêng **`fresh-fruit-e2e-test`** (cùng máy chủ MongoDB với `MONGODB_URI`): script xóa sạch database này, tự tạo bộ dữ liệu nhỏ của riêng e2e (vài danh mục, sản phẩm, voucher, đánh giá và admin với mật khẩu ngẫu nhiên), rồi tự bật API (:5001) và web (:4174). Database dev không bị đụng tới.
+- Cần `MONGODB_URI` trong `.env`, và Google Chrome/Chromium (tự tìm ở vị trí cài mặc định; nếu khác thì đặt `CHROME_PATH`).
 - Tắt `npm run dev` trước khi chạy: script dừng lại nếu cổng 5001 đang có API.
 - Ảnh chụp từng bước và `results.json` nằm trong `e2e-output/` (đổi bằng `E2E_OUTPUT`). Có bước lỗi thì exit code là 1.
 
@@ -142,7 +154,7 @@ npm run test:e2e
 ## Tài khoản & phân quyền
 
 - Khách hàng đăng nhập tại `/login`, đăng ký tại `/register` (chỉ tạo role `customer`).
-- Admin đăng nhập tại `/admin-login` — cổng riêng; backend từ chối đăng nhập sai cổng.
+- Admin đăng nhập tại `/admin-login` — cổng riêng; backend từ chối đăng nhập sai cổng. Admin đầu tiên tạo bằng `npm run create-admin`.
 - API `/api/admin/*` yêu cầu role `admin`; API giỏ hàng/đơn/payment/wishlist/review/address yêu cầu role `customer`.
 
 ## Quy ước
@@ -156,4 +168,4 @@ npm run test:e2e
 
 - **API:** Swagger UI tại `http://localhost:5001/api/docs` (đặc tả ở `be/src/docs/openapi.js`).
 - **Schema:** các model Mongoose trong `be/src/modules/*/*.model.js`.
-- **Dữ liệu mẫu:** [`be/seeds/README.md`](be/seeds/README.md).
+- **Nguồn ảnh sản phẩm hiện có:** [`docs/image-credits.md`](docs/image-credits.md).

@@ -9,3 +9,5 @@ export const createAdmin = (resource, payload) => unwrap(api.post(`/admin/${reso
 export const updateAdmin = (resource, id, payload) => unwrap(api.patch(`/admin/${resource}/${id}`, payload));
 export const setTemporaryPassword = (userId) => unwrap(api.post(`/admin/users/${userId}/temporary-password`));
 export const deleteAdmin = (resource, id) => unwrap(api.delete(`/admin/${resource}/${id}`));
+// Gửi nguyên file ảnh làm body; backend trả { url: '/uploads/images/...' }.
+export const uploadImage = (file) => unwrap(api.post('/admin/uploads', file, { headers: { 'Content-Type': file.type } }));
