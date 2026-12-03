@@ -48,7 +48,7 @@ function estimateDiscount(voucher, subtotal) {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
-  const { items, loading: cartLoading, clear: clearCart } = useCart();
+  const { items, loading: cartLoading, clearLocal: clearLocalCart } = useCart();
   const idempotencyKey = useRef(`web-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
   const [addresses, setAddresses] = useState([]);
@@ -63,6 +63,8 @@ export default function CheckoutPage() {
   const [vouchers, setVouchers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingAddress, setSavingAddress] = useState(false);
+  const [addressError, setAddressError] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -124,28 +126,44 @@ export default function CheckoutPage() {
 
   const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
 
+  // Địa chỉ mới được lưu vào sổ địa chỉ đúng một lần rồi được chọn; đặt hàng lại không tạo địa chỉ trùng.
+  async function saveNewAddress() {
+    setAddressError('');
+    if (ADDRESS_FIELDS.some(([field]) => !String(form[field] || '').trim())) {
+      setAddressError('Vui lòng nhập đầy đủ thông tin địa chỉ.');
+      return;
+    }
+    setSavingAddress(true);
+    try {
+      const { data } = await createAddress({ ...form, isDefault: addresses.length === 0 });
+      const saved = data.data;
+      setAddresses((current) => [...current, saved]);
+      setSelected(saved._id);
+      setForm(blankAddress);
+      setNewAddress(false);
+    } catch (err) {
+      setAddressError(getErrorMessage(err, 'Không thể lưu địa chỉ.'));
+    } finally {
+      setSavingAddress(false);
+    }
+  }
+
   async function submit(event) {
     event.preventDefault();
     setError('');
     setSaving(true);
     try {
-      let address = addresses.find((item) => item._id === selected);
-      if (newAddress) {
-        const response = await createAddress(form);
-        address = response.data.data;
-      }
-      if (!address) throw new Error('Vui lòng chọn hoặc tạo địa chỉ giao hàng.');
+      if (!selected) throw new Error('Vui lòng chọn hoặc thêm địa chỉ giao hàng.');
+      // Đơn hàng = toàn bộ giỏ trên server; chỉ gửi địa chỉ đã chọn trong sổ địa chỉ.
       const response = await createOrder({
-        items: items.map((item) => ({ product: item.id, quantity: item.quantity })),
-        shippingAddress: address,
+        addressId: selected,
         paymentMethod,
         note,
         voucherCode: appliedVoucher?.code || undefined,
         idempotencyKey: idempotencyKey.current,
       });
       const order = response.data.data;
-      // Backend đã xóa giỏ khi tạo đơn — đồng bộ context để giỏ không "hồi sinh"
-      await clearCart().catch(() => {});
+      clearLocalCart();
       if (paymentMethod === 'mock') {
         try {
           await createPayment({ orderId: order._id, method: paymentMethod });
@@ -209,8 +227,14 @@ export default function CheckoutPage() {
             {newAddress ? (
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 {ADDRESS_FIELDS.map(([field, label]) => (
-                  <Input key={field} label={label} value={form[field]} onChange={update(field)} required />
+                  <Input key={field} label={label} value={form[field]} onChange={update(field)} />
                 ))}
+                {addressError && <p className="text-sm font-semibold text-red-600 sm:col-span-2">{addressError}</p>}
+                <div className="sm:col-span-2">
+                  <Button type="button" onClick={saveNewAddress} disabled={savingAddress}>
+                    {savingAddress ? 'Đang lưu...' : 'Lưu và dùng địa chỉ này'}
+                  </Button>
+                </div>
               </div>
             ) : addresses.length ? (
               <div className="mt-5 grid gap-3">
@@ -382,9 +406,12 @@ export default function CheckoutPage() {
           <p className="mt-2 text-[11px] text-slate-400">
             Tổng tiền cuối cùng do hệ thống xác nhận khi tạo đơn.
           </p>
-          <Button className="mt-6 w-full" type="submit" disabled={saving}>
+          <Button className="mt-6 w-full" type="submit" disabled={saving || newAddress || !selected}>
             {saving ? 'Đang tạo đơn...' : 'Đặt hàng'}
           </Button>
+          {(newAddress || !selected) && (
+            <p className="mt-2 text-xs text-slate-500">Lưu hoặc chọn một địa chỉ giao hàng để đặt hàng.</p>
+          )}
         </aside>
       </form>
     </PageContainer>

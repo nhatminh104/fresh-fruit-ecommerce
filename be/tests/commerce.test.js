@@ -7,8 +7,7 @@ import Payment from '../src/modules/payments/payment.model.js';
 import Review from '../src/modules/reviews/review.model.js';
 
 const validOrder = {
-  items: [{ product: '507f1f77bcf86cd799439011', quantity: 1 }],
-  shippingAddress: { recipientName: 'Nguyễn Văn A', phone: '0901234567', province: 'Hồ Chí Minh', district: 'Quận 1', ward: 'Bến Nghé', streetAddress: '1 Nguyễn Huệ' },
+  addressId: '507f1f77bcf86cd799439011',
   paymentMethod: 'cod',
   idempotencyKey: 'web-test-order-1'
 };
@@ -24,9 +23,7 @@ test('order validator accepts an idempotent order payload', () => {
   assert.equal(runValidator(validOrder).nextCalled, true);
 });
 
-test('order validator rejects duplicate products and short idempotency keys', () => {
-  const duplicate = { ...validOrder, items: [...validOrder.items, ...validOrder.items] };
-  assert.equal(runValidator(duplicate).result.success, false);
+test('order validator rejects short idempotency keys', () => {
   assert.equal(runValidator({ ...validOrder, idempotencyKey: 'short' }).result.success, false);
 });
 

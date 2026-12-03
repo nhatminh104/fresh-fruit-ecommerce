@@ -13,13 +13,26 @@ import Order from '../src/modules/orders/order.model.js';
 import Payment from '../src/modules/payments/payment.model.js';
 import Voucher from '../src/modules/vouchers/voucher.model.js';
 import AuthSession from '../src/modules/auth/auth.model.js';
-import { createOrder, cancelOrder, findOrder } from '../src/modules/orders/order.service.js';
+import Cart from '../src/modules/carts/cart.model.js';
+import Address from '../src/modules/addresses/address.model.js';
+import { createOrder as createOrderFromCart, cancelOrder, findOrder } from '../src/modules/orders/order.service.js';
 import { createPayment } from '../src/modules/payments/payment.service.js';
 import { signToken } from '../src/utils/token.js';
 import { testDatabaseUri } from './helpers/db.js';
 import { assertReplicaSet } from '../src/config/database.js';
 
 const MONGODB_URI = testDatabaseUri('fresh-fruit-test');
+
+// Checkout lấy hàng từ giỏ trên server: đặt giỏ rồi tạo đơn.
+async function createOrder({ items, shippingAddress, ...input }) {
+  if (items) await Cart.findOneAndUpdate({ user: input.user }, { $set: { items } }, { upsert: true });
+  if (shippingAddress && !input.addressId) {
+    const address = await Address.create({ ...shippingAddress, user: input.user });
+    input.addressId = String(address._id);
+  }
+  return createOrderFromCart(input);
+}
+
 
 const validAddress = {
   recipientName: 'Nguyễn Văn A',
@@ -64,6 +77,8 @@ beforeEach(async () => {
     Order.deleteMany({}),
     Payment.deleteMany({}),
     Voucher.deleteMany({}),
+    Cart.deleteMany({}),
+    Address.deleteMany({}),
     AuthSession.deleteMany({})
   ]);
 });

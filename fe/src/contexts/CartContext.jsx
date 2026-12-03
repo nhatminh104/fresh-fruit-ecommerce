@@ -16,6 +16,7 @@ export const CartContext = React.createContext({
   removeItem: () => {},
   updateQuantity: () => {},
   clear: () => {},
+  clearLocal: () => {},
 });
 export function CartProvider({ children }) {
   const [items, setItems] = React.useState([]);
@@ -94,8 +95,10 @@ export function CartProvider({ children }) {
       setLoading(false);
     }
   };
+  // Backend đã xóa giỏ trong lúc tạo đơn: chỉ cần làm trống state, không gọi API.
+  const clearLocal = () => setItems([]);
   return (
-    <CartContext.Provider value={{ items, loading, addItem, removeItem, updateQuantity, clear }}>
+    <CartContext.Provider value={{ items, loading, addItem, removeItem, updateQuantity, clear, clearLocal }}>
       {children}
     </CartContext.Provider>
   );

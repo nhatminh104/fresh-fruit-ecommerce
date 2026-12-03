@@ -5,15 +5,20 @@ import Product from '../products/product.model.js';
 import Voucher from '../vouchers/voucher.model.js';
 import Cart from '../carts/cart.model.js';
 import Payment from '../payments/payment.model.js';
+import Address from '../addresses/address.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 
 const addressFields = ['recipientName', 'phone', 'province', 'district', 'ward', 'streetAddress'];
 
-const snapshotAddress = (address = {}) => {
+// Địa chỉ giao hàng: bản chụp một địa chỉ trong Sổ địa chỉ của chính khách hàng tại lúc Checkout.
+async function snapshotAddress(user, addressId, session) {
+  if (!mongoose.isValidObjectId(addressId)) throw new ApiError(400, 'Vui lòng chọn địa chỉ giao hàng');
+  const address = await Address.findOne({ _id: addressId, user }).session(session).lean();
+  if (!address) throw new ApiError(404, 'Không tìm thấy địa chỉ giao hàng trong sổ địa chỉ của bạn');
   const snapshot = Object.fromEntries(addressFields.map((field) => [field, String(address[field] || '').trim()]));
   if (addressFields.some((field) => !snapshot[field])) throw new ApiError(400, 'Địa chỉ giao hàng chưa đầy đủ');
   return snapshot;
-};
+}
 
 export const listOrders = (userId) => Order.find({ user: userId }).sort({ createdAt: -1 }).lean();
 
@@ -77,7 +82,9 @@ export async function createOrder(input) {
     });
     return result;
   } catch (error) {
-    if (error?.code === 11000 && idempotencyKey) {
+    // Request trùng idempotency key chạy song song: request thua gặp duplicate key hoặc giỏ đã bị
+    // request thắng xóa. Nếu đơn của key này đã tồn tại thì trả đơn đó.
+    if (idempotencyKey) {
       const duplicate = await findDuplicateOrder(input.user, idempotencyKey);
       if (duplicate) return duplicate;
     }
@@ -87,15 +94,15 @@ export async function createOrder(input) {
   }
 }
 
+// Checkout: Đơn hàng luôn là toàn bộ Giỏ hàng trên server tại thời điểm đặt (GLOSSARY: Checkout).
 async function placeOrder(input, idempotencyKey, session) {
-  const { user, items, shippingAddress, voucherCode, paymentMethod = 'cod', note } = input;
+  const { user, addressId, voucherCode, paymentMethod = 'cod', note } = input;
   if (!mongoose.isValidObjectId(user)) throw new ApiError(400, 'Người dùng không hợp lệ');
-  if (!Array.isArray(items) || !items.length) throw new ApiError(400, 'Giỏ hàng không có sản phẩm');
 
-  const requested = new Map(items.map((item) => [String(item.product), Number(item.quantity)]));
-  if ([...requested.values()].some((quantity) => !Number.isInteger(quantity) || quantity < 1)) {
-    throw new ApiError(400, 'Số lượng sản phẩm không hợp lệ');
-  }
+  const shippingAddress = await snapshotAddress(user, addressId, session);
+  const cart = await Cart.findOne({ user }).session(session).lean();
+  if (!cart?.items?.length) throw new ApiError(400, 'Giỏ hàng không có sản phẩm');
+  const requested = new Map(cart.items.map((item) => [String(item.product), item.quantity]));
 
   const products = await Product.find({ _id: { $in: [...requested.keys()] }, isActive: true }).session(session).lean();
 
@@ -153,7 +160,7 @@ async function placeOrder(input, idempotencyKey, session) {
     user,
     ...(idempotencyKey ? { idempotencyKey } : {}),
     items: orderItems,
-    shippingAddress: snapshotAddress(shippingAddress),
+    shippingAddress,
     subtotal,
     discountAmount,
     shippingFee,

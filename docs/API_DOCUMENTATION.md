@@ -44,7 +44,7 @@ Auth endpoints có rate limit 40 req / 15 phút / IP.
 ## Orders — `/api/orders` (auth)
 
 - `GET /` — đơn của user. `GET /:id` — chi tiết (kiểm tra ownership).
-- `POST /` — tạo đơn. Body: `{ items: [{product, quantity}], shippingAddress: {recipientName, phone, province, district, ward, streetAddress}, paymentMethod: 'cod'|'mock', voucherCode?, note?, idempotencyKey }`. `idempotencyKey` (8–120 ký tự) chống tạo đơn trùng. Giá/tổng tiền do server tính; tồn kho trừ nguyên tử.
+- `POST /` — **Checkout**: tạo đơn từ **toàn bộ giỏ hàng trên server** rồi xóa giỏ (trong một transaction). Body: `{ addressId, paymentMethod: 'cod'|'mock', voucherCode?, note?, idempotencyKey? }`. `addressId` phải thuộc sổ địa chỉ của chính khách hàng; đơn lưu bản chụp địa chỉ. Giỏ rỗng → 400. `idempotencyKey` (8–120 ký tự) chống tạo đơn trùng. Giá/tổng tiền do server tính; tồn kho trừ nguyên tử.
 - `POST /:id/cancel` — hủy đơn ở `pending`/`confirmed`, hoàn stock + voucher đúng một lần.
 
 Rate limit tạo đơn: 30 req / 15 phút / user-IP.

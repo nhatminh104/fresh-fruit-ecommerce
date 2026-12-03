@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   Heart,
   Leaf,
+  MapPin,
   LogOut,
   Menu,
   PhoneCall,
@@ -215,6 +216,14 @@ export default function Header() {
                         <ShoppingBag size={16} />
                         <span>Đơn hàng của tôi</span>
                       </Link>
+                      <Link
+                        to="/addresses"
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-subtle hover:text-brand-500 transition-colors"
+                        onClick={() => setUserDropdownOpen(false)}
+                      >
+                        <MapPin size={16} />
+                        <span>Sổ địa chỉ</span>
+                      </Link>
                     </div>
                     <div className="border-t border-surface-border pt-1">
                       <button
@@ -318,6 +327,13 @@ export default function Header() {
                   onClick={() => setMobileMenuOpen(false)}
                 >
                   Đơn hàng của tôi
+                </Link>
+                <Link
+                  to="/addresses"
+                  className="py-3 text-ink hover:text-brand-500"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  Sổ địa chỉ
                 </Link>
                 {user.role === 'admin' && (
                   <Link
