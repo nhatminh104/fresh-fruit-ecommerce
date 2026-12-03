@@ -1,208 +1,125 @@
 import { Link } from 'react-router-dom';
-import { Facebook, Heart, Instagram, Leaf, Mail, MapPin, Phone, ShieldCheck, Truck } from 'lucide-react';
+import { Mail, MapPin, Phone } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
+import { useCategories } from '../../hooks/useCategories';
+import ServiceStrip from '../common/ServiceStrip';
+import { Logo } from './Header';
 
-export default function Footer() {
+const SUPPORT_LINKS = [
+  { label: 'Chính sách giao hàng', to: '/shipping-policy' },
+  { label: 'Chính sách đổi trả', to: '/return-policy' },
+  { label: 'Chính sách bảo mật', to: '/privacy-policy' },
+  { label: 'Điều khoản dịch vụ', to: '/terms' },
+  { label: 'Câu hỏi thường gặp', to: '/faq' },
+  { label: 'Liên hệ', to: '/contact' },
+];
+
+const ACCOUNT_LINKS = [
+  { label: 'Hồ sơ tài khoản', to: '/profile' },
+  { label: 'Đơn hàng của tôi', to: '/orders' },
+  { label: 'Sổ địa chỉ', to: '/addresses' },
+  { label: 'Yêu thích', to: '/wishlist' },
+  { label: 'Giỏ hàng', to: '/cart' },
+];
+
+function Column({ title, children }) {
   return (
-    <footer className="mt-20 border-t border-surface-border bg-surface-subtle text-ink">
-      {/* Value props banner */}
-      <div className="border-b border-surface-border bg-white py-8">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="flex items-center gap-4">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
-                <Leaf size={24} />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-ink">Trái cây tươi mỗi ngày</h4>
-                <p className="text-xs text-ink-muted mt-0.5">Phân loại theo độ chín, đóng gói chống sốc</p>
-              </div>
-            </div>
+    <div>
+      <h3 className="footer-title text-ink">{title}</h3>
+      <ul className="mt-4 space-y-2.5 text-sm">{children}</ul>
+    </div>
+  );
+}
 
-            <div className="flex items-center gap-4">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
-                <Truck size={24} />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-ink">Giao hàng toàn quốc</h4>
-                <p className="text-xs text-ink-muted mt-0.5">Miễn phí ship đơn từ 500k</p>
-              </div>
-            </div>
+export default function Footer({ showServices = true }) {
+  const { isAdmin } = useAuth();
+  const categories = useCategories().slice(0, 6);
 
-            <div className="flex items-center gap-4">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
-                <ShieldCheck size={24} />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-ink">Đổi trả trong 24h</h4>
-                <p className="text-xs text-ink-muted mt-0.5">Nếu sản phẩm hư hỏng hoặc sai đơn</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
-                <Heart size={24} />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-ink">Tận tâm phục vụ</h4>
-                <p className="text-xs text-ink-muted mt-0.5">Hotline hỗ trợ 1900 2025</p>
-              </div>
-            </div>
-          </div>
+  return (
+    <footer className="mt-16">
+      {showServices && (
+        <div className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8">
+          <ServiceStrip />
         </div>
-      </div>
+      )}
 
-      {/* Main 4-column Footer */}
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4">
-          {/* Cột 1: Thương hiệu */}
-          <div className="space-y-4">
-            <Link to="/" className="flex items-center gap-2.5">
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-brand-500 text-white shadow-sm">
-                <Leaf size={20} strokeWidth={2.2} />
-              </div>
-              <span className="font-display text-2xl font-black text-ink">
-                Fresh<span className="text-brand-500">.</span>
-              </span>
-            </Link>
-            <p className="text-sm leading-relaxed text-ink-muted">
-              Hệ thống cung cấp trái cây tươi ngon, tuyển chọn tận vườn với quy trình bảo quản lạnh hiện đại.
-              Mang đến hương vị thiên nhiên ngọt lành trọn vẹn cho gia đình bạn.
+      <div className="border-t border-brand-100 bg-brand-50">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr] lg:px-8">
+          <div className="col-span-2 space-y-4 lg:col-span-1">
+            <Logo />
+            <p className="max-w-xs text-sm leading-relaxed text-ink-muted">
+              Trái cây tươi tuyển chọn theo mùa, đóng gói cẩn thận và giao tận nơi. Dự án demo thương mại điện tử.
             </p>
-            <div className="flex gap-2.5 pt-2">
-              <a
-                href="https://facebook.com"
-                target="_blank"
-                rel="noreferrer"
-                className="grid h-9 w-9 place-items-center rounded-full border border-surface-border bg-white text-ink-muted hover:border-brand-500 hover:text-brand-500 transition-colors"
-                aria-label="Facebook Fresh Fruit"
-              >
-                <Facebook size={16} />
-              </a>
-              <a
-                href="https://instagram.com"
-                target="_blank"
-                rel="noreferrer"
-                className="grid h-9 w-9 place-items-center rounded-full border border-surface-border bg-white text-ink-muted hover:border-brand-500 hover:text-brand-500 transition-colors"
-                aria-label="Instagram Fresh Fruit"
-              >
-                <Instagram size={16} />
-              </a>
-            </div>
-          </div>
-
-          {/* Cột 2: Hỗ trợ khách hàng */}
-          <div>
-            <h3 className="footer-title text-brand-700">Hỗ trợ khách hàng</h3>
-            <ul className="mt-4 space-y-2 text-sm">
-              <li>
-                <Link to="/products" className="footer-link">
-                  Tất cả sản phẩm
-                </Link>
-              </li>
-              <li>
-                <Link to="/categories" className="footer-link">
-                  Danh mục trái cây
-                </Link>
-              </li>
-              <li>
-                <Link to="/vouchers" className="footer-link">
-                  Voucher & Khuyến mãi
-                </Link>
-              </li>
-              <li>
-                <Link to="/faq" className="footer-link">
-                  Câu hỏi thường gặp (FAQ)
-                </Link>
-              </li>
-              <li>
-                <Link to="/shipping-policy" className="footer-link">
-                  Chính sách giao hàng
-                </Link>
-              </li>
-              <li>
-                <Link to="/return-policy" className="footer-link">
-                  Chính sách đổi trả & hoàn tiền
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Cột 3: Về Fresh */}
-          <div>
-            <h3 className="footer-title text-brand-700">Thông tin & Chính sách</h3>
-            <ul className="mt-4 space-y-2 text-sm">
-              <li>
-                <Link to="/about" className="footer-link">
-                  Giới thiệu về Fresh
-                </Link>
-              </li>
-              <li>
-                <Link to="/contact" className="footer-link">
-                  Liên hệ hợp tác
-                </Link>
-              </li>
-              <li>
-                <Link to="/privacy-policy" className="footer-link">
-                  Chính sách bảo mật
-                </Link>
-              </li>
-              <li>
-                <Link to="/terms" className="footer-link">
-                  Điều khoản dịch vụ
-                </Link>
-              </li>
-              <li>
-                <Link to="/reviews" className="footer-link">
-                  Đánh giá từ khách hàng
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Cột 4: Liên hệ */}
-          <div>
-            <h3 className="footer-title text-brand-700">Liên hệ đặt hàng</h3>
-            <ul className="mt-4 space-y-3 text-sm text-ink-muted">
-              <li className="flex items-start gap-3">
-                <MapPin size={18} className="shrink-0 text-brand-500 mt-0.5" />
-                <span>Số 1 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <Phone size={18} className="shrink-0 text-brand-500" />
+            <ul className="space-y-2 text-sm text-ink-muted">
+              <li className="flex items-center gap-2">
+                <Phone size={16} className="shrink-0 text-brand-500" aria-hidden="true" />
                 <span>
-                  Hotline: <strong className="text-ink">1900 2025</strong> (8:00 - 21:00)
+                  Hotline <strong className="text-ink">1900 2025</strong> (8:00 – 21:00)
                 </span>
               </li>
-              <li className="flex items-center gap-3">
-                <Mail size={18} className="shrink-0 text-brand-500" />
+              <li className="flex items-center gap-2">
+                <Mail size={16} className="shrink-0 text-brand-500" aria-hidden="true" />
                 <span>support@freshfruit.local</span>
               </li>
+              <li className="flex items-start gap-2">
+                <MapPin size={16} className="mt-0.5 shrink-0 text-brand-500" aria-hidden="true" />
+                <span>Số 1 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh</span>
+              </li>
             </ul>
-            <div className="mt-5 rounded-2xl border border-surface-border bg-white p-3.5">
-              <p className="text-xs font-bold text-ink">Thanh toán an toàn</p>
-              <p className="text-[11px] text-ink-muted mt-0.5">
-                Hỗ trợ COD (Tiền mặt) & Thanh toán thẻ Online
-              </p>
+          </div>
+
+          <Column title="Danh mục">
+            {categories.map((cat) => (
+              <li key={cat._id}>
+                <Link to={`/products?category=${cat.slug}`} className="footer-link">
+                  {cat.name}
+                </Link>
+              </li>
+            ))}
+          </Column>
+
+          <Column title="Hỗ trợ">
+            {SUPPORT_LINKS.map((link) => (
+              <li key={link.to}>
+                <Link to={link.to} className="footer-link">
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </Column>
+
+          {!isAdmin && (
+            <Column title="Tài khoản">
+              {ACCOUNT_LINKS.map((link) => (
+                <li key={link.to}>
+                  <Link to={link.to} className="footer-link">
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </Column>
+          )}
+
+          <div>
+            <h3 className="footer-title text-ink">Thanh toán</h3>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <span className="rounded border border-surface-border bg-white px-3 py-1.5 text-xs font-bold text-ink">COD</span>
+              <span className="rounded border border-surface-border bg-white px-3 py-1.5 text-xs font-bold text-ink">Mock</span>
             </div>
+            <p className="mt-3 text-xs leading-relaxed text-ink-muted">Trả tiền khi nhận hàng hoặc thanh toán mô phỏng.</p>
           </div>
         </div>
       </div>
 
-      {/* Footer Bottom */}
-      <div className="border-t border-surface-border bg-white py-5">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 text-xs text-ink-muted sm:flex-row sm:px-6 lg:px-8">
-          <p>© 2026 Fresh Fruit Ecommerce. Tất cả các quyền được bảo lưu.</p>
+      <div className="bg-brand-600 text-white">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs sm:flex-row sm:px-6 lg:px-8">
+          <p>© 2026 Fresh. Dự án demo.</p>
           <div className="flex gap-4">
-            <Link to="/privacy-policy" className="hover:text-brand-500">
-              Chính sách bảo mật
+            <Link to="/privacy-policy" className="hover:underline">
+              Bảo mật
             </Link>
-            <span>•</span>
-            <Link to="/terms" className="hover:text-brand-500">
+            <Link to="/terms" className="hover:underline">
               Điều khoản
-            </Link>
-            <span>•</span>
-            <Link to="/shipping-policy" className="hover:text-brand-500">
-              Vận chuyển
             </Link>
           </div>
         </div>
