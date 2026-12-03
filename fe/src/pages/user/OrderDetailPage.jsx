@@ -17,6 +17,7 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
 import { ORDER_STATUS_OPTIONS, PAYMENT_METHOD, paymentStatusLabel } from '../../constants/orderStatus';
+import { formatDateTime } from '../../utils/formatDate';
 
 const CANCELLABLE = ['pending', 'confirmed'];
 // Các bước của luồng đơn bình thường (không gồm "Đã hủy"), theo thứ tự Order.allowedTransitions.
@@ -177,13 +178,13 @@ export default function OrderDetailPage() {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-muted">
           <OrderStatusBadge status={order.status} />
-          <span>Đặt lúc {new Date(order.createdAt).toLocaleString('vi-VN')}</span>
+          <span>Đặt lúc {formatDateTime(order.createdAt)}</span>
         </div>
 
         {order.status === 'cancelled' ? (
           <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
             Đơn hàng đã bị hủy
-            {order.cancelledAt ? ` lúc ${new Date(order.cancelledAt).toLocaleString('vi-VN')}` : ''}.
+            {order.cancelledAt ? ` lúc ${formatDateTime(order.cancelledAt)}` : ''}.
           </p>
         ) : (
           <section className="rounded-lg border border-surface-border p-4">
@@ -279,7 +280,7 @@ export default function OrderDetailPage() {
               {order.refund && (
                 <Row label="Đã hoàn">
                   <span className="text-ink">
-                    {formatCurrency(order.refund.amount)} · {new Date(order.refund.refundedAt).toLocaleString('vi-VN')}
+                    {formatCurrency(order.refund.amount)} · {formatDateTime(order.refund.refundedAt)}
                   </span>
                 </Row>
               )}

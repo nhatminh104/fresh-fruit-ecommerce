@@ -12,10 +12,10 @@ import ProductImage from '../../components/common/ProductImage';
 import RatingStars from '../../components/product/RatingStars';
 import * as adminService from '../../services/adminService';
 import { getErrorMessage } from '../../utils/errorMessage';
+import { formatDate } from '../../utils/formatDate';
 
 const SEARCH_FIELDS = ['comment', 'product.name', 'user.fullName', 'user.email'];
 
-const formatDate = (value) => (value ? new Date(value).toLocaleDateString('vi-VN') : '');
 
 function ReviewCommentCell({ item }) {
   const [open, setOpen] = useState(false);

@@ -10,9 +10,10 @@ import { AreaChart, DonutChart, RingProgress, Sparkline } from '../../components
 import { formatCurrency } from '../../utils/formatCurrency';
 import { compactCurrency, daysOfMonthSoFar, lastSixMonths, ORDER_STATUS_SERIES, PAYMENT_SERIES } from '../../utils/chart';
 import { getErrorMessage } from '../../utils/errorMessage';
-import { updateAdmin } from '../../services/adminService';
+import { getDashboard, updateAdmin } from '../../services/adminService';
 import { useToast } from '../../contexts/ToastContext';
-import api from '../../services/api';
+import { linkCls } from '../../components/admin/adminStyles';
+import { formatDate } from '../../utils/formatDate';
 
 function Card({ title, action, children, className = '' }) {
   return (
@@ -28,17 +29,14 @@ function Card({ title, action, children, className = '' }) {
   );
 }
 
-const linkCls = 'inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700';
-
 export default function Dashboard() {
   const toast = useToast();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api
-      .get('/admin/dashboard')
-      .then(({ data: res }) => setData(res.data))
+    getDashboard()
+      .then(setData)
       .catch((err) => setError(getErrorMessage(err, 'Không thể tải tổng quan quản trị.')));
   }, []);
 
@@ -150,7 +148,7 @@ export default function Dashboard() {
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">{(r.user?.fullName || 'K')[0].toUpperCase()}</span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-ink">{r.user?.fullName || 'Khách hàng'}</p>
-                      <p className="text-[11px] text-ink-muted">{new Date(r.createdAt).toLocaleDateString('vi-VN')}</p>
+                      <p className="text-[11px] text-ink-muted">{formatDate(r.createdAt)}</p>
                     </div>
                   </div>
                   <RatingStars rating={{ average: r.rating, count: 1 }} showCount={false} className="mt-3" />
@@ -192,7 +190,7 @@ export default function Dashboard() {
                       <Link to={`/admin/orders/${o._id}`} className="font-semibold text-brand-600 hover:underline">
                         {o.orderCode}
                       </Link>
-                      <p className="text-xs text-ink-muted">{new Date(o.createdAt).toLocaleDateString('vi-VN')}</p>
+                      <p className="text-xs text-ink-muted">{formatDate(o.createdAt)}</p>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-ink">{o.user?.fullName || o.user?.email || '—'}</td>
                     <td className="px-3 py-3 text-right font-semibold text-ink">{formatCurrency(o.totalAmount)}</td>

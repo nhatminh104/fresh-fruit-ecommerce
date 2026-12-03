@@ -1,5 +1,6 @@
 import { Clock, MapPin, PackageCheck, Truck } from 'lucide-react';
 import InfoLayout from '../../layouts/InfoLayout';
+import { FREE_SHIPPING_MIN, SHIPPING_FEE_TEXT } from '../../constants/shipping';
 
 const sections = [
   {
@@ -8,7 +9,7 @@ const sections = [
   },
   {
     title: 'Phí vận chuyển',
-    text: 'Đơn hàng từ 500.000đ được miễn phí giao hàng. Đơn dưới 500.000đ áp dụng phí giao hàng tiêu chuẩn 30.000đ. Phí ship được hiển thị rõ ràng ở bước thanh toán trước khi bạn xác nhận đơn.'
+    text: `Đơn hàng từ ${FREE_SHIPPING_MIN} được miễn phí giao hàng. Đơn dưới ${FREE_SHIPPING_MIN} áp dụng phí giao hàng tiêu chuẩn ${SHIPPING_FEE_TEXT}. Phí ship được hiển thị rõ ràng ở bước thanh toán trước khi bạn xác nhận đơn.`
   },
   {
     title: 'Đóng gói & bảo quản',
@@ -46,7 +47,7 @@ export default function ShippingPolicy() {
         <p className="flex items-start gap-2 text-sm text-ink">
           <Truck size={18} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
           <span>
-            <strong>Miễn phí giao hàng</strong> cho đơn từ 500.000đ. Đơn dưới mức này áp dụng phí tiêu chuẩn 30.000đ.
+            <strong>Miễn phí giao hàng</strong> cho đơn từ {FREE_SHIPPING_MIN}. Đơn dưới mức này áp dụng phí tiêu chuẩn {SHIPPING_FEE_TEXT}.
           </span>
         </p>
       </div>

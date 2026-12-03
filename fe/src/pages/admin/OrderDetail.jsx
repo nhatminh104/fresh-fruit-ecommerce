@@ -9,18 +9,13 @@ import Button from '../../components/common/Button';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import OrderStatusBadge from '../../components/order/OrderStatusBadge';
 import ProductImage from '../../components/common/ProductImage';
-import api from '../../services/api';
-import { updateAdmin } from '../../services/adminService';
+import { getAdmin, updateAdmin } from '../../services/adminService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
 import { nextOrderActions, PAYMENT_METHOD, PAYMENT_STATUS } from '../../constants/orderStatus';
+import { formatDateTime } from '../../utils/formatDate';
 
-const formatDateTime = (value) => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '-';
-  return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
-};
 
 function PaymentStatusBadge({ status }) {
   const config = PAYMENT_STATUS[status];
@@ -57,9 +52,8 @@ export default function OrderDetail() {
   const [pendingStatus, setPendingStatus] = useState(null);
 
   const load = useCallback(() =>
-    api
-      .get(`/admin/orders/${id}`)
-      .then((response) => setOrder(response.data.data))
+    getAdmin('orders', id)
+      .then(setOrder)
       .catch((requestError) => setError(getErrorMessage(requestError, 'Không thể tải đơn hàng.'))),
     [id]
   );

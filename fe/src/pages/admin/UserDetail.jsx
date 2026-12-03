@@ -8,8 +8,8 @@ import Button from '../../components/common/Button';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../contexts/ToastContext';
-import api from '../../services/api';
-import { setTemporaryPassword, updateAdmin } from '../../services/adminService';
+import { getAdmin, setTemporaryPassword, updateAdmin } from '../../services/adminService';
+import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { getErrorMessage } from '../../utils/errorMessage';
 
 const STATUS = {
@@ -46,8 +46,7 @@ export default function UserDetail() {
   const load = useCallback(async () => {
     setError('');
     try {
-      const response = await api.get(`/admin/users/${id}`);
-      setData(response.data.data);
+      setData(await getAdmin('users', id));
     } catch (requestError) {
       setError(getErrorMessage(requestError, 'Không thể tải chi tiết người dùng.'));
     }
@@ -168,7 +167,7 @@ export default function UserDetail() {
                       {status.label}
                     </Badge>
                     <Badge tone="neutral">
-                      <CalendarDays size={11} aria-hidden="true" /> Tham gia {new Date(data.createdAt).toLocaleDateString('vi-VN')}
+                      <CalendarDays size={11} aria-hidden="true" /> Tham gia {formatDate(data.createdAt)}
                     </Badge>
                   </div>
                 </div>
@@ -237,9 +236,9 @@ export default function UserDetail() {
               <InfoItem label="Điện thoại">{data.phone || '-'}</InfoItem>
               <InfoItem label="Vai trò">{ROLE_LABEL[data.role] || data.role}</InfoItem>
               <InfoItem label="Trạng thái">{status.label}</InfoItem>
-              <InfoItem label="Ngày tạo">{new Date(data.createdAt).toLocaleString('vi-VN')}</InfoItem>
+              <InfoItem label="Ngày tạo">{formatDateTime(data.createdAt)}</InfoItem>
               {data.updatedAt && (
-                <InfoItem label="Cập nhật lần cuối">{new Date(data.updatedAt).toLocaleString('vi-VN')}</InfoItem>
+                <InfoItem label="Cập nhật lần cuối">{formatDateTime(data.updatedAt)}</InfoItem>
               )}
             </dl>
           </Panel>

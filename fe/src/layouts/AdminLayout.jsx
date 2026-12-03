@@ -3,7 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import AdminHeader from '../components/admin/AdminHeader';
 import AdminSidebar from '../components/admin/AdminSidebar';
 import { useAuth } from '../hooks/useAuth';
-import api from '../services/api';
+import { getCounters } from '../services/adminService';
 
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -15,9 +15,8 @@ export default function AdminLayout() {
   // Số đếm trên topbar/sidebar (đơn chờ xác nhận, sắp hết hàng): làm mới mỗi lần đổi trang.
   useEffect(() => {
     let active = true;
-    api
-      .get('/admin/counters')
-      .then(({ data }) => active && setStats(data.data))
+    getCounters()
+      .then((counters) => active && setStats(counters))
       .catch(() => {});
     return () => {
       active = false;
