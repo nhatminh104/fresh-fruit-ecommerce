@@ -16,7 +16,7 @@ const sections = [
   },
   {
     title: 'Theo dõi đơn hàng',
-    text: 'Sau khi đặt hàng, bạn có thể theo dõi trạng thái trong mục Đơn hàng: Chờ xử lý → Đã xác nhận → Đang giao → Đã giao. Mỗi thay đổi trạng thái đều được cập nhật trên hệ thống.'
+    text: 'Sau khi đặt hàng, bạn có thể theo dõi trạng thái trong mục Đơn hàng: Chờ xác nhận → Đã xác nhận → Đang giao → Đã giao. Mỗi thay đổi trạng thái đều được cập nhật trên hệ thống.'
   },
   {
     title: 'Thời gian giao dự kiến',

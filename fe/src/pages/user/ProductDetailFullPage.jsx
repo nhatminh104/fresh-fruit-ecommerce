@@ -21,7 +21,9 @@ import ProductCard from '../../components/product/ProductCard';
 import ProductImage from '../../components/common/ProductImage';
 import { getProduct, getProducts } from '../../services/productService';
 import { getReviews, createReview } from '../../services/reviewService';
-import { addWishlistItem, removeWishlistItem, getWishlist } from '../../services/wishlistService';
+import { addWishlistItem, removeWishlistItem } from '../../services/wishlistService';
+import { useWishlistIds } from '../../hooks/useWishlistIds';
+import { CUSTOMER_ONLY_MESSAGE } from '../../constants/messages';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useCart } from '../../hooks/useCart';
 import { useAuth } from '../../hooks/useAuth';
@@ -31,7 +33,7 @@ export default function ProductDetailFullPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addItem, loading: cartLoading } = useCart();
-  const { user } = useAuth();
+  const { user, isCustomer } = useAuth();
   const toast = useToast();
 
   const [product, setProduct] = useState(null);
@@ -39,35 +41,28 @@ export default function ProductDetailFullPage() {
   const [reviews, setReviews] = useState([]);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [rating, setRating] = useState(5);
+  const [reviewPending, setReviewPending] = useState(false);
   const [comment, setComment] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [error, setError] = useState('');
   const [reviewError, setReviewError] = useState('');
-  const [isWished, setIsWished] = useState(false);
+  const wishlist = useWishlistIds();
+  const isWished = wishlist.has(id);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
 
-    Promise.all([
-      getProduct(id),
-      getReviews(id),
-      user ? getWishlist() : Promise.resolve({ data: { data: { products: [] } } }),
-    ])
-      .then(([prodRes, reviewRes, wishRes]) => {
+    Promise.all([getProduct(id), getReviews(id)])
+      .then(([prodRes, reviewRes]) => {
         if (!active) return;
         const prodData = prodRes.data.data;
         setProduct(prodData);
         setSelectedImage(prodData.images?.[0] || prodData.image || '');
         setReviews(reviewRes.data.data || []);
-
-        const wished = (wishRes.data?.data?.products || []).some(
-          (p) => (p._id || p.id) === (prodData._id || prodData.id)
-        );
-        setIsWished(wished);
 
         // Fetch related products
         if (prodData?.category) {
@@ -93,7 +88,7 @@ export default function ProductDetailFullPage() {
     return () => {
       active = false;
     };
-  }, [id, user]);
+  }, [id]);
 
   const handleAddToCart = async () => {
     if (!product || !product.stock) return;
@@ -116,14 +111,18 @@ export default function ProductDetailFullPage() {
       navigate('/login');
       return;
     }
+    if (!isCustomer) {
+      toast.info(CUSTOMER_ONLY_MESSAGE);
+      return;
+    }
     try {
       if (isWished) {
         await removeWishlistItem(product._id);
-        setIsWished(false);
+        wishlist.setWished(product._id, false);
         toast.info('Đã xóa khỏi danh sách yêu thích');
       } else {
         await addWishlistItem(product._id);
-        setIsWished(true);
+        wishlist.setWished(product._id, true);
         toast.success('Đã thêm vào danh sách yêu thích');
       }
     } catch {
@@ -137,13 +136,17 @@ export default function ProductDetailFullPage() {
       navigate('/login');
       return;
     }
+    if (!isCustomer) {
+      setReviewError(CUSTOMER_ONLY_MESSAGE);
+      return;
+    }
     setReviewError('');
     setSubmittingReview(true);
     try {
-      const response = await createReview({ product: id, rating, comment });
-      setReviews((current) => [response.data.data, ...current]);
+      await createReview({ product: id, rating, comment });
       setComment('');
-      toast.success('Đánh giá của bạn đã được gửi thành công!');
+      setReviewPending(true);
+      toast.success('Đã gửi đánh giá. Đánh giá sẽ hiển thị sau khi được duyệt.');
     } catch (err) {
       setReviewError(err.response?.data?.message || 'Chỉ khách hàng đã nhận sản phẩm mới có thể đánh giá.');
     } finally {
@@ -176,7 +179,8 @@ export default function ProductDetailFullPage() {
   }
 
   const isOutOfStock = product.stock <= 0;
-  const images = product.images && product.images.length > 0 ? product.images : [product.image].filter(Boolean);
+  const images =
+    product.images && product.images.length > 0 ? product.images : [product.image].filter(Boolean);
   const discountPercent =
     product.originalPrice && product.originalPrice > product.price
       ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
@@ -190,7 +194,7 @@ export default function ProductDetailFullPage() {
     <PageContainer>
       {/* Breadcrumb Navigation */}
       <nav
-        aria-label="Breadcrumb"
+        aria-label="Đường dẫn"
         className="mb-6 flex items-center gap-2 text-xs font-semibold text-ink-muted"
       >
         <Link to="/" className="hover:text-brand-500">
@@ -288,7 +292,9 @@ export default function ProductDetailFullPage() {
                     key={i}
                     size={16}
                     className={
-                      i < Math.round(averageRating || 5) ? 'fill-accent text-accent' : 'text-surface-border'
+                      i < Math.round(Number(averageRating) || 0)
+                        ? 'fill-accent text-accent'
+                        : 'text-surface-border'
                     }
                   />
                 ))}
@@ -296,8 +302,12 @@ export default function ProductDetailFullPage() {
               <span className="font-bold text-ink">
                 {averageRating ? `${averageRating} / 5` : 'Chưa có đánh giá'}
               </span>
-              <span className="text-ink-muted">•</span>
-              <span className="text-ink-muted">{reviews.length} đánh giá</span>
+              {reviews.length > 0 && (
+                <>
+                  <span className="text-ink-muted">•</span>
+                  <span className="text-ink-muted">{reviews.length} đánh giá</span>
+                </>
+              )}
             </div>
 
             {/* Pricing */}
@@ -384,18 +394,18 @@ export default function ProductDetailFullPage() {
           <div className="mt-8 grid grid-cols-3 gap-3 rounded-2xl border border-surface-border bg-white p-4 text-center text-xs">
             <div className="flex flex-col items-center gap-1.5 p-2">
               <Truck size={20} className="text-brand-500" />
-              <span className="font-bold text-ink">Giao nhanh 2h</span>
-              <span className="text-[11px] text-ink-muted">Nội thành TP.HCM</span>
+              <span className="font-bold text-ink">Miễn phí giao hàng</span>
+              <span className="text-[11px] text-ink-muted">Đơn từ 500.000đ</span>
             </div>
             <div className="flex flex-col items-center gap-1.5 border-x border-surface-border p-2">
               <ShieldCheck size={20} className="text-brand-500" />
-              <span className="font-bold text-ink">Chuẩn VietGAP</span>
-              <span className="text-[11px] text-ink-muted">100% tự nhiên</span>
+              <span className="font-bold text-ink">Đóng gói chống sốc</span>
+              <span className="text-[11px] text-ink-muted">Phân loại theo độ chín</span>
             </div>
             <div className="flex flex-col items-center gap-1.5 p-2">
               <RotateCcw size={20} className="text-brand-500" />
               <span className="font-bold text-ink">Đổi trả 24h</span>
-              <span className="text-[11px] text-ink-muted">Nếu không hài lòng</span>
+              <span className="text-[11px] text-ink-muted">Nếu hư hỏng, sai đơn</span>
             </div>
           </div>
         </div>
@@ -434,7 +444,7 @@ export default function ProductDetailFullPage() {
                         </div>
                       </div>
                       <div className="flex text-accent">
-                        {[...Array(rev.rating || 5)].map((_, idx) => (
+                        {[...Array(rev.rating)].map((_, idx) => (
                           <Star key={idx} size={14} className="fill-accent text-accent" />
                         ))}
                       </div>
@@ -458,62 +468,76 @@ export default function ProductDetailFullPage() {
                 Chia sẻ đánh giá thực tế giúp người mua sau có thêm thông tin hữu ích
               </p>
 
-              {reviewError && (
+              {reviewPending && (
+                <div
+                  className="mt-5 rounded-2xl border border-brand-100 bg-brand-50 p-4 text-sm text-brand-700"
+                  role="status"
+                >
+                  <strong className="block">Đang chờ duyệt</strong>
+                  Cảm ơn bạn! Đánh giá sẽ hiển thị công khai sau khi được quản trị viên duyệt.
+                </div>
+              )}
+
+              {!reviewPending && reviewError && (
                 <div className="mt-4">
                   <ErrorMessage message={reviewError} />
                 </div>
               )}
 
-              <form onSubmit={submitReview} className="mt-5 space-y-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
-                    Đánh giá độ ngon
-                  </label>
-                  <div className="flex items-center gap-2">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        type="button"
-                        key={star}
-                        onClick={() => setRating(star)}
-                        className="p-1 hover:scale-110 transition-transform"
-                      >
-                        <Star
-                          size={24}
-                          className={star <= rating ? 'fill-accent text-accent' : 'text-slate-200'}
-                        />
-                      </button>
-                    ))}
-                    <span className="ml-2 text-xs font-bold text-ink-muted">{rating} / 5 sao</span>
+              {!reviewPending && (
+                <form onSubmit={submitReview} className="mt-5 space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
+                      Đánh giá độ ngon
+                    </label>
+                    <div className="flex items-center gap-2">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          type="button"
+                          key={star}
+                          onClick={() => setRating(star)}
+                          aria-label={`Chọn ${star} sao`}
+                          aria-pressed={star === rating}
+                          className="p-1 hover:scale-110 transition-transform"
+                        >
+                          <Star
+                            size={24}
+                            className={star <= rating ? 'fill-accent text-accent' : 'text-slate-200'}
+                          />
+                        </button>
+                      ))}
+                      <span className="ml-2 text-xs font-bold text-ink-muted">{rating} / 5 sao</span>
+                    </div>
                   </div>
-                </div>
 
-                <div>
-                  <label
-                    htmlFor="review-comment"
-                    className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5"
+                  <div>
+                    <label
+                      htmlFor="review-comment"
+                      className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5"
+                    >
+                      Nội dung nhận xét *
+                    </label>
+                    <textarea
+                      id="review-comment"
+                      rows={4}
+                      required
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      placeholder="Trái cây ngọt hay chua, độ tươi thế nào, bạn có thích cách đóng gói không?..."
+                      className="w-full rounded-2xl border border-surface-border p-3 text-sm text-ink outline-none transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-50"
+                    />
+                  </div>
+
+                  <Button
+                    type="submit"
+                    loading={submittingReview}
+                    disabled={!comment.trim() || submittingReview}
+                    className="w-full"
                   >
-                    Nội dung nhận xét *
-                  </label>
-                  <textarea
-                    id="review-comment"
-                    rows={4}
-                    required
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    placeholder="Trái cây ngọt hay chua, độ tươi thế nào, bạn có thích cách đóng gói không?..."
-                    className="w-full rounded-2xl border border-surface-border p-3 text-sm text-ink outline-none transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-50"
-                  />
-                </div>
-
-                <Button
-                  type="submit"
-                  loading={submittingReview}
-                  disabled={!comment.trim() || submittingReview}
-                  className="w-full"
-                >
-                  Gửi nhận xét
-                </Button>
-              </form>
+                    Gửi nhận xét
+                  </Button>
+                </form>
+              )}
             </div>
           </div>
         </div>
@@ -535,7 +559,12 @@ export default function ProductDetailFullPage() {
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {relatedProducts.map((relProduct) => (
-              <ProductCard key={relProduct._id} product={relProduct} />
+              <ProductCard
+                key={relProduct._id}
+                product={relProduct}
+                inWishlist={wishlist.has(relProduct._id)}
+                onWishlistChange={wishlist.setWished}
+              />
             ))}
           </div>
         </section>

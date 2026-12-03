@@ -16,6 +16,7 @@ import {
   Truck,
 } from 'lucide-react';
 import ProductCard from '../../components/product/ProductCard';
+import { useWishlistIds } from '../../hooks/useWishlistIds';
 import { homeData } from '../../data/homeData';
 import { getCategories } from '../../services/categoryService';
 import { getProducts } from '../../services/productService';
@@ -27,16 +28,20 @@ import { useToast } from '../../contexts/ToastContext';
 
 export default function Home() {
   const toast = useToast();
+  const wishlist = useWishlistIds();
   const [categories, setCategories] = useState([]);
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [seasonalProducts, setSeasonalProducts] = useState([]);
   const [vouchers, setVouchers] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [productsError, setProductsError] = useState(false);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
+    // Mỗi khối tải độc lập: một API lỗi không làm trống cả trang chủ.
+    const value = (result, pick) => (result.status === 'fulfilled' ? pick(result.value.data.data) || [] : []);
+    Promise.allSettled([
       getCategories(),
       getProducts({ limit: 8, featured: true }),
       getProducts({ limit: 4, sort: 'popular' }),
@@ -45,23 +50,13 @@ export default function Home() {
     ])
       .then(([catRes, prodRes, seasonRes, voucherRes, reviewRes]) => {
         if (!active) return;
-        setCategories(catRes.data.data || []);
-        setFeaturedProducts(prodRes.data.data?.items || []);
-        setSeasonalProducts(seasonRes.data.data?.items || []);
-        setVouchers(voucherRes.data.data || []);
-        setReviews(reviewRes.data.data || []);
-      })
-      .catch(() => {
-        if (active) {
-          setCategories([]);
-          setFeaturedProducts([]);
-          setSeasonalProducts([]);
-          setVouchers([]);
-          setReviews([]);
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        setCategories(value(catRes, (data) => data));
+        setFeaturedProducts(value(prodRes, (data) => data?.items));
+        setSeasonalProducts(value(seasonRes, (data) => data?.items));
+        setVouchers(value(voucherRes, (data) => data));
+        setReviews(value(reviewRes, (data) => data));
+        setProductsError(prodRes.status === 'rejected');
+        setLoading(false);
       });
 
     return () => {
@@ -232,12 +227,19 @@ export default function Home() {
             ) : featuredProducts.length > 0 ? (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {featuredProducts.map((product) => (
-                  <ProductCard key={product._id} product={product} />
+                  <ProductCard
+                    key={product._id}
+                    product={product}
+                    inWishlist={wishlist.has(product._id)}
+                    onWishlistChange={wishlist.setWished}
+                  />
                 ))}
               </div>
             ) : (
               <div className="rounded-3xl border border-surface-border bg-white p-12 text-center text-ink-muted">
-                Hiện chưa có sản phẩm nổi bật.
+                {productsError
+                  ? 'Không thể tải sản phẩm nổi bật. Vui lòng thử lại sau.'
+                  : 'Hiện chưa có sản phẩm nổi bật.'}
               </div>
             )}
           </div>
@@ -363,7 +365,7 @@ export default function Home() {
                   <div>
                     <div className="flex items-center gap-2 mb-3">
                       <div className="flex gap-0.5 text-accent">
-                        {[...Array(review.rating || 5)].map((_, i) => (
+                        {[...Array(review.rating)].map((_, i) => (
                           <Star key={i} size={16} className="fill-accent text-accent" />
                         ))}
                       </div>

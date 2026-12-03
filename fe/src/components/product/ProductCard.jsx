@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, Heart, ShoppingBag } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -6,17 +6,19 @@ import { useCart } from '../../hooks/useCart';
 import { useAuth } from '../../hooks/useAuth';
 import { addWishlistItem, removeWishlistItem } from '../../services/wishlistService';
 import { useToast } from '../../contexts/ToastContext';
+import { CUSTOMER_ONLY_MESSAGE } from '../../constants/messages';
 import ProductImage from '../common/ProductImage';
 
 export default function ProductCard({ product, className = '', inWishlist = false, onWishlistChange }) {
   const navigate = useNavigate();
   const { addItem } = useCart();
-  const { user } = useAuth();
+  const { user, isCustomer } = useAuth();
   const toast = useToast();
 
   const [adding, setAdding] = useState(false);
   const [isWished, setIsWished] = useState(inWishlist);
   const [wishLoading, setWishLoading] = useState(false);
+  useEffect(() => setIsWished(inWishlist), [inWishlist]);
 
   if (!product) return null;
 
@@ -54,6 +56,10 @@ export default function ProductCard({ product, className = '', inWishlist = fals
     e.stopPropagation();
     if (!user) {
       navigate('/login');
+      return;
+    }
+    if (!isCustomer) {
+      toast.info(CUSTOMER_ONLY_MESSAGE);
       return;
     }
     if (wishLoading) return;

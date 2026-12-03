@@ -44,7 +44,9 @@ export default function AccountAddresses() {
       .catch((requestError) => setError(getErrorMessage(requestError, 'Không thể tải địa chỉ.')))
       .finally(() => setLoading(false));
 
-  useEffect(load, []);
+  useEffect(() => {
+    load();
+  }, []);
 
   const update = (field) => (event) =>
     setForm((current) => ({

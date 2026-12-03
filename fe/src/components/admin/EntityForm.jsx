@@ -192,7 +192,7 @@ export default function EntityForm({ title, resource, fields, initial = {}, toPa
 
   return (
     <PageContainer>
-      <p className="eyebrow">Fresh admin</p>
+      <p className="eyebrow">Quản trị Fresh</p>
       <h1 className="mt-3 font-display text-5xl text-forest">
         {title}
         {isEdit ? ' — chỉnh sửa' : ''}

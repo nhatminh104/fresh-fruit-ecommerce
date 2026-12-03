@@ -8,7 +8,7 @@ export const ORDER_STATUS_TRANSITIONS = {
 };
 
 export const ORDER_STATUS_OPTIONS = [
-  { value: 'pending', label: 'Chờ xử lý' },
+  { value: 'pending', label: 'Chờ xác nhận' },
   { value: 'confirmed', label: 'Đã xác nhận' },
   { value: 'shipping', label: 'Đang giao' },
   { value: 'delivered', label: 'Đã giao' },

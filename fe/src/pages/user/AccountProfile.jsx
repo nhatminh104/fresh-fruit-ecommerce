@@ -11,9 +11,11 @@ import { useAuth } from '../../hooks/useAuth';
 import { getErrorMessage } from '../../utils/errorMessage';
 
 export default function AccountProfile() {
-  const { logout } = useAuth();
+  const { logout, setUser } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState(null);
+  // Lỗi tải hồ sơ thay cả trang; lỗi lưu chỉ hiện phía trên form.
+  const [loadError, setLoadError] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -28,15 +30,15 @@ export default function AccountProfile() {
       .then((user) =>
         setForm({ fullName: user.fullName || '', phone: user.phone || '', email: user.email || '' })
       )
-      .catch((requestError) => setError(getErrorMessage(requestError, 'Không thể tải hồ sơ.')));
+      .catch((requestError) => setLoadError(getErrorMessage(requestError, 'Không thể tải hồ sơ.')));
   }, []);
-  if (!form && !error) return <Loading />;
-  if (error)
+  if (loadError)
     return (
       <PageContainer>
-        <ErrorMessage message={error} />
+        <ErrorMessage message={loadError} />
       </PageContainer>
     );
+  if (!form) return <Loading />;
   const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
   const submit = async (event) => {
     event.preventDefault();
@@ -46,6 +48,8 @@ export default function AccountProfile() {
     try {
       const user = await userService.updateProfile({ fullName: form.fullName, phone: form.phone });
       setForm((current) => ({ ...current, fullName: user.fullName, phone: user.phone }));
+      // Header đọc tên từ AuthContext: cập nhật để hiện tên mới ngay.
+      setUser((current) => (current ? { ...current, fullName: user.fullName, phone: user.phone } : current));
       setMessage('Cập nhật hồ sơ thành công.');
     } catch (saveError) {
       setError(getErrorMessage(saveError, 'Không thể cập nhật hồ sơ.'));

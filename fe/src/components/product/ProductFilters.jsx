@@ -40,6 +40,7 @@ export default function ProductFilters({ value = {}, onChange }) {
             step="5000"
             placeholder="Từ 0đ"
             value={value.minPrice || ''}
+            aria-label="Giá tối thiểu"
             onChange={(e) => onChange?.({ ...value, minPrice: e.target.value })}
           />
         </div>
@@ -54,6 +55,7 @@ export default function ProductFilters({ value = {}, onChange }) {
             step="5000"
             placeholder="Đến 500.000đ"
             value={value.maxPrice || ''}
+            aria-label="Giá tối đa"
             onChange={(e) => onChange?.({ ...value, maxPrice: e.target.value })}
           />
         </div>
@@ -67,6 +69,7 @@ export default function ProductFilters({ value = {}, onChange }) {
           <select
             className="w-full rounded-xl border border-surface-border bg-surface-subtle px-3 py-2 text-sm text-ink outline-none transition-all focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-50 cursor-pointer"
             value={value.sort || 'newest'}
+            aria-label="Sắp xếp"
             onChange={(e) => onChange?.({ ...value, sort: e.target.value })}
           >
             <option value="newest">Mới nhất</option>

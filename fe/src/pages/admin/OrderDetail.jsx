@@ -80,7 +80,7 @@ export default function OrderDetail() {
       </Link>
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">Fresh admin</p>
+          <p className="eyebrow">Quản trị Fresh</p>
           <h1 className="mt-3 font-display text-5xl text-forest">{order.orderCode}</h1>
           <p className="mt-2 text-sm text-slate-500">
             {order.user?.fullName} ({order.user?.email}) · {formatDate(order.createdAt)}

@@ -4,7 +4,7 @@ const copy = {
   'Về Fresh':
     'Fresh chọn những sản phẩm tươi ngon, rõ nguồn gốc và chăm chút trải nghiệm từ vườn đến bàn ăn.',
   'Liên hệ':
-    'Đội ngũ Fresh luôn sẵn sàng hỗ trợ bạn qua email support@freshfruit.local hoặc hotline 1900 0000.',
+    'Đội ngũ Fresh luôn sẵn sàng hỗ trợ bạn qua email support@freshfruit.local hoặc hotline 1900 2025.',
   'Câu hỏi thường gặp':
     'Bạn có thể đổi địa chỉ trước khi đặt hàng, theo dõi đơn trong tài khoản và liên hệ hỗ trợ nếu sản phẩm có vấn đề.',
   'Chính sách giao hàng':

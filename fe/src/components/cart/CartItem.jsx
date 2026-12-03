@@ -8,6 +8,8 @@ export default function CartItem({ item, onRemove, onQuantityChange }) {
   const itemId = item.id || item._id;
   const image = item.images?.[0] || item.image;
   const subtotal = (Number(item.price) || 0) * (Number(item.quantity) || 1);
+  // Không cho tăng quá tồn kho hiện có (backend vẫn kiểm tra lại).
+  const atStockLimit = item.stock != null && item.quantity >= Number(item.stock);
 
   return (
     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-5 border-b border-surface-border last:border-b-0">
@@ -47,7 +49,9 @@ export default function CartItem({ item, onRemove, onQuantityChange }) {
               <button
                 type="button"
                 onClick={() => onQuantityChange(itemId, item.quantity + 1)}
-                className="grid h-7 w-7 place-items-center rounded-full text-ink hover:bg-surface-subtle"
+                disabled={atStockLimit}
+                title={atStockLimit ? `Chỉ còn ${item.stock} ${item.unit || 'sản phẩm'}` : undefined}
+                className="grid h-7 w-7 place-items-center rounded-full text-ink hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Tăng số lượng"
               >
                 <Plus size={14} />
@@ -79,7 +83,9 @@ export default function CartItem({ item, onRemove, onQuantityChange }) {
           <button
             type="button"
             onClick={() => onQuantityChange(itemId, item.quantity + 1)}
-            className="grid h-8 w-8 place-items-center rounded-full text-ink hover:bg-surface-subtle"
+            disabled={atStockLimit}
+            title={atStockLimit ? `Chỉ còn ${item.stock} ${item.unit || 'sản phẩm'}` : undefined}
+            className="grid h-8 w-8 place-items-center rounded-full text-ink hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-40"
             aria-label="Tăng số lượng"
           >
             <Plus size={14} />

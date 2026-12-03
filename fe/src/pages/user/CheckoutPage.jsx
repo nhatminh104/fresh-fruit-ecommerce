@@ -158,13 +158,13 @@ export default function CheckoutPage() {
       if (paymentMethod === 'mock') {
         try {
           await createPayment({ orderId: order._id, method: paymentMethod });
-          navigate(`/payment-result?status=success&orderId=${order._id}`);
+          navigate(`/payment-result?orderId=${order._id}`);
         } catch {
           // Đơn đã tạo thành công — chuyển đến chi tiết đơn để thanh toán lại
           navigate(`/orders/${order._id}?payment=failed`);
         }
       } else {
-        navigate(`/payment-result?status=pending&orderId=${order._id}`);
+        navigate(`/payment-result?orderId=${order._id}`);
       }
     } catch (err) {
       setError(getErrorMessage(err, 'Không thể tạo đơn hàng.'));
@@ -306,6 +306,7 @@ export default function CheckoutPage() {
                     <input
                       type="text"
                       value={voucherCode}
+                      aria-label="Mã giảm giá"
                       onChange={(event) => {
                         setVoucherCode(event.target.value.toUpperCase());
                         setVoucherError('');
