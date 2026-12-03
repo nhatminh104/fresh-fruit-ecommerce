@@ -210,6 +210,9 @@ export const openapiSpec = {
       })
     },
     '/admin/users': { get: op('Admin', 'Danh sách người dùng', { secured: true }) },
+    '/admin/users/{id}/temporary-password': {
+      post: op('Admin', 'Đặt mật khẩu tạm cho khách hàng (trả về một lần, thu hồi mọi phiên đăng nhập của khách; không dùng cho chính mình hoặc tài khoản admin)', { secured: true, params: [idParam()], codes: [400, 404] })
+    },
     '/admin/users/{id}': {
       get: op('Admin', 'Chi tiết người dùng', { secured: true, params: [idParam()], codes: [404] }),
       patch: op('Admin', 'Sửa người dùng (không tự đổi role/status của chính mình)', { secured: true, params: [idParam()], codes: [400, 404], body: json({ type: 'object', properties: { fullName: { type: 'string' }, phone: { type: 'string' }, role: { type: 'string', enum: ['customer', 'admin'] }, status: { type: 'string', enum: ['active', 'inactive', 'blocked'] } } }) })

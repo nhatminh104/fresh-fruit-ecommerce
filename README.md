@@ -22,7 +22,7 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 - Dashboard: KPI doanh thu/đơn/khách hàng/sản phẩm đang bán, biểu đồ doanh thu 6 tháng, đơn theo trạng thái, cơ cấu thanh toán, top sản phẩm bán chạy, đánh giá mới nhất (duyệt nhanh), đơn gần đây, số đơn chờ xác nhận và sản phẩm sắp hết hàng — tất cả aggregate từ MongoDB.
 - Sản phẩm & danh mục: tìm kiếm, lọc, phân trang, thêm/sửa/ẩn-hiện.
 - Đơn hàng: tìm kiếm, lọc trạng thái/thanh toán, chuyển trạng thái theo quy tắc (`pending→confirmed→shipping→delivered`, hủy hoàn stock + voucher).
-- Người dùng: tìm kiếm, lọc vai trò/trạng thái, khóa-mở khóa, đổi vai trò; backend chặn tự hạ quyền và bảo vệ admin cuối cùng.
+- Người dùng: tìm kiếm, lọc vai trò/trạng thái, khóa-mở khóa, đổi vai trò, đặt mật khẩu tạm cho khách quên mật khẩu (chưa có email); backend chặn tự hạ quyền và bảo vệ admin cuối cùng.
 - Voucher: CRUD, bật/tắt, theo dõi `usedCount`; admin vẫn xem được voucher hết hạn/đã tắt.
 - Đánh giá: kiểm duyệt, xóa; Tồn kho: xem, nhập/xuất (cộng/trừ, không ghi đè) và ngưỡng sắp hết hàng.
 

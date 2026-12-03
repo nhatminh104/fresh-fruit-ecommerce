@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import Category from '../categories/category.model.js';
 import Order from '../orders/order.model.js';
@@ -8,6 +9,8 @@ import Voucher from '../vouchers/voucher.model.js';
 import Payment from '../payments/payment.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { cancelOrder } from '../orders/order.service.js';
+import AuthSession from '../auth/auth.model.js';
+import { hashPassword } from '../../utils/password.js';
 
 const id = (value, label = 'Id') => {
   if (!mongoose.isValidObjectId(value)) throw new ApiError(400, `${label} không hợp lệ`);
@@ -209,6 +212,39 @@ export async function updateUser(userId, payload, actorId) {
   const user = await User.findByIdAndUpdate(id(userId, 'Mã người dùng'), { $set: set }, { new: true, runValidators: true });
   if (!user) throw new ApiError(404, 'Không tìm thấy người dùng');
   return user;
+}
+
+// Mật khẩu tạm 10 ký tự, luôn có chữ và số để qua quy tắc mật khẩu khi khách đổi lại.
+function generateTemporaryPassword() {
+  const letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
+  const digits = '23456789';
+  const all = letters + digits;
+  const chars = [letters[crypto.randomInt(letters.length)], digits[crypto.randomInt(digits.length)]];
+  while (chars.length < 10) chars.push(all[crypto.randomInt(all.length)]);
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
+// Chưa có dịch vụ email nên khách quên mật khẩu liên hệ cửa hàng; admin đặt mật khẩu tạm và báo cho khách.
+// Mật khẩu chỉ trả về một lần, mọi phiên đăng nhập cũ của khách bị thu hồi.
+export async function setTemporaryPassword(userId, actorId) {
+  if (actorId && String(userId) === String(actorId)) {
+    throw new ApiError(400, 'Không thể đặt mật khẩu tạm cho chính mình, hãy dùng chức năng đổi mật khẩu');
+  }
+  const target = await User.findById(id(userId, 'Mã người dùng')).lean();
+  if (!target) throw new ApiError(404, 'Không tìm thấy người dùng');
+  if (target.role !== 'customer') throw new ApiError(400, 'Chỉ đặt mật khẩu tạm cho tài khoản khách hàng');
+
+  const temporaryPassword = generateTemporaryPassword();
+  await User.updateOne(
+    { _id: target._id },
+    { $set: { password: await hashPassword(temporaryPassword) }, $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } }
+  );
+  await AuthSession.updateMany({ user: target._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  return { temporaryPassword };
 }
 
 export const listReviews = () => Review.find().populate('user', 'fullName email').populate('product', 'name images').sort({ createdAt: -1 }).lean();

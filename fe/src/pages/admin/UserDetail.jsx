@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, Lock, Mail, Phone, Shield, Unlock, UserCog } from 'lucide-react';
+import { ArrowLeft, CalendarDays, KeyRound, Lock, Mail, Phone, Shield, Unlock, UserCog } from 'lucide-react';
 import { AdminPage, Badge, Panel } from '../../components/admin/AdminUI';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
@@ -9,7 +9,7 @@ import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../contexts/ToastContext';
 import api from '../../services/api';
-import { updateAdmin } from '../../services/adminService';
+import { setTemporaryPassword, updateAdmin } from '../../services/adminService';
 import { getErrorMessage } from '../../utils/errorMessage';
 
 const STATUS = {
@@ -18,6 +18,11 @@ const STATUS = {
   blocked: { label: 'Đã khóa', tone: 'danger' },
 };
 const ROLE_LABEL = { customer: 'Khách hàng', admin: 'Quản trị viên' };
+const CONFIRM = {
+  status: { title: 'Đổi trạng thái tài khoản', label: 'Đổi trạng thái' },
+  role: { title: 'Đổi vai trò', label: 'Đổi vai trò' },
+  password: { title: 'Đặt mật khẩu tạm', label: 'Đặt mật khẩu tạm' },
+};
 
 function InfoItem({ label, children }) {
   return (
@@ -36,6 +41,7 @@ export default function UserDetail() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
+  const [issuedPassword, setIssuedPassword] = useState('');
 
   const load = useCallback(async () => {
     setError('');
@@ -81,7 +87,36 @@ export default function UserDetail() {
     }
   };
 
-  const confirmPending = () => (pendingAction === 'status' ? toggleStatus() : toggleRole());
+  const resetPassword = async () => {
+    setBusy(true);
+    try {
+      const result = await setTemporaryPassword(id);
+      setIssuedPassword(result.temporaryPassword);
+      toast.success('Đã đặt mật khẩu tạm.');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể đặt mật khẩu tạm.'));
+    } finally {
+      setBusy(false);
+      setPendingAction(null);
+    }
+  };
+
+  const copyPassword = async () => {
+    try {
+      await navigator.clipboard.writeText(issuedPassword);
+      toast.success('Đã sao chép mật khẩu tạm.');
+    } catch {
+      toast.error('Không sao chép được, hãy chép thủ công.');
+    }
+  };
+
+  const ACTIONS = { status: toggleStatus, role: toggleRole, password: resetPassword };
+  const confirmPending = () => ACTIONS[pendingAction]?.();
+  const confirmMessage = {
+    status: `Đổi trạng thái tài khoản của ${data?.fullName || data?.email}?`,
+    role: `Đổi vai trò của ${data?.fullName || data?.email} sang ${ROLE_LABEL[data?.role === 'admin' ? 'customer' : 'admin']}?`,
+    password: `Tạo mật khẩu tạm cho ${data?.fullName || data?.email}? Mật khẩu cũ không dùng được nữa và khách bị đăng xuất khỏi mọi thiết bị.`,
+  }[pendingAction];
 
   const status = data ? STATUS[data.status] || { label: data.status, tone: 'neutral' } : null;
   const blocked = data?.status === 'blocked';
@@ -161,6 +196,18 @@ export default function UserDetail() {
                   >
                     Đổi vai trò → {ROLE_LABEL[data.role === 'admin' ? 'customer' : 'admin']}
                   </Button>
+                  {data.role === 'customer' && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      icon={KeyRound}
+                      disabled={busy}
+                      onClick={() => setPendingAction('password')}
+                    >
+                      Đặt mật khẩu tạm
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -168,6 +215,18 @@ export default function UserDetail() {
               <p className="mt-5 rounded-md bg-surface-subtle px-3 py-2 text-xs text-ink-muted">
                 Bạn không thể tự thay đổi vai trò hoặc trạng thái tài khoản của chính mình.
               </p>
+            )}
+            {issuedPassword && (
+              <div role="status" className="mt-5 rounded-md border border-accent/50 bg-accent-light p-4 text-sm text-ink">
+                <p className="font-semibold">Mật khẩu tạm (chỉ hiển thị một lần)</p>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <code className="rounded bg-white px-3 py-1.5 font-mono text-base tracking-wider">{issuedPassword}</code>
+                  <Button type="button" variant="secondary" size="sm" onClick={copyPassword}>
+                    Sao chép
+                  </Button>
+                </div>
+                <p className="mt-2 text-ink-muted">Báo mật khẩu này cho khách và nhắc khách đổi mật khẩu sau khi đăng nhập.</p>
+              </div>
             )}
           </Panel>
 
@@ -191,13 +250,9 @@ export default function UserDetail() {
         open={Boolean(pendingAction)}
         onClose={() => setPendingAction(null)}
         onConfirm={confirmPending}
-        title={pendingAction === 'status' ? 'Đổi trạng thái tài khoản' : 'Đổi vai trò'}
-        message={
-          pendingAction === 'status'
-            ? `Đổi trạng thái tài khoản của ${data?.fullName || data?.email}?`
-            : `Đổi vai trò của ${data?.fullName || data?.email} sang ${ROLE_LABEL[data?.role === 'admin' ? 'customer' : 'admin']}?`
-        }
-        confirmLabel={pendingAction === 'status' ? 'Đổi trạng thái' : 'Đổi vai trò'}
+        title={CONFIRM[pendingAction]?.title}
+        message={confirmMessage}
+        confirmLabel={CONFIRM[pendingAction]?.label}
         danger={pendingAction === 'status' && data?.status !== 'blocked'}
       />
     </AdminPage>
