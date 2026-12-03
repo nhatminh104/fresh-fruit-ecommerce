@@ -14,22 +14,7 @@ import { updateAdmin } from '../../services/adminService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
-import { ORDER_STATUS_TRANSITIONS } from '../../constants/orderStatus';
-
-const ACTION_LABELS = { confirmed: 'Xác nhận đơn', cancelled: 'Hủy đơn', shipping: 'Chuyển sang đang giao', delivered: 'Đánh dấu đã giao' };
-const NEXT_ACTIONS = Object.fromEntries(
-  Object.entries(ORDER_STATUS_TRANSITIONS).map(([from, targets]) => [
-    from,
-    targets.map((to) => [to, ACTION_LABELS[to] || to]),
-  ])
-);
-const PAYMENT_STATUS = {
-  pending: { label: 'Chờ thanh toán', tone: 'warning' },
-  paid: { label: 'Đã thanh toán', tone: 'brand' },
-  failed: { label: 'Thất bại', tone: 'danger' },
-  refunded: { label: 'Đã hoàn', tone: 'violet' },
-};
-const PAYMENT_METHOD_LABEL = { cod: 'Thanh toán khi nhận hàng (COD)', mock: 'Online (demo)' };
+import { nextOrderActions, PAYMENT_METHOD, PAYMENT_STATUS } from '../../constants/orderStatus';
 
 const formatDateTime = (value) => {
   const date = new Date(value);
@@ -114,7 +99,7 @@ export default function OrderDetail() {
 
   const address = order.shippingAddress || {};
   const addressLine = [address.streetAddress, address.ward, address.district, address.province].filter(Boolean).join(', ');
-  const actions = NEXT_ACTIONS[order.status] || [];
+  const actions = nextOrderActions(order.status);
   const userId = order.user?._id || (typeof order.user === 'string' ? order.user : null);
 
   // Mốc thời gian: chỉ dùng các trường thật có trong đơn.
@@ -140,12 +125,12 @@ export default function OrderDetail() {
         </div>
         {actions.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            {actions.map(([status, label]) => (
+            {actions.map(({ status, label, style }) => (
               <Button
                 key={status}
                 type="button"
                 size="sm"
-                variant={status === 'cancelled' ? 'danger' : 'primary'}
+                variant={style}
                 disabled={busy}
                 onClick={() => setPendingStatus({ status, label })}
               >
@@ -236,7 +221,7 @@ export default function OrderDetail() {
           </Panel>
 
           <Panel title="Thanh toán" bodyClassName="space-y-3 p-5">
-            <InfoRow label="Phương thức">{PAYMENT_METHOD_LABEL[order.paymentMethod] || order.paymentMethod || '-'}</InfoRow>
+            <InfoRow label="Phương thức">{PAYMENT_METHOD[order.paymentMethod]?.label || order.paymentMethod || '-'}</InfoRow>
             <InfoRow label="Trạng thái">
               <PaymentStatusBadge status={order.paymentStatus} />
             </InfoRow>

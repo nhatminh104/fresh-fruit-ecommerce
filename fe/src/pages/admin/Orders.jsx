@@ -12,33 +12,16 @@ import { listAdmin, updateAdmin } from '../../services/adminService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
 import { getErrorMessage } from '../../utils/errorMessage';
-import { ORDER_STATUS_TRANSITIONS, ORDER_STATUS_OPTIONS, ORDER_ACTION_STYLE } from '../../constants/orderStatus';
+import { nextOrderActions, ORDER_STATUS_OPTIONS, PAYMENT_METHOD, PAYMENT_STATUS, PAYMENT_STATUS_OPTIONS } from '../../constants/orderStatus';
 
 const PAGE_SIZE = 10;
-const ACTION_LABELS = { confirmed: 'Xác nhận', cancelled: 'Hủy đơn', shipping: 'Đang giao', delivered: 'Đã giao' };
-const NEXT_ACTIONS = Object.fromEntries(
-  Object.entries(ORDER_STATUS_TRANSITIONS).map(([from, targets]) => [
-    from,
-    targets.map((to) => [to, ACTION_LABELS[to] || to]),
-  ])
-);
-const ACTION_STYLE = ORDER_ACTION_STYLE;
-const STATUS_OPTIONS = ORDER_STATUS_OPTIONS;
-const STATUS_VALUES = new Set(STATUS_OPTIONS.map((option) => option.value));
-const PAYMENT_OPTIONS = [
-  { value: 'pending', label: 'Chờ thanh toán' },
-  { value: 'paid', label: 'Đã thanh toán' },
-  { value: 'failed', label: 'Thất bại' },
-  { value: 'refunded', label: 'Đã hoàn' },
-];
-const PAYMENT_TONE = { pending: 'warning', paid: 'brand', failed: 'danger', refunded: 'violet' };
-const PAYMENT_METHOD_LABEL = { cod: 'COD', mock: 'Online (demo)' };
+const STATUS_VALUES = new Set(ORDER_STATUS_OPTIONS.map((option) => option.value));
 
 function PaymentStatusBadge({ status }) {
-  const label = PAYMENT_OPTIONS.find((option) => option.value === status)?.label || status || '-';
+  const config = PAYMENT_STATUS[status];
   return (
-    <Badge tone={PAYMENT_TONE[status] || 'neutral'} dot>
-      {label}
+    <Badge tone={config?.tone || 'neutral'} dot>
+      {config?.label || status || '-'}
     </Badge>
   );
 }
@@ -118,7 +101,7 @@ export default function Orders() {
     }, {});
     return [
       { value: '', label: 'Tất cả', count: orders.length },
-      ...STATUS_OPTIONS.map((option) => ({ ...option, count: counts[option.value] || 0 })),
+      ...ORDER_STATUS_OPTIONS.map((option) => ({ ...option, count: counts[option.value] || 0 })),
     ];
   }, [orders]);
 
@@ -128,7 +111,7 @@ export default function Orders() {
   const hasQuery = Boolean(debouncedSearch) || Boolean(statusFilter) || Boolean(paymentFilter);
 
   const requestStatusChange = (order, status) => {
-    const label = NEXT_ACTIONS[order.status]?.find(([value]) => value === status)?.[1] || status;
+    const label = nextOrderActions(order.status).find((action) => action.status === status)?.label || status;
     setPendingStatus({ order, status, label });
   };
 
@@ -213,7 +196,7 @@ export default function Orders() {
             className={selectCls}
           >
             <option value="">Tất cả thanh toán</option>
-            {PAYMENT_OPTIONS.map((option) => (
+            {PAYMENT_STATUS_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -267,7 +250,7 @@ export default function Orders() {
                       </td>
                       <td className={`${table.td} whitespace-nowrap`}>
                         <div className="flex flex-col items-start gap-1">
-                          <span className="text-xs text-ink-muted">{PAYMENT_METHOD_LABEL[order.paymentMethod] || order.paymentMethod || '-'}</span>
+                          <span className="text-xs text-ink-muted">{PAYMENT_METHOD[order.paymentMethod]?.short || order.paymentMethod || '-'}</span>
                           <PaymentStatusBadge status={order.paymentStatus} />
                         </div>
                       </td>
@@ -284,11 +267,11 @@ export default function Orders() {
                           >
                             <Eye size={15} aria-hidden="true" />
                           </Link>
-                          {(NEXT_ACTIONS[order.status] || []).map(([status, label]) => (
+                          {nextOrderActions(order.status).map(({ status, label, style }) => (
                             <Button
                               key={status}
                               type="button"
-                              variant={ACTION_STYLE[status] || 'secondary'}
+                              variant={style}
                               size="sm"
                               className="px-2.5"
                               disabled={busyId === order._id}
