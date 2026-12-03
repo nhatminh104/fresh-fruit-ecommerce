@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import swaggerUi from 'swagger-ui-express';
+import { openapiSpec } from './docs/openapi.js';
 import routes from './routes/index.js';
 import { notFound } from './middlewares/notFound.js';
 import { errorHandler } from './middlewares/errorHandler.js';
@@ -19,6 +21,12 @@ const allowedOrigins = String(process.env.CLIENT_URL || 'http://localhost:5173')
   .filter(Boolean);
 app.use(cors({ origin: allowedOrigins.length === 1 ? allowedOrigins[0] : (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin)) }));
 app.use(express.json({ limit: '1mb' }));
+// Swagger UI để thử API trên trình duyệt: bật mặc định, tắt khi NODE_ENV=production trừ khi API_DOCS=true.
+if (process.env.NODE_ENV !== 'production' || process.env.API_DOCS === 'true') {
+  app.get('/api/docs.json', (req, res) => res.json(openapiSpec));
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec, { customSiteTitle: 'Fresh Fruit API', swaggerOptions: { persistAuthorization: true } }));
+  app.get('/', (req, res) => res.redirect('/api/docs'));
+}
 app.use('/api', routes);
 app.use(notFound); app.use(errorHandler);
 export default app;
