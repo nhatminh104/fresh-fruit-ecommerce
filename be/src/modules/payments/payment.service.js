@@ -3,35 +3,29 @@ import Payment from './payment.model.js';
 import Order from '../orders/order.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 
-const transactionUnsupported = (error) => error?.code === 20 || /replica set|transaction numbers|mongos/i.test(error?.message || '');
-
-export async function createPayment({ userId, orderId, method, amount }, options = {}) {
+export async function createPayment({ userId, orderId, method, amount }) {
   if (!mongoose.isValidObjectId(orderId)) throw new ApiError(400, 'Mã đơn hàng không hợp lệ');
   if (!['cod', 'mock'].includes(method)) throw new ApiError(400, 'Phương thức thanh toán không được hỗ trợ');
 
-  if (!options.session && !options.fallback) {
-    const session = await mongoose.startSession();
-    try {
-      let result;
-      await session.withTransaction(async () => {
-        result = await createPayment({ userId, orderId, method, amount }, { session });
-      });
-      return result;
-    } catch (error) {
-      if (error?.code === 11000) {
-        throw new ApiError(409, 'Giao dịch thanh toán đang được xử lý hoặc đơn hàng đã được thanh toán');
-      }
-      if (!transactionUnsupported(error)) throw error;
-      return createPayment({ userId, orderId, method, amount }, { fallback: true });
-    } finally {
-      await session.endSession();
+  const session = await mongoose.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      result = await recordPayment({ userId, orderId, method, amount }, session);
+    });
+    return result;
+  } catch (error) {
+    if (error?.code === 11000) {
+      throw new ApiError(409, 'Giao dịch thanh toán đang được xử lý hoặc đơn hàng đã được thanh toán');
     }
+    throw error;
+  } finally {
+    await session.endSession();
   }
+}
 
-  const session = options.session;
-  const orderQuery = Order.findById(orderId);
-  if (session) orderQuery.session(session);
-  const order = await orderQuery;
+async function recordPayment({ userId, orderId, method, amount }, session) {
+  const order = await Order.findById(orderId).session(session);
 
   if (!order) throw new ApiError(404, 'Không tìm thấy đơn hàng');
   if (userId && String(order.user) !== String(userId)) {
@@ -50,9 +44,7 @@ export async function createPayment({ userId, orderId, method, amount }, options
     throw new ApiError(400, 'Số tiền thanh toán không khớp với đơn hàng');
   }
 
-  const existingQuery = Payment.findOne({ order: order._id });
-  if (session) existingQuery.session(session);
-  const existing = await existingQuery;
+  const existing = await Payment.findOne({ order: order._id }).session(session);
   if (existing && existing.status === 'paid') {
     throw new ApiError(400, 'Đơn hàng đã được thanh toán');
   }
@@ -67,41 +59,23 @@ export async function createPayment({ userId, orderId, method, amount }, options
 
   const status = method === 'mock' ? 'paid' : 'pending';
 
-  try {
-    let payment;
-    if (existing) {
-      // existing.status === 'failed' -> ghi đè thành lần thử mới
-      payment = await Payment.findByIdAndUpdate(
-        existing._id,
-        { $set: { method, status, amount: order.totalAmount } },
-        { new: true, ...(session ? { session } : {}) }
-      );
-    } else {
-      const paymentData = {
-        order: order._id,
-        method,
-        status,
-        amount: order.totalAmount
-      };
-      if (session) {
-        const created = await Payment.create([paymentData], { session });
-        payment = created[0];
-      } else {
-        payment = await Payment.create(paymentData);
-      }
-    }
-
-    const orderUpdate = { paymentStatus: status };
-    if (method === 'mock' && order.status === 'pending') {
-      orderUpdate.status = 'confirmed';
-    }
-    await Order.updateOne({ _id: order._id }, { $set: orderUpdate }, session ? { session } : undefined);
-
-    return payment;
-  } catch (error) {
-    if (error?.code === 11000) {
-      throw new ApiError(409, 'Giao dịch thanh toán đang được xử lý hoặc đơn hàng đã được thanh toán');
-    }
-    throw error;
+  let payment;
+  if (existing) {
+    // existing.status === 'failed' -> ghi đè thành lần thử mới
+    payment = await Payment.findByIdAndUpdate(
+      existing._id,
+      { $set: { method, status, amount: order.totalAmount } },
+      { new: true, session }
+    );
+  } else {
+    [payment] = await Payment.create([{ order: order._id, method, status, amount: order.totalAmount }], { session });
   }
+
+  const orderUpdate = { paymentStatus: status };
+  if (method === 'mock' && order.status === 'pending') {
+    orderUpdate.status = 'confirmed';
+  }
+  await Order.updateOne({ _id: order._id }, { $set: orderUpdate }, { session });
+
+  return payment;
 }

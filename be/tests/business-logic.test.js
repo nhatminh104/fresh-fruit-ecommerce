@@ -17,8 +17,10 @@ import AuthSession from '../src/modules/auth/auth.model.js';
 import { createOrder, cancelOrder, findOrder } from '../src/modules/orders/order.service.js';
 import { createPayment } from '../src/modules/payments/payment.service.js';
 import { signToken } from '../src/utils/token.js';
+import { testDatabaseUri } from './helpers/db.js';
+import { assertReplicaSet } from '../src/config/database.js';
 
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/fresh-fruit-test';
+const MONGODB_URI = testDatabaseUri('fresh-fruit-test');
 
 const validAddress = {
   recipientName: 'Nguyễn Văn A',
@@ -562,14 +564,14 @@ test('13. User thông thường truy cập API quản trị tồn kho: chặn v�
   assert.equal(adminBody.success, true);
 });
 
-// 14. Kiểm tra cơ chế Fallback an toàn (không cần MongoDB replica set)
-test('14. Cơ chế fallback an toàn: rollback kho và voucher khi gặp lỗi giữa chừng', async () => {
+// 14. Transaction hủy toàn bộ thay đổi khi một sản phẩm không đủ tồn kho
+test('14. Transaction rollback kho và voucher khi gặp lỗi giữa chừng', async () => {
   const user = await createTestUser();
   const { product: prod1 } = await setupTestCatalog(5);
   const { product: prod2 } = await setupTestCatalog(1);
 
   const voucher = await Voucher.create({
-    code: 'TESTFALLBACK',
+    code: 'TESTROLLBACK',
     discountType: 'fixed',
     discountValue: 10000,
     minOrderValue: 20000,
@@ -591,9 +593,9 @@ test('14. Cơ chế fallback an toàn: rollback kho và voucher khi gặp lỗi 
         { product: prod2._id, quantity: 3 }
       ],
       shippingAddress: validAddress,
-      voucherCode: 'TESTFALLBACK',
+      voucherCode: 'TESTROLLBACK',
       paymentMethod: 'cod'
-    }, { fallback: true }),
+    }),
     (error) => {
       assert.ok(error.status === 400 || error.status === 409);
       return true;
@@ -606,4 +608,10 @@ test('14. Cơ chế fallback an toàn: rollback kho và voucher khi gặp lỗi 
 
   const checkVoucher = await Voucher.findById(voucher._id);
   assert.equal(checkVoucher.usedCount, 0); // Voucher không bị trừ lượt dùng!
+});
+
+// 15. Backend chỉ chạy trên MongoDB replica set (ADR 0002)
+test('15. Database test là replica set nên transaction khả dụng', async () => {
+  const replicaSet = await assertReplicaSet();
+  assert.ok(replicaSet);
 });

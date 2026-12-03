@@ -26,7 +26,7 @@ npm --prefix be run check
 npm --prefix fe run build
 ```
 
-Production nên dùng MongoDB replica set để transaction Order, stock và voucher có tính nguyên tử đầy đủ.
+MongoDB bắt buộc chạy dạng replica set (dev, test, CI, production) vì Order, stock, voucher và Payment được cập nhật trong transaction — xem README mục "MongoDB replica set" và ADR 0002.
 
 ## Quy tắc backend
 
@@ -42,7 +42,7 @@ Production nên dùng MongoDB replica set để transaction Order, stock và vou
 - Kiểm tra ownership với cart, order, payment, address, wishlist và review.
 - `Product.stock` là nguồn tồn kho chính; `inventory.quantity` chỉ là dữ liệu tương thích cho admin.
 - Order phải snapshot thông tin sản phẩm và địa chỉ tại thời điểm checkout.
-- Tạo order dùng idempotency key, kiểm tra stock/voucher tại backend và rollback khi thất bại.
+- Tạo order dùng idempotency key, kiểm tra stock/voucher tại backend, chạy trong một transaction (lỗi thì hủy toàn bộ).
 - Chỉ cho hủy order ở `pending` hoặc `confirmed`; hủy phải hoàn stock và voucher đúng một lần.
 - Review chỉ được tạo bởi người đã mua sản phẩm trong order `delivered`, mặc định chờ admin duyệt.
 - Mock payment chỉ mô phỏng, không mô tả là giao dịch thật.
