@@ -5,10 +5,12 @@ const productSchema = new mongoose.Schema({
   price: { type: Number, required: true, min: 0 }, originalPrice: { type: Number, min: 0 }, unit: { type: String, required: true, trim: true },
   origin: { type: String, required: true, trim: true }, images: { type: [String], default: [] },
   stock: { type: Number, required: true, min: 0, integer: true, default: 0 }, soldCount: { type: Number, min: 0, integer: true, default: 0 },
+  lowStockAt: { type: Number, min: 0, default: 5 },
   isFeatured: { type: Boolean, default: false }, isActive: { type: Boolean, default: true, index: true }
 }, { timestamps: true, collection: 'products' });
 productSchema.path('stock').validate(Number.isInteger, 'Stock must be an integer');
 productSchema.path('soldCount').validate(Number.isInteger, 'Sold count must be an integer');
+productSchema.path('lowStockAt').validate(Number.isInteger, 'Low-stock threshold must be an integer');
 productSchema.virtual('image').get(function () { return this.images?.[0]; });
 productSchema.set('toJSON', { virtuals: true });
 productSchema.index({ name: 'text', description: 'text' });

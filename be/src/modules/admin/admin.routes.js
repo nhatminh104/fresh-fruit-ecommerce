@@ -9,5 +9,5 @@ router.get('/orders', controller.orders); router.get('/orders/:id', controller.o
 router.get('/users', controller.users); router.get('/users/:id', controller.userDetail); router.patch('/users/:id', controller.updateUser);
 router.get('/reviews', controller.reviews); router.patch('/reviews/:id', controller.updateReview); router.delete('/reviews/:id', controller.deleteReview);
 router.get('/vouchers', controller.vouchers); router.get('/vouchers/:id', controller.voucherDetail); router.post('/vouchers', controller.createVoucher); router.patch('/vouchers/:id', controller.updateVoucher); router.delete('/vouchers/:id', controller.deleteVoucher);
-router.get('/inventory', controller.inventory); router.patch('/inventory/:productId', controller.updateInventory);
+router.get('/inventory', controller.inventory); router.patch('/inventory/:productId', controller.adjustStock);
 export default router;

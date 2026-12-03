@@ -1,6 +1,5 @@
 import mongoose from 'mongoose';
 import Category from '../categories/category.model.js';
-import Inventory from '../inventory/inventory.model.js';
 import Order from '../orders/order.model.js';
 import Product from '../products/product.model.js';
 import Review from '../reviews/review.model.js';
@@ -38,6 +37,15 @@ const findOr404 = async (Model, value, label) => {
   return item;
 };
 
+// Sản phẩm đang bán có Tồn kho ≤ Ngưỡng sắp hết hàng. Dashboard và màn hình Tồn kho dùng chung điều kiện này.
+const LOW_STOCK_FILTER = { isActive: true, $expr: { $lte: ['$stock', { $ifNull: ['$lowStockAt', 5] }] } };
+
+const assertThreshold = (value) => {
+  const threshold = Number(value);
+  if (!Number.isInteger(threshold) || threshold < 0) throw new ApiError(400, 'Ngưỡng sắp hết hàng phải là số nguyên không âm');
+  return threshold;
+};
+
 export async function dashboard() {
   const sixMonthsAgo = new Date();
   sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
@@ -67,7 +75,7 @@ export async function dashboard() {
       { $sort: { quantity: -1 } },
       { $limit: 5 }
     ]),
-    Inventory.aggregate([{ $match: { $expr: { $lte: ['$quantity', '$lowStockAt'] } } }, { $count: 'count' }]),
+    Product.countDocuments(LOW_STOCK_FILTER),
     Order.find().sort({ createdAt: -1 }).limit(5).populate('user', 'fullName email').select('orderCode status paymentStatus totalAmount createdAt user').lean()
   ]);
 
@@ -80,7 +88,7 @@ export async function dashboard() {
     ordersByPayment: ordersByPayment.map((p) => ({ method: p._id, count: p.count, total: p.total })),
     monthlyRevenue,
     topProducts,
-    lowStockCount: lowStock[0]?.count || 0,
+    lowStockCount: lowStock,
     recentOrders
   };
 }
@@ -99,31 +107,16 @@ export async function createProduct(payload) {
     const stock = Number(payload.stock);
     if (!Number.isInteger(stock) || stock < 0) throw new ApiError(400, 'Tồn kho phải là số nguyên không âm');
   }
+  if (payload.lowStockAt !== undefined) assertThreshold(payload.lowStockAt);
   await assertCategoryExists(payload.category);
-  const product = await Product.create(pick(payload, ['name', 'slug', 'description', 'category', 'price', 'originalPrice', 'unit', 'origin', 'images', 'stock', 'soldCount', 'isFeatured', 'isActive']));
-  const lowStockAt = payload.lowStockAt !== undefined ? Number(payload.lowStockAt) : 5;
-  await Inventory.findOneAndUpdate(
-    { product: product._id },
-    { $set: { quantity: product.stock, lowStockAt: Number.isInteger(lowStockAt) && lowStockAt >= 0 ? lowStockAt : 5 } },
-    { upsert: true }
-  );
-  return product;
+  return Product.create(pick(payload, ['name', 'slug', 'description', 'category', 'price', 'originalPrice', 'unit', 'origin', 'images', 'stock', 'lowStockAt', 'isFeatured', 'isActive']));
 }
+// Tồn kho chỉ thay đổi qua Điều chỉnh tồn kho (adjustStock) hoặc đơn hàng, không ghi đè ở đây.
 export async function updateProduct(productId, payload) {
-  if (payload.stock !== undefined) {
-    const stock = Number(payload.stock);
-    if (!Number.isInteger(stock) || stock < 0) throw new ApiError(400, 'Tồn kho phải là số nguyên không âm');
-  }
+  if (payload.stock !== undefined) throw new ApiError(400, 'Dùng màn hình Tồn kho để điều chỉnh số lượng');
   await assertCategoryExists(payload.category);
-  const product = await Product.findByIdAndUpdate(id(productId, 'Product id'), toUpdate(payload, ['name', 'slug', 'description', 'category', 'price', 'originalPrice', 'unit', 'origin', 'images', 'stock', 'isFeatured', 'isActive']), { new: true, runValidators: true });
+  const product = await Product.findByIdAndUpdate(id(productId, 'Product id'), toUpdate(payload, ['name', 'slug', 'description', 'category', 'price', 'originalPrice', 'unit', 'origin', 'images', 'isFeatured', 'isActive']), { new: true, runValidators: true });
   if (!product) throw new ApiError(404, 'Product not found');
-  if (payload.stock !== undefined) {
-    await Inventory.findOneAndUpdate(
-      { product: product._id },
-      { $set: { quantity: product.stock } },
-      { upsert: true }
-    );
-  }
   return product;
 }
 export async function archiveProduct(productId) {
@@ -142,28 +135,43 @@ export async function archiveCategory(categoryId) { return updateCategory(catego
 
 export const listOrders = () => Order.find().populate('user', 'fullName email').sort({ createdAt: -1 }).lean();
 export async function getOrder(orderId) { const order = await Order.findById(id(orderId, 'Order id')).populate('user', 'fullName email').lean(); if (!order) throw new ApiError(404, 'Order not found'); return order; }
+// Đổi Trạng thái đơn có điều kiện trên trạng thái hiện tại (compare-and-swap) trong một transaction:
+// nếu khách vừa hủy đơn, admin không thể "hồi sinh" đơn đó.
 export async function updateOrder(orderId, status) {
+  id(orderId, 'Order id');
   if (status === 'cancelled') return cancelOrder({ orderId });
-  const order = await Order.findById(id(orderId, 'Order id'));
-  if (!order) throw new ApiError(404, 'Order not found');
-  if (!Object.keys(Order.allowedTransitions).includes(status) || !Order.allowedTransitions[order.status].includes(status)) throw new ApiError(400, 'Invalid order status transition');
-  order.status = status;
-  if (status === 'delivered' && order.paymentMethod === 'cod') {
-    order.paymentStatus = 'paid';
-    await order.save();
-    // COD có thể chưa từng tạo Payment doc -> upsert để Order/Payment luôn nhất quán
-    await Payment.findOneAndUpdate(
-      { order: order._id },
-      {
-        $set: { status: 'paid' },
-        $setOnInsert: { order: order._id, method: 'cod', amount: order.totalAmount }
-      },
-      { upsert: true, new: true }
-    );
-  } else {
-    await order.save();
+  const fromStatuses = Object.keys(Order.allowedTransitions).filter((from) => Order.allowedTransitions[from].includes(status));
+  if (!fromStatuses.length) throw new ApiError(400, 'Invalid order status transition');
+
+  const session = await mongoose.startSession();
+  try {
+    let updated;
+    await session.withTransaction(async () => {
+      const current = await Order.findById(orderId).session(session).lean();
+      if (!current) throw new ApiError(404, 'Order not found');
+      if (!fromStatuses.includes(current.status)) throw new ApiError(400, 'Invalid order status transition');
+
+      const codDelivered = status === 'delivered' && current.paymentMethod === 'cod';
+      updated = await Order.findOneAndUpdate(
+        { _id: orderId, status: current.status },
+        { $set: { status, ...(codDelivered ? { paymentStatus: 'paid' } : {}) } },
+        { new: true, session }
+      );
+      if (!updated) throw new ApiError(409, 'Đơn hàng vừa thay đổi trạng thái, vui lòng tải lại');
+
+      if (codDelivered) {
+        // COD có thể chưa từng tạo Payment -> upsert để Order/Payment luôn nhất quán
+        await Payment.findOneAndUpdate(
+          { order: updated._id },
+          { $set: { status: 'paid' }, $setOnInsert: { order: updated._id, method: 'cod', amount: updated.totalAmount } },
+          { upsert: true, new: true, session }
+        );
+      }
+    });
+    return updated;
+  } finally {
+    await session.endSession();
   }
-  return order;
 }
 
 export const listUsers = () => User.find().sort({ createdAt: -1 }).lean();
@@ -238,28 +246,35 @@ export async function updateVoucher(voucherId, payload) {
 }
 export async function archiveVoucher(voucherId) { return updateVoucher(voucherId, { isActive: false }); }
 
+const toInventoryItem = (product) => ({
+  product: { _id: product._id, name: product.name, unit: product.unit, isActive: product.isActive },
+  quantity: product.stock,
+  lowStockAt: product.lowStockAt ?? 5
+});
+
 export async function listInventory() {
-  const [products, settings] = await Promise.all([
-    Product.find().select('name stock unit isActive').sort({ stock: 1 }).lean(),
-    Inventory.find().select('product lowStockAt').lean()
-  ]);
-  const thresholds = new Map(settings.map((item) => [String(item.product), item.lowStockAt]));
-  return products.map((product) => ({ product, quantity: product.stock, lowStockAt: thresholds.get(String(product._id)) || 5 }));
+  const products = await Product.find().select('name stock unit isActive lowStockAt').sort({ stock: 1, name: 1 }).lean();
+  return products.map(toInventoryItem);
 }
-export async function updateInventory(productId, quantity, lowStockAt) {
+
+// Điều chỉnh tồn kho: cộng (nhập) hoặc trừ (xuất) một lượng, không bao giờ ghi đè con số,
+// để không đè lên phần đơn hàng vừa trừ cùng lúc (ADR 0001).
+export async function adjustStock(productId, { adjustment, lowStockAt } = {}) {
   id(productId, 'Product id');
-  if (!Number.isInteger(Number(quantity)) || Number(quantity) < 0) throw new ApiError(400, 'Inventory quantity must be a non-negative integer');
-  const productBefore = await Product.findById(productId).select('stock');
-  if (!productBefore) throw new ApiError(404, 'Product not found');
-  const current = lowStockAt === undefined ? await Inventory.findOne({ product: productId }).select('lowStockAt').lean() : null;
-  const threshold = lowStockAt === undefined ? current?.lowStockAt ?? 5 : Number(lowStockAt);
-  if (!Number.isInteger(threshold) || threshold < 0) throw new ApiError(400, 'Low-stock threshold must be a non-negative integer');
-  const product = await Product.findByIdAndUpdate(productId, { $set: { stock: Number(quantity) } }, { new: true, runValidators: true });
-  if (!product) throw new ApiError(404, 'Product not found');
-  try {
-    return await Inventory.findOneAndUpdate({ product: productId }, { $set: { quantity: Number(quantity), lowStockAt: threshold } }, { upsert: true, new: true, runValidators: true }).populate('product', 'name stock unit');
-  } catch (error) {
-    await Product.updateOne({ _id: productId }, { $set: { stock: productBefore.stock } });
-    throw error;
+  const delta = adjustment === undefined || adjustment === '' ? 0 : Number(adjustment);
+  if (!Number.isInteger(delta)) throw new ApiError(400, 'Lượng điều chỉnh phải là số nguyên');
+  if (delta === 0 && lowStockAt === undefined) throw new ApiError(400, 'Không có thay đổi tồn kho');
+
+  const update = {};
+  if (delta !== 0) update.$inc = { stock: delta };
+  if (lowStockAt !== undefined) update.$set = { lowStockAt: assertThreshold(lowStockAt) };
+
+  const filter = { _id: productId, ...(delta < 0 ? { stock: { $gte: -delta } } : {}) };
+  const product = await Product.findOneAndUpdate(filter, update, { new: true, runValidators: true }).select('name stock unit isActive lowStockAt').lean();
+  if (!product) {
+    const exists = await Product.exists({ _id: productId });
+    if (!exists) throw new ApiError(404, 'Product not found');
+    throw new ApiError(409, 'Không thể xuất nhiều hơn số lượng đang tồn kho');
   }
+  return toInventoryItem(product);
 }

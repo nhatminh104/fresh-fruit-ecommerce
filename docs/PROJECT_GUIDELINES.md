@@ -40,7 +40,7 @@ MongoDB bắt buộc chạy dạng replica set (dev, test, CI, production) vì O
 - Không tin giá, tổng tiền, tồn kho hoặc trạng thái do frontend gửi lên.
 - Không trả password, refresh token hash hoặc reset token hash ra API.
 - Kiểm tra ownership với cart, order, payment, address, wishlist và review.
-- `Product.stock` là nguồn tồn kho chính; `inventory.quantity` chỉ là dữ liệu tương thích cho admin.
+- `Product.stock` là nguồn tồn kho duy nhất (ADR 0001); admin điều chỉnh bằng cộng/trừ, không ghi đè.
 - Order phải snapshot thông tin sản phẩm và địa chỉ tại thời điểm checkout.
 - Tạo order dùng idempotency key, kiểm tra stock/voucher tại backend, chạy trong một transaction (lỗi thì hủy toàn bộ).
 - Chỉ cho hủy order ở `pending` hoặc `confirmed`; hủy phải hoàn stock và voucher đúng một lần.

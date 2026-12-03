@@ -24,7 +24,7 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 - Đơn hàng: tìm kiếm, lọc trạng thái/thanh toán, chuyển trạng thái theo quy tắc (`pending→confirmed→shipping→delivered`, hủy hoàn stock + voucher).
 - Người dùng: tìm kiếm, lọc vai trò/trạng thái, khóa-mở khóa, đổi vai trò; backend chặn tự hạ quyền và bảo vệ admin cuối cùng.
 - Voucher: CRUD, bật/tắt, theo dõi `usedCount`; admin vẫn xem được voucher hết hạn/đã tắt.
-- Đánh giá: kiểm duyệt, xóa; Inventory: xem/cập nhật số lượng và ngưỡng cảnh báo.
+- Đánh giá: kiểm duyệt, xóa; Tồn kho: xem, nhập/xuất (cộng/trừ, không ghi đè) và ngưỡng sắp hết hàng.
 
 ## Công nghệ
 
@@ -32,7 +32,7 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 |---|---|
 | Frontend | React 18, Vite, Tailwind CSS, React Router 7, Axios, Lucide React, Vitest, ESLint |
 | Backend | Node.js, Express, Mongoose (MongoDB), JWT HS256 tự cài, scrypt hash mật khẩu, rate limit in-memory |
-| Database | MongoDB — 12 collections: users, auth_sessions, products, categories, carts, orders, payments, vouchers, wishlists, reviews, addresses, inventories |
+| Database | MongoDB (replica set) — 11 collections: users, auth_sessions, products, categories, carts, orders, payments, vouchers, wishlists, reviews, addresses |
 
 Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập trung qua `asyncHandler` + `ApiError` + `errorHandler`. Tạo/hủy đơn và thanh toán chạy trong MongoDB transaction, nên MongoDB bắt buộc chạy dạng replica set ([ADR 0002](docs/adr/0002-bat-buoc-mongodb-replica-set.md)).
 
@@ -42,7 +42,7 @@ Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập 
 ├── be/
 │   ├── src/modules/       # auth, users, products, categories, carts, orders,
 │   │                      # payments, vouchers, wishlists, reviews, addresses,
-│   │                      # inventory, admin — mỗi module route/controller/service/model
+│   │                      # admin — mỗi module route/controller/service/model
 │   ├── src/middlewares/   # authMiddleware, errorHandler, notFound, rateLimit
 │   ├── src/config/        # database connection
 │   ├── seeds/             # seed danh mục/sản phẩm/voucher + tài khoản demo (idempotent)
@@ -94,6 +94,15 @@ rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })
 ```
 
 Và dùng `MONGODB_URI=mongodb://127.0.0.1:27017/fresh-fruit?replicaSet=rs0`.
+
+### Nâng cấp database cũ
+
+Database tạo từ phiên bản trước còn collection `inventories`. Chạy một lần (sao lưu JSON vào `be/backups/` trước khi xóa):
+
+```bash
+npm --prefix be run migrate:inventory              # chạy thử, chỉ báo cáo
+npm --prefix be run migrate:inventory -- --apply   # chuyển ngưỡng sang Product và xóa inventories
+```
 
 ## Kiểm thử
 

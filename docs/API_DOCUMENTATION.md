@@ -44,8 +44,8 @@ Auth endpoints có rate limit 40 req / 15 phút / IP.
 ## Orders — `/api/orders` (auth)
 
 - `GET /` — đơn của user. `GET /:id` — chi tiết (kiểm tra ownership).
-- `POST /` — tạo đơn. Body: `{ items: [{product, quantity}], shippingAddress: {recipientName, phone, province, district, ward, streetAddress}, paymentMethod: 'cod'|'mock', voucherCode?, note?, idempotencyKey }`. `idempotencyKey` (8–120 ký tự) chống tạo đơn trùng. Giá/tổng tiền do server tính; tồn kho trừ nguyên tử.
-- `POST /:id/cancel` — hủy đơn ở `pending`/`confirmed`, hoàn stock + voucher đúng một lần.
+- `POST /` — **Checkout**: tạo đơn từ **toàn bộ giỏ hàng trên server** rồi xóa giỏ (trong một transaction). Body: `{ addressId, paymentMethod: 'cod'|'mock', voucherCode?, note?, idempotencyKey? }`. `addressId` phải thuộc sổ địa chỉ của chính khách hàng; đơn lưu bản chụp địa chỉ. Giỏ rỗng → 400. `idempotencyKey` (8–120 ký tự) chống tạo đơn trùng. Giá/tổng tiền do server tính; tồn kho trừ nguyên tử.
+- `POST /:id/cancel` — khách hủy đơn **chưa thanh toán** ở `pending`/`confirmed`, hoàn stock + voucher đúng một lần. Đơn đã thanh toán chỉ admin hủy (→ `refunded`). Thua tranh chấp trạng thái → 409.
 
 Rate limit tạo đơn: 30 req / 15 phút / user-IP.
 
@@ -55,7 +55,8 @@ Rate limit tạo đơn: 30 req / 15 phút / user-IP.
 
 ## Vouchers — `/api/vouchers`
 
-- `GET /` — voucher đang active (public).
+- `GET /` — voucher **đang dùng được** (public): đang bật, trong thời hạn, còn lượt.
+- `POST /quote` (customer) `{ code }` → `{ voucher, subtotal, discountAmount, shippingFee, totalAmount }` cho giỏ hiện tại, cùng luật với tạo đơn (tiền giảm làm tròn về đồng). Mã sai / hết hạn / chưa đủ đơn tối thiểu → 400.
 
 ## Wishlists — `/api/wishlists` (auth)
 
@@ -68,22 +69,18 @@ Rate limit tạo đơn: 30 req / 15 phút / user-IP.
 - `GET /mine` (auth) — review của tôi.
 - `POST /` (auth) `{ product, rating 1-5, comment?, order? }` — chỉ cho đơn `delivered` chứa sản phẩm; mỗi user 1 review / sản phẩm; mặc định chờ duyệt.
 
-## Inventory — `/api/inventory` (admin)
-
-- `GET /` — tồn kho theo sản phẩm (`quantity` = `Product.stock`, `lowStockAt`).
-
 ## Admin — `/api/admin/*` (admin)
 
 | Resource | Endpoints |
 |---|---|
 | `/dashboard` | GET — users, products, orders, revenue, ordersByStatus, monthlyRevenue (6 tháng), topProducts (5), lowStockCount, recentOrders (5) |
-| `/products` | GET, POST; `/products/:id` PATCH, DELETE (archive = isActive:false) |
-| `/categories` | GET, POST; `/categories/:id` PATCH, DELETE |
-| `/orders` | GET, `/orders/:id` GET; `/orders/:id` PATCH `{status}` — chuyển trạng thái theo `Order.allowedTransitions` |
+| `/products` | GET, POST (nhận `stock`, `lowStockAt` ban đầu); `/products/:id` GET, PATCH (không nhận `stock` → 400), DELETE (archive = isActive:false). Field tùy chọn gửi `null`/`""` để xóa. |
+| `/categories` | GET, POST; `/categories/:id` GET, PATCH, DELETE |
+| `/orders` | GET, `/orders/:id` GET; `/orders/:id` PATCH `{status}` — chuyển trạng thái theo `Order.allowedTransitions`, có điều kiện trên trạng thái hiện tại (409 nếu vừa đổi) |
 | `/users` | GET, `/users/:id` GET; `/users/:id` PATCH `{fullName, phone, role, status}` — admin không thể tự đổi `role`/`status` của chính mình (400) |
-| `/reviews` | GET; `/reviews/:id` PATCH `{isApproved}`, DELETE |
-| `/vouchers` | GET, POST; `/vouchers/:id` PATCH, DELETE |
-| `/inventory` | GET; `/inventory/:productId` PATCH `{quantity, lowStockAt}` |
+| `/reviews` | GET; `/reviews/:id` PATCH `{isApproved: true\|false}`, DELETE |
+| `/vouchers` | GET, POST; `/vouchers/:id` GET, PATCH, DELETE |
+| `/inventory` | GET — `[{ product, quantity (= Product.stock), lowStockAt }]`; `/inventory/:productId` PATCH `{adjustment, lowStockAt?}` — cộng/trừ tồn kho (xuất quá số tồn → 409) |
 
 ## Trạng thái đơn hàng
 

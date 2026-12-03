@@ -5,16 +5,21 @@ import Product from '../products/product.model.js';
 import Voucher from '../vouchers/voucher.model.js';
 import Cart from '../carts/cart.model.js';
 import Payment from '../payments/payment.model.js';
-import Inventory from '../inventory/inventory.model.js';
+import Address from '../addresses/address.model.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { assertVoucherUsable, priceOrder } from './pricing.js';
 
 const addressFields = ['recipientName', 'phone', 'province', 'district', 'ward', 'streetAddress'];
 
-const snapshotAddress = (address = {}) => {
+// Địa chỉ giao hàng: bản chụp một địa chỉ trong Sổ địa chỉ của chính khách hàng tại lúc Checkout.
+async function snapshotAddress(user, addressId, session) {
+  if (!mongoose.isValidObjectId(addressId)) throw new ApiError(400, 'Vui lòng chọn địa chỉ giao hàng');
+  const address = await Address.findOne({ _id: addressId, user }).session(session).lean();
+  if (!address) throw new ApiError(404, 'Không tìm thấy địa chỉ giao hàng trong sổ địa chỉ của bạn');
   const snapshot = Object.fromEntries(addressFields.map((field) => [field, String(address[field] || '').trim()]));
   if (addressFields.some((field) => !snapshot[field])) throw new ApiError(400, 'Địa chỉ giao hàng chưa đầy đủ');
   return snapshot;
-};
+}
 
 export const listOrders = (userId) => Order.find({ user: userId }).sort({ createdAt: -1 }).lean();
 
@@ -39,7 +44,6 @@ async function reserveStock(orderItems, session) {
     if (result.modifiedCount !== 1) {
       throw new ApiError(409, `Sản phẩm ${item.productName} không đủ tồn kho`);
     }
-    await Inventory.updateOne({ product: item.product }, { $inc: { quantity: -item.quantity } }, { session });
   }
 }
 
@@ -50,7 +54,6 @@ async function releaseStock(orderItems, session) {
       { $inc: { stock: item.quantity, soldCount: -item.quantity } },
       { session }
     );
-    await Inventory.updateOne({ product: item.product }, { $inc: { quantity: item.quantity } }, { session });
   }
 }
 
@@ -80,7 +83,9 @@ export async function createOrder(input) {
     });
     return result;
   } catch (error) {
-    if (error?.code === 11000 && idempotencyKey) {
+    // Request trùng idempotency key chạy song song: request thua gặp duplicate key hoặc giỏ đã bị
+    // request thắng xóa. Nếu đơn của key này đã tồn tại thì trả đơn đó.
+    if (idempotencyKey) {
       const duplicate = await findDuplicateOrder(input.user, idempotencyKey);
       if (duplicate) return duplicate;
     }
@@ -90,15 +95,15 @@ export async function createOrder(input) {
   }
 }
 
+// Checkout: Đơn hàng luôn là toàn bộ Giỏ hàng trên server tại thời điểm đặt (GLOSSARY: Checkout).
 async function placeOrder(input, idempotencyKey, session) {
-  const { user, items, shippingAddress, voucherCode, paymentMethod = 'cod', note } = input;
+  const { user, addressId, voucherCode, paymentMethod = 'cod', note } = input;
   if (!mongoose.isValidObjectId(user)) throw new ApiError(400, 'Người dùng không hợp lệ');
-  if (!Array.isArray(items) || !items.length) throw new ApiError(400, 'Giỏ hàng không có sản phẩm');
 
-  const requested = new Map(items.map((item) => [String(item.product), Number(item.quantity)]));
-  if ([...requested.values()].some((quantity) => !Number.isInteger(quantity) || quantity < 1)) {
-    throw new ApiError(400, 'Số lượng sản phẩm không hợp lệ');
-  }
+  const shippingAddress = await snapshotAddress(user, addressId, session);
+  const cart = await Cart.findOne({ user }).session(session).lean();
+  if (!cart?.items?.length) throw new ApiError(400, 'Giỏ hàng không có sản phẩm');
+  const requested = new Map(cart.items.map((item) => [String(item.product), item.quantity]));
 
   const products = await Product.find({ _id: { $in: [...requested.keys()] }, isActive: true }).session(session).lean();
 
@@ -124,20 +129,13 @@ async function placeOrder(input, idempotencyKey, session) {
 
   const subtotal = orderItems.reduce((sum, item) => sum + item.subtotal, 0);
 
-  let discountAmount = 0;
   let voucher;
   if (voucherCode) {
-    voucher = await Voucher.findOne({ code: String(voucherCode).toUpperCase(), isActive: true }).session(session);
-    const now = new Date();
-    if (!voucher || now < voucher.startDate || now > voucher.endDate || subtotal < voucher.minOrderValue || (voucher.usageLimit && voucher.usedCount >= voucher.usageLimit)) {
-      throw new ApiError(400, 'Mã giảm giá không hợp lệ hoặc không còn khả dụng');
-    }
-    discountAmount = voucher.discountType === 'percent' ? (subtotal * voucher.discountValue) / 100 : voucher.discountValue;
-    if (voucher.maxDiscount) discountAmount = Math.min(discountAmount, voucher.maxDiscount);
-    discountAmount = Math.min(discountAmount, subtotal);
+    voucher = await Voucher.findOne({ code: String(voucherCode).trim().toUpperCase(), isActive: true }).session(session);
+    assertVoucherUsable(voucher, subtotal);
   }
+  const { discountAmount, shippingFee, totalAmount } = priceOrder(subtotal, voucher);
 
-  const shippingFee = subtotal >= 500000 ? 0 : 30000;
   await reserveStock(orderItems, session);
 
   if (voucher) {
@@ -152,15 +150,15 @@ async function placeOrder(input, idempotencyKey, session) {
   }
 
   const [createdOrder] = await Order.create([{
-    orderCode: `FF-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+    orderCode: `FF-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
     user,
     ...(idempotencyKey ? { idempotencyKey } : {}),
     items: orderItems,
-    shippingAddress: snapshotAddress(shippingAddress),
+    shippingAddress,
     subtotal,
     discountAmount,
     shippingFee,
-    totalAmount: Math.max(0, subtotal - discountAmount + shippingFee),
+    totalAmount,
     voucher: voucher?._id,
     paymentMethod,
     note
@@ -187,9 +185,14 @@ export async function cancelOrder({ userId, orderId }) {
       if (!['pending', 'confirmed'].includes(existing.status)) {
         throw new ApiError(400, 'Đơn hàng ở trạng thái hiện tại không thể hủy');
       }
+      // Khách chỉ hủy được đơn chưa thanh toán; đơn đã thanh toán chỉ admin hủy (GLOSSARY: Hủy đơn).
+      const byCustomer = Boolean(userId);
+      if (byCustomer && existing.paymentStatus === 'paid') {
+        throw new ApiError(400, 'Đơn hàng đã thanh toán, vui lòng liên hệ cửa hàng để hủy');
+      }
 
       const order = await Order.findOneAndUpdate(
-        { _id: orderId, status: { $in: ['pending', 'confirmed'] } },
+        { _id: orderId, status: { $in: ['pending', 'confirmed'] }, ...(byCustomer ? { paymentStatus: { $ne: 'paid' } } : {}) },
         {
           $set: {
             status: 'cancelled',
@@ -201,7 +204,7 @@ export async function cancelOrder({ userId, orderId }) {
         { session, new: true }
       );
       if (!order) {
-        throw new ApiError(400, 'Đơn hàng đã được hủy trước đó');
+        throw new ApiError(409, 'Đơn hàng vừa thay đổi trạng thái, vui lòng tải lại');
       }
 
       await releaseStock(order.items, session);

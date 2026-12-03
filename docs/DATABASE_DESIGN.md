@@ -12,7 +12,7 @@ User 1─n Address
 User 1─1 Wishlist n─n Product
 User 1─n Review n─1 Product, n─1 Order
 Order 1─1 Payment, n─1 Voucher
-Product n─1 Category, 1─1 Inventory
+Product n─1 Category
 ```
 
 ## Collections
@@ -30,7 +30,7 @@ Product n─1 Category, 1─1 Inventory
 `user`, `refreshTokenHash` (sha256), `expiresAt` (TTL index — auto xóa), `revokedAt`, `userAgent`, `ip`. Index `{user, revokedAt}`.
 
 ### products
-`name`, `slug` (unique), `description`, `category → Category`, `price`, `originalPrice`, `unit`, `origin`, `images[]`, `stock` (nguồn tồn kho chính, integer ≥0), `soldCount`, `isFeatured`, `isActive` (index). Text index `{name, description}`; index `{category, price, isActive}`.
+`name`, `slug` (unique), `description`, `category → Category`, `price`, `originalPrice`, `unit`, `origin`, `images[]`, `stock` (nguồn tồn kho duy nhất, integer ≥0), `lowStockAt` (ngưỡng sắp hết hàng, default 5), `soldCount`, `isFeatured`, `isActive` (index). Text index `{name, description}`; index `{category, price, isActive}`.
 
 ### categories
 `name`, `slug` (unique), `description`, `image`, `isActive` (index).
@@ -56,8 +56,6 @@ Product n─1 Category, 1─1 Inventory
 ### addresses
 `user`, `recipientName`, `phone`, `province`, `district`, `ward`, `streetAddress`, `isDefault`.
 
-### inventory
-`product` (unique), `quantity`, `lowStockAt` (default 5). `quantity` là bản sao tương thích của `Product.stock` — `Product.stock` mới là nguồn chính.
 
 ## Nguyên tắc dữ liệu
 

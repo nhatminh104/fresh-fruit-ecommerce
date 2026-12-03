@@ -11,7 +11,8 @@ import { useCart } from '../../hooks/useCart';
 import { createAddress, getAddresses } from '../../services/addressService';
 import { createOrder } from '../../services/orderService';
 import { createPayment } from '../../services/paymentService';
-import { getVouchers } from '../../services/voucherService';
+import { getVouchers, quoteVoucher } from '../../services/voucherService';
+import { shippingFeeFor } from '../../constants/shipping';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 
@@ -36,19 +37,9 @@ const PAYMENT_METHODS = [
   ['mock', 'Thanh toán online (demo)'],
 ];
 
-function estimateDiscount(voucher, subtotal) {
-  if (!voucher || subtotal < (voucher.minOrderValue || 0)) return 0;
-  const raw =
-    voucher.discountType === 'percent'
-      ? (subtotal * Number(voucher.discountValue)) / 100
-      : Number(voucher.discountValue);
-  const capped = voucher.maxDiscount ? Math.min(raw, Number(voucher.maxDiscount)) : raw;
-  return Math.min(capped, subtotal);
-}
-
 export default function CheckoutPage() {
   const navigate = useNavigate();
-  const { items, loading: cartLoading, clear: clearCart } = useCart();
+  const { items, loading: cartLoading, clearLocal: clearLocalCart } = useCart();
   const idempotencyKey = useRef(`web-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
   const [addresses, setAddresses] = useState([]);
@@ -58,11 +49,16 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState('cod');
   const [note, setNote] = useState('');
   const [voucherCode, setVoucherCode] = useState('');
-  const [appliedVoucher, setAppliedVoucher] = useState(null);
+  // Kết quả kiểm tra voucher từ backend: { voucher, subtotal, discountAmount, shippingFee, totalAmount }.
+  const [quote, setQuote] = useState(null);
+  const [checkingVoucher, setCheckingVoucher] = useState(false);
+  const appliedVoucher = quote?.voucher || null;
   const [voucherError, setVoucherError] = useState('');
   const [vouchers, setVouchers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingAddress, setSavingAddress] = useState(false);
+  const [addressError, setAddressError] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -85,67 +81,80 @@ export default function CheckoutPage() {
     [items]
   );
 
-  const voucherEligible = (voucher) => {
-    if (!voucher) return false;
-    const now = Date.now();
-    if (voucher.isActive === false) return false;
-    if (voucher.startDate && new Date(voucher.startDate).getTime() > now) return false;
-    if (voucher.endDate && new Date(voucher.endDate).getTime() < now) return false;
-    if (voucher.usageLimit && (voucher.usedCount || 0) >= voucher.usageLimit) return false;
-    if (subtotal < (voucher.minOrderValue || 0)) return false;
-    return true;
-  };
+  // Gợi ý: danh sách công khai đã chỉ gồm voucher đang dùng được; ở đây chỉ lọc theo đơn tối thiểu.
+  const suggestedVouchers = vouchers.filter((voucher) => subtotal >= (voucher.minOrderValue || 0));
 
-  const applyVoucher = (voucher) => {
+  const applyVoucher = async (code) => {
+    const normalized = String(code || '').trim().toUpperCase();
+    if (!normalized) return;
     setVoucherError('');
-    if (!voucher) {
-      setVoucherError('Mã voucher không tồn tại.');
-      return;
+    setCheckingVoucher(true);
+    try {
+      const { data } = await quoteVoucher(normalized);
+      setQuote(data.data);
+      setVoucherCode(data.data.voucher.code);
+    } catch (err) {
+      setQuote(null);
+      setVoucherError(getErrorMessage(err, 'Mã giảm giá không hợp lệ hoặc không còn khả dụng.'));
+    } finally {
+      setCheckingVoucher(false);
     }
-    if (!voucherEligible(voucher)) {
-      setVoucherError('Voucher không khả dụng: kiểm tra thời hạn, lượt dùng và đơn tối thiểu.');
-      return;
-    }
-    setAppliedVoucher(voucher);
-    setVoucherCode(voucher.code);
   };
 
   const clearVoucher = () => {
-    setAppliedVoucher(null);
+    setQuote(null);
     setVoucherCode('');
     setVoucherError('');
   };
 
   const totals = useMemo(() => {
-    const shipping = subtotal >= 500000 ? 0 : 30000;
-    const discount = estimateDiscount(appliedVoucher, subtotal);
-    return { subtotal, shipping, discount, total: Math.max(0, subtotal - discount + shipping), voucher: appliedVoucher };
-  }, [subtotal, appliedVoucher]);
+    if (quote) {
+      return { subtotal: quote.subtotal, shipping: quote.shippingFee, discount: quote.discountAmount, total: quote.totalAmount };
+    }
+    const shipping = shippingFeeFor(subtotal);
+    return { subtotal, shipping, discount: 0, total: subtotal + shipping };
+  }, [subtotal, quote]);
 
   const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
+
+  // Địa chỉ mới được lưu vào sổ địa chỉ đúng một lần rồi được chọn; đặt hàng lại không tạo địa chỉ trùng.
+  async function saveNewAddress() {
+    setAddressError('');
+    if (ADDRESS_FIELDS.some(([field]) => !String(form[field] || '').trim())) {
+      setAddressError('Vui lòng nhập đầy đủ thông tin địa chỉ.');
+      return;
+    }
+    setSavingAddress(true);
+    try {
+      const { data } = await createAddress({ ...form, isDefault: addresses.length === 0 });
+      const saved = data.data;
+      setAddresses((current) => [...current, saved]);
+      setSelected(saved._id);
+      setForm(blankAddress);
+      setNewAddress(false);
+    } catch (err) {
+      setAddressError(getErrorMessage(err, 'Không thể lưu địa chỉ.'));
+    } finally {
+      setSavingAddress(false);
+    }
+  }
 
   async function submit(event) {
     event.preventDefault();
     setError('');
     setSaving(true);
     try {
-      let address = addresses.find((item) => item._id === selected);
-      if (newAddress) {
-        const response = await createAddress(form);
-        address = response.data.data;
-      }
-      if (!address) throw new Error('Vui lòng chọn hoặc tạo địa chỉ giao hàng.');
+      if (!selected) throw new Error('Vui lòng chọn hoặc thêm địa chỉ giao hàng.');
+      // Đơn hàng = toàn bộ giỏ trên server; chỉ gửi địa chỉ đã chọn trong sổ địa chỉ.
       const response = await createOrder({
-        items: items.map((item) => ({ product: item.id, quantity: item.quantity })),
-        shippingAddress: address,
+        addressId: selected,
         paymentMethod,
         note,
         voucherCode: appliedVoucher?.code || undefined,
         idempotencyKey: idempotencyKey.current,
       });
       const order = response.data.data;
-      // Backend đã xóa giỏ khi tạo đơn — đồng bộ context để giỏ không "hồi sinh"
-      await clearCart().catch(() => {});
+      clearLocalCart();
       if (paymentMethod === 'mock') {
         try {
           await createPayment({ orderId: order._id, method: paymentMethod });
@@ -209,8 +218,14 @@ export default function CheckoutPage() {
             {newAddress ? (
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 {ADDRESS_FIELDS.map(([field, label]) => (
-                  <Input key={field} label={label} value={form[field]} onChange={update(field)} required />
+                  <Input key={field} label={label} value={form[field]} onChange={update(field)} />
                 ))}
+                {addressError && <p className="text-sm font-semibold text-red-600 sm:col-span-2">{addressError}</p>}
+                <div className="sm:col-span-2">
+                  <Button type="button" onClick={saveNewAddress} disabled={savingAddress}>
+                    {savingAddress ? 'Đang lưu...' : 'Lưu và dùng địa chỉ này'}
+                  </Button>
+                </div>
               </div>
             ) : addresses.length ? (
               <div className="mt-5 grid gap-3">
@@ -304,12 +319,10 @@ export default function CheckoutPage() {
                       type="button"
                       variant="secondary"
                       className="px-4 py-2 text-sm"
-                      onClick={() =>
-                        applyVoucher(vouchers.find((v) => v.code === voucherCode.trim().toUpperCase()))
-                      }
-                      disabled={!voucherCode.trim()}
+                      onClick={() => applyVoucher(voucherCode)}
+                      disabled={!voucherCode.trim() || checkingVoucher}
                     >
-                      Áp dụng
+                      {checkingVoucher ? 'Đang kiểm tra...' : 'Áp dụng'}
                     </Button>
                     {voucherCode.trim() && (
                       <button
@@ -324,16 +337,16 @@ export default function CheckoutPage() {
                   {voucherError && <p className="mt-2 text-xs font-semibold text-red-600">{voucherError}</p>}
                 </>
               )}
-              {!appliedVoucher && vouchers.length > 0 && (
+              {!appliedVoucher && suggestedVouchers.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {vouchers
-                    .filter((v) => voucherEligible(v))
+                  {suggestedVouchers
                     .slice(0, 4)
                     .map((voucher) => (
                       <button
                         key={voucher._id}
                         type="button"
-                        onClick={() => applyVoucher(voucher)}
+                        disabled={checkingVoucher}
+                        onClick={() => applyVoucher(voucher.code)}
                         className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100"
                       >
                         {voucher.code} ·{' '}
@@ -366,7 +379,7 @@ export default function CheckoutPage() {
             </div>
             {totals.discount > 0 && (
               <div className="flex justify-between text-leaf">
-                <span>Giảm giá (dự kiến)</span>
+                <span>Giảm giá</span>
                 <span>-{formatCurrency(totals.discount)}</span>
               </div>
             )}
@@ -382,9 +395,12 @@ export default function CheckoutPage() {
           <p className="mt-2 text-[11px] text-slate-400">
             Tổng tiền cuối cùng do hệ thống xác nhận khi tạo đơn.
           </p>
-          <Button className="mt-6 w-full" type="submit" disabled={saving}>
+          <Button className="mt-6 w-full" type="submit" disabled={saving || newAddress || !selected}>
             {saving ? 'Đang tạo đơn...' : 'Đặt hàng'}
           </Button>
+          {(newAddress || !selected) && (
+            <p className="mt-2 text-xs text-slate-500">Lưu hoặc chọn một địa chỉ giao hàng để đặt hàng.</p>
+          )}
         </aside>
       </form>
     </PageContainer>
