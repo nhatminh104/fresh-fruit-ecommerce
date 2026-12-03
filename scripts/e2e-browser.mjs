@@ -1,7 +1,7 @@
 // Kiểm thử end-to-end trên trình duyệt (Chrome headless qua DevTools Protocol), không cần thư viện ngoài.
 // Chạy trên database riêng `fresh-fruit-e2e-test` (cùng máy chủ MongoDB với MONGODB_URI, khác tên database):
 // xóa sạch, tạo bộ dữ liệu nhỏ của riêng e2e (danh mục, sản phẩm, voucher, đánh giá, admin với mật khẩu ngẫu nhiên),
-// bật API (:5001) + vite preview (:4174) rồi đi qua 26 bước của khách và admin.
+// bật API (:5001) + vite preview (:4174) rồi đi qua 27 bước của khách và admin.
 //
 //   npm --prefix fe run build     # cần fe/dist (API mặc định http://localhost:5001/api)
 //   npm run test:e2e              # = node scripts/e2e-browser.mjs
@@ -56,7 +56,8 @@ if (!CHROME) fail('Không tìm thấy Chrome. Đặt biến CHROME_PATH.');
 const DB_NAME = 'fresh-fruit-e2e-test';
 const [beforeQuery, query] = env.MONGODB_URI.split('?');
 const E2E_URI = `${beforeQuery.match(/^(mongodb(?:\+srv)?:\/\/[^/]+)/)[1]}/${DB_NAME}${query ? `?${query}` : ''}`;
-const childEnv = { ...process.env, MONGODB_URI: E2E_URI, CLIENT_URL: WEB };
+// Ảnh tải lên trong e2e ghi vào thư mục kết quả, không đụng be/uploads.
+const childEnv = { ...process.env, MONGODB_URI: E2E_URI, CLIENT_URL: WEB, UPLOAD_DIR: path.join(OUT, 'uploads') };
 
 if (await fetch(`${API}/health`).then((r) => r.ok).catch(() => false)) {
   fail('Đang có API chạy ở cổng 5001 (có thể trỏ DB dev). Tắt nó trước khi chạy e2e.');
@@ -65,7 +66,7 @@ if (await fetch(`${API}/health`).then((r) => r.ok).catch(() => false)) {
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
-// 1. DB e2e sạch + dữ liệu của riêng e2e (đủ cho 26 bước, không phụ thuộc dữ liệu thật hay file mẫu nào)
+// 1. DB e2e sạch + dữ liệu của riêng e2e (đủ cho 27 bước, không phụ thuộc dữ liệu thật hay file mẫu nào)
 const ADMIN = { email: 'admin@e2e.test', password: `E2e-${crypto.randomBytes(9).toString('base64url')}1a` };
 const requireBe = createRequire(path.join(ROOT, 'be', 'package.json'));
 const mongoose = requireBe('mongoose');
@@ -433,6 +434,18 @@ try {
   await step('Form thêm sản phẩm hiển thị đủ nhóm', async () => {
     await go('/admin/products/new');
     await waitFor(all(hasText('Thông tin chung'), hasText('Giá & tồn kho'), `document.querySelector('[role=switch]')`), 'các nhóm + công tắc');
+  });
+
+  await step('Form sản phẩm: chọn file ảnh từ máy, tải lên và xem trước', async () => {
+    // Ảnh PNG 1x1 thật, ghi ra file tạm rồi gán vào ô chọn file như khi người dùng chọn.
+    const file = path.join(OUT, 'e2e-upload.png');
+    fs.writeFileSync(file, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+    const { root } = await page.send('DOM.getDocument');
+    const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]#field-images' });
+    if (!nodeId) throw new Error('Không thấy ô chọn ảnh');
+    await page.send('DOM.setFileInputFiles', { nodeId, files: [file] });
+    await waitFor(`[...document.images].some((i) => /\\/uploads\\/images\\/[0-9a-f-]{36}\\.png$/.test(i.src))`, 'ảnh xem trước từ /uploads/images', 10000);
+    fs.rmSync(file, { force: true });
   });
 
   await step('Tồn kho, Đánh giá, Voucher, Danh mục tải được', async () => {

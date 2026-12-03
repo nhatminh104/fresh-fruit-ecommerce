@@ -134,7 +134,7 @@ npm --prefix fe run build   # production build
 
 ### Kiểm thử e2e trên trình duyệt
 
-`scripts/e2e-browser.mjs` điều khiển Chrome headless qua DevTools Protocol (không cần thêm thư viện) và đi qua 26 bước: khách đăng ký, đăng nhập, thêm vào giỏ, đặt hàng COD, bị chặn ở `/admin`; admin đăng nhập, xác nhận đơn, xem chi tiết đơn, tìm sản phẩm, mở các trang quản trị.
+`scripts/e2e-browser.mjs` điều khiển Chrome headless qua DevTools Protocol (không cần thêm thư viện) và đi qua 27 bước: khách đăng ký, đăng nhập, thêm vào giỏ, đặt hàng COD, bị chặn ở `/admin`; admin đăng nhập, xác nhận đơn, xem chi tiết đơn, tìm sản phẩm, tải ảnh sản phẩm từ máy, mở các trang quản trị.
 
 ```bash
 npm --prefix fe run build   # script dùng fe/dist qua vite preview (:4174)
