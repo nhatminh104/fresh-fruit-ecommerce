@@ -11,6 +11,8 @@ import Product from '../src/modules/products/product.model.js';
 import Voucher from '../src/modules/vouchers/voucher.model.js';
 import User from '../src/modules/users/user.model.js';
 import AuthSession from '../src/modules/auth/auth.model.js';
+import Review from '../src/modules/reviews/review.model.js';
+import Inventory from '../src/modules/inventory/inventory.model.js';
 import { testDatabaseUri } from './helpers/db.js';
 import { startTestServer, createUserWithToken } from './helpers/http.js';
 
@@ -29,7 +31,7 @@ after(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([Category.deleteMany({}), Product.deleteMany({}), Voucher.deleteMany({}), User.deleteMany({}), AuthSession.deleteMany({})]);
+  await Promise.all([Review.deleteMany({}), Inventory.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), Voucher.deleteMany({}), User.deleteMany({}), AuthSession.deleteMany({})]);
   ({ token: adminToken } = await createUserWithToken('admin'));
 });
 
@@ -102,4 +104,35 @@ test('field bắt buộc không bị xóa trống', async () => {
   const res = await api.request('PATCH', `/admin/products/${product._id}`, { token: adminToken, body: { name: '' } });
   assert.equal(res.status, 400);
   assert.equal((await Product.findById(product._id).lean()).name, 'Táo Envy');
+});
+
+test('duyệt đánh giá: chuỗi "false" không duyệt nhầm, giá trị lạ bị từ chối', async () => {
+  const { product } = await seedCatalog();
+  const { user } = await createUserWithToken('customer');
+  const review = await Review.create({ user: user._id, product: product._id, order: new mongoose.Types.ObjectId(), rating: 4, comment: 'Ngon', isApproved: true });
+
+  const res = await api.request('PATCH', `/admin/reviews/${review._id}`, { token: adminToken, body: { isApproved: 'false' } });
+  assert.equal(res.status, 200);
+  assert.equal((await Review.findById(review._id).lean()).isApproved, false);
+
+  assert.equal((await api.request('PATCH', `/admin/reviews/${review._id}`, { token: adminToken, body: { isApproved: 'yes' } })).status, 400);
+  assert.equal((await api.request('PATCH', `/admin/reviews/${review._id}`, { token: adminToken, body: {} })).status, 400);
+});
+
+test('sửa voucher vẫn kiểm tra ngày kết thúc và phần trăm tối đa', async () => {
+  const { voucher } = await seedCatalog();
+  const pastEnd = new Date(voucher.startDate.getTime() - 86400000).toISOString();
+  assert.equal((await api.request('PATCH', `/admin/vouchers/${voucher._id}`, { token: adminToken, body: { endDate: pastEnd } })).status, 400);
+  assert.equal((await api.request('PATCH', `/admin/vouchers/${voucher._id}`, { token: adminToken, body: { discountValue: 150 } })).status, 400);
+
+  const fixed = await api.request('PATCH', `/admin/vouchers/${voucher._id}`, { token: adminToken, body: { discountType: 'fixed', discountValue: 150000 } });
+  assert.equal(fixed.status, 200, 'giảm cố định được phép lớn hơn 100');
+});
+
+test('cập nhật tồn kho không gửi ngưỡng thì giữ ngưỡng cũ', async () => {
+  const { product } = await seedCatalog();
+  await Inventory.create({ product: product._id, quantity: 10, lowStockAt: 12 });
+  const res = await api.request('PATCH', `/admin/inventory/${product._id}`, { token: adminToken, body: { quantity: 30 } });
+  assert.equal(res.status, 200);
+  assert.equal((await Inventory.findOne({ product: product._id }).lean()).lowStockAt, 12);
 });

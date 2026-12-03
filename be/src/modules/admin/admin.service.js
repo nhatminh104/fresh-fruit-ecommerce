@@ -194,8 +194,16 @@ export async function updateUser(userId, payload, actorId) {
 }
 
 export const listReviews = () => Review.find().populate('user', 'fullName email').populate('product', 'name').sort({ createdAt: -1 }).lean();
+const parseBoolean = (value) => {
+  if (value === true || value === 'true') return true;
+  if (value === false || value === 'false') return false;
+  return undefined;
+};
+
 export async function updateReview(reviewId, isApproved) {
-  const review = await Review.findByIdAndUpdate(id(reviewId, 'Review id'), { $set: { isApproved: Boolean(isApproved) } }, { new: true });
+  const approved = parseBoolean(isApproved);
+  if (approved === undefined) throw new ApiError(400, 'Trạng thái duyệt phải là true hoặc false');
+  const review = await Review.findByIdAndUpdate(id(reviewId, 'Review id'), { $set: { isApproved: approved } }, { new: true });
   if (!review) throw new ApiError(404, 'Review not found');
   return review;
 }
@@ -204,9 +212,21 @@ export async function deleteReview(reviewId) { const result = await Review.findB
 export const listVouchers = () => Voucher.find().sort({ createdAt: -1 }).lean();
 export const getVoucher = (voucherId) => findOr404(Voucher, voucherId, 'Voucher');
 export async function createVoucher(payload) { return Voucher.create(pick(payload, ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'isActive'])); }
+// Validator của schema dựa vào this.startDate / this.discountType nên không chạy đúng khi update;
+// kiểm tra lại trên dữ liệu sau khi gộp.
+function assertVoucherRules(voucher) {
+  if (voucher.startDate && voucher.endDate && new Date(voucher.endDate) < new Date(voucher.startDate)) {
+    throw new ApiError(400, 'Ngày kết thúc phải sau ngày bắt đầu');
+  }
+  if (voucher.discountType === 'percent' && Number(voucher.discountValue) > 100) {
+    throw new ApiError(400, 'Giảm theo phần trăm không được vượt quá 100%');
+  }
+}
+
 export async function updateVoucher(voucherId, payload) {
   const existing = await Voucher.findById(id(voucherId, 'Voucher id')).lean();
   if (!existing) throw new ApiError(404, 'Voucher not found');
+  assertVoucherRules({ ...existing, ...pick(payload, ['discountType', 'discountValue', 'startDate', 'endDate']) });
   if (payload.usageLimit !== undefined && !isEmpty(payload.usageLimit)) {
     const limit = Number(payload.usageLimit);
     if (!Number.isInteger(limit) || limit < 1) throw new ApiError(400, 'Giới hạn lượt dùng phải là số nguyên >= 1');
@@ -231,7 +251,8 @@ export async function updateInventory(productId, quantity, lowStockAt) {
   if (!Number.isInteger(Number(quantity)) || Number(quantity) < 0) throw new ApiError(400, 'Inventory quantity must be a non-negative integer');
   const productBefore = await Product.findById(productId).select('stock');
   if (!productBefore) throw new ApiError(404, 'Product not found');
-  const threshold = lowStockAt === undefined ? 5 : Number(lowStockAt);
+  const current = lowStockAt === undefined ? await Inventory.findOne({ product: productId }).select('lowStockAt').lean() : null;
+  const threshold = lowStockAt === undefined ? current?.lowStockAt ?? 5 : Number(lowStockAt);
   if (!Number.isInteger(threshold) || threshold < 0) throw new ApiError(400, 'Low-stock threshold must be a non-negative integer');
   const product = await Product.findByIdAndUpdate(productId, { $set: { stock: Number(quantity) } }, { new: true, runValidators: true });
   if (!product) throw new ApiError(404, 'Product not found');
