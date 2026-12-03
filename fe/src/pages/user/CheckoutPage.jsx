@@ -12,7 +12,7 @@ import { createAddress, getAddresses } from '../../services/addressService';
 import { createOrder } from '../../services/orderService';
 import { createPayment } from '../../services/paymentService';
 import { getVouchers, quoteVoucher } from '../../services/voucherService';
-import { shippingFeeFor } from '../../constants/shipping';
+import { cartSubtotal, checkoutTotals } from '../../utils/cart';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 
@@ -76,10 +76,7 @@ export default function CheckoutPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const subtotal = useMemo(
-    () => items.reduce((sum, item) => sum + item.price * item.quantity, 0),
-    [items]
-  );
+  const subtotal = useMemo(() => cartSubtotal(items), [items]);
 
   // Gợi ý: danh sách công khai đã chỉ gồm voucher đang dùng được; ở đây chỉ lọc theo đơn tối thiểu.
   const suggestedVouchers = vouchers.filter((voucher) => subtotal >= (voucher.minOrderValue || 0));
@@ -107,13 +104,7 @@ export default function CheckoutPage() {
     setVoucherError('');
   };
 
-  const totals = useMemo(() => {
-    if (quote) {
-      return { subtotal: quote.subtotal, shipping: quote.shippingFee, discount: quote.discountAmount, total: quote.totalAmount };
-    }
-    const shipping = shippingFeeFor(subtotal);
-    return { subtotal, shipping, discount: 0, total: subtotal + shipping };
-  }, [subtotal, quote]);
+  const totals = useMemo(() => checkoutTotals(subtotal, quote), [subtotal, quote]);
 
   const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
 
