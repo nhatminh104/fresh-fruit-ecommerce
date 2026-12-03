@@ -47,14 +47,20 @@ export default function ProductDetailPage() {
   const [error, setError] = useState('');
   const [reviewError, setReviewError] = useState('');
   const wishlist = useWishlistIds();
-  const isWished = wishlist.has(id);
+  // URL có thể là slug hoặc _id; mọi API khác (đánh giá, wishlist) dùng _id của sản phẩm.
+  const isWished = product ? wishlist.has(product._id) : false;
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
 
-    Promise.all([getProduct(id), getReviews(id)])
+    getProduct(id)
+      .then(async (prodRes) => {
+        const prodData = prodRes.data.data;
+        const reviewRes = await getReviews(prodData._id);
+        return [prodRes, reviewRes];
+      })
       .then(([prodRes, reviewRes]) => {
         if (!active) return;
         const prodData = prodRes.data.data;
@@ -141,7 +147,7 @@ export default function ProductDetailPage() {
     setReviewError('');
     setSubmittingReview(true);
     try {
-      await createReview({ product: id, rating, comment });
+      await createReview({ product: product._id, rating, comment });
       setComment('');
       setReviewPending(true);
       toast.success('Đã gửi đánh giá. Đánh giá sẽ hiển thị sau khi được duyệt.');
