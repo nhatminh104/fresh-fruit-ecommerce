@@ -14,8 +14,8 @@ export default function Footer() {
                 <Leaf size={24} />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-ink">100% Tươi ngon tự nhiên</h4>
-                <p className="text-xs text-ink-muted mt-0.5">Thu hoạch chuẩn hữu cơ VietGAP</p>
+                <h4 className="text-sm font-bold text-ink">Trái cây tươi mỗi ngày</h4>
+                <p className="text-xs text-ink-muted mt-0.5">Phân loại theo độ chín, đóng gói chống sốc</p>
               </div>
             </div>
 
@@ -24,7 +24,7 @@ export default function Footer() {
                 <Truck size={24} />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-ink">Giao nhanh trong 2h</h4>
+                <h4 className="text-sm font-bold text-ink">Giao hàng toàn quốc</h4>
                 <p className="text-xs text-ink-muted mt-0.5">Miễn phí ship đơn từ 500k</p>
               </div>
             </div>
@@ -34,8 +34,8 @@ export default function Footer() {
                 <ShieldCheck size={24} />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-ink">Đổi trả tận nơi</h4>
-                <p className="text-xs text-ink-muted mt-0.5">Đổi mới trong 24h nếu hư hỏng</p>
+                <h4 className="text-sm font-bold text-ink">Đổi trả trong 24h</h4>
+                <p className="text-xs text-ink-muted mt-0.5">Nếu sản phẩm hư hỏng hoặc sai đơn</p>
               </div>
             </div>
 

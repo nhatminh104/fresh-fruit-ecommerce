@@ -363,7 +363,7 @@ export default function Home() {
                   <div>
                     <div className="flex items-center gap-2 mb-3">
                       <div className="flex gap-0.5 text-accent">
-                        {[...Array(review.rating || 5)].map((_, i) => (
+                        {[...Array(review.rating)].map((_, i) => (
                           <Star key={i} size={16} className="fill-accent text-accent" />
                         ))}
                       </div>
