@@ -46,8 +46,13 @@ export default function ForgotPassword() {
       {result ? (
         <div className="mt-6 space-y-4">
           <p role="status" className="rounded-xl bg-green-50 p-4 text-sm text-green-800">
-            {result.message}
+            Nếu email đã được đăng ký, yêu cầu đặt lại mật khẩu đã được ghi nhận.
           </p>
+          {!result.resetToken && (
+            <p className="rounded-xl border border-surface-border bg-cream-alt p-4 text-sm text-slate-700">
+              Cửa hàng chưa gửi email tự động. Vui lòng liên hệ admin để được hỗ trợ đặt lại mật khẩu.
+            </p>
+          )}
           {result.resetToken && (
             <div className="rounded-xl border border-orange/40 bg-orange/10 p-4 text-sm text-slate-700">
               <p className="font-semibold text-forest">Môi trường phát triển</p>

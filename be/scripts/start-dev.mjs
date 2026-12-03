@@ -30,7 +30,10 @@ if (existingApi) {
   process.exit(0);
 }
 
-const child = spawn(process.execPath, ['--watch', 'src/server.js'], { stdio: 'inherit' });
+const child = spawn(process.execPath, ['--watch', 'src/server.js'], {
+  stdio: 'inherit',
+  env: { ...process.env, NODE_ENV: process.env.NODE_ENV || 'development' }
+});
 child.on('exit', (code, signal) => {
   if (signal) process.kill(process.pid, signal);
   else process.exit(code ?? 1);
