@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { compactCurrency, monotoneSegments, niceTicks, smoothAreaPath, smoothLinePath } from './chart';
+
+const pts = (ys) => ys.map((y, i) => ({ x: i * 10, y }));
+
+describe('monotoneSegments', () => {
+  it('không vượt quá giá trị hai đầu mỗi đoạn (không có đỉnh ảo)', () => {
+    const data = pts([0, 120, 80, 400, 0, 0, 250]);
+    for (const s of monotoneSegments(data)) {
+      const lo = Math.min(s.from.y, s.to.y);
+      const hi = Math.max(s.from.y, s.to.y);
+      for (const c of [s.c1, s.c2]) {
+        expect(c.y).toBeGreaterThanOrEqual(lo - 1e-9);
+        expect(c.y).toBeLessThanOrEqual(hi + 1e-9);
+      }
+    }
+  });
+
+  it('đoạn bằng phẳng giữ nằm ngang (doanh thu 0 không bị cong xuống âm)', () => {
+    const [flat] = monotoneSegments(pts([0, 0, 50])).slice(0, 1);
+    expect(flat.c1.y).toBe(0);
+    expect(flat.c2.y).toBe(0);
+  });
+});
+
+describe('smoothLinePath / smoothAreaPath', () => {
+  it('bắt đầu ở điểm đầu và dùng đường cong Bezier', () => {
+    const d = smoothLinePath(pts([5, 10, 3]));
+    expect(d.startsWith('M0,5')).toBe(true);
+    expect((d.match(/C/g) || []).length).toBe(2);
+  });
+  it('vùng tô khép về đường đáy', () => {
+    expect(smoothAreaPath(pts([5, 10]), 100)).toMatch(/L10,100 L0,100 Z$/);
+  });
+  it('một điểm hoặc rỗng không lỗi', () => {
+    expect(smoothLinePath([])).toBe('');
+    expect(smoothLinePath(pts([7]))).toBe('M0,7');
+  });
+});
+
+describe('niceTicks', () => {
+  it('chia trục thành số tròn phủ được giá trị lớn nhất', () => {
+    expect(niceTicks(1_230_000)).toEqual([0, 500000, 1000000, 1500000]);
+    expect(niceTicks(9)).toEqual([0, 2.5, 5, 7.5, 10]);
+  });
+  it('dữ liệu toàn 0 vẫn có trục', () => {
+    expect(niceTicks(0)).toEqual([0, 1]);
+  });
+});
+
+describe('compactCurrency', () => {
+  it('rút gọn theo triệu / nghìn', () => {
+    expect(compactCurrency(1_250_000)).toBe('1,3tr');
+    expect(compactCurrency(450_000)).toBe('450k');
+    expect(compactCurrency(0)).toBe('0');
+  });
+});

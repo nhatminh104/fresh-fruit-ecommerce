@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Mail, Phone, Shield, User as UserIcon } from 'lucide-react';
-import PageContainer from '../../components/layout/PageContainer';
+import { ArrowLeft, CalendarDays, Lock, Mail, Phone, Shield, Unlock, UserCog } from 'lucide-react';
+import { AdminPage, Badge, Panel } from '../../components/admin/AdminUI';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
 import Button from '../../components/common/Button';
@@ -12,8 +12,21 @@ import api from '../../services/api';
 import { updateAdmin } from '../../services/adminService';
 import { getErrorMessage } from '../../utils/errorMessage';
 
-const STATUS_LABEL = { active: 'Hoạt động', blocked: 'Đã khóa' };
+const STATUS = {
+  active: { label: 'Hoạt động', tone: 'brand' },
+  inactive: { label: 'Ngừng hoạt động', tone: 'neutral' },
+  blocked: { label: 'Đã khóa', tone: 'danger' },
+};
 const ROLE_LABEL = { customer: 'Khách hàng', admin: 'Quản trị viên' };
+
+function InfoItem({ label, children }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-semibold text-ink-muted">{label}</dt>
+      <dd className="mt-1 break-words text-sm text-ink">{children}</dd>
+    </div>
+  );
+}
 
 export default function UserDetail() {
   const { id } = useParams();
@@ -70,130 +83,108 @@ export default function UserDetail() {
 
   const confirmPending = () => (pendingAction === 'status' ? toggleStatus() : toggleRole());
 
+  const status = data ? STATUS[data.status] || { label: data.status, tone: 'neutral' } : null;
+  const blocked = data?.status === 'blocked';
+
   return (
-    <PageContainer>
-      <Link className="text-sm font-semibold text-forest hover:text-leaf" to="/admin/users">
-        ← Quay lại danh sách
+    <AdminPage className="max-w-5xl">
+      <Link
+        to="/admin/users"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-muted transition-colors hover:text-brand-600"
+      >
+        <ArrowLeft size={16} aria-hidden="true" /> Quay lại danh sách người dùng
       </Link>
-      <h1 className="mt-4 font-display text-4xl text-forest sm:text-5xl">Chi tiết người dùng</h1>
 
       {error ? (
-        <div className="mt-6">
+        <div className="flex flex-wrap items-center gap-3">
           <ErrorMessage message={error} />
-          <Button type="button" variant="secondary" className="mt-3" onClick={load}>
+          <Button type="button" variant="secondary" size="sm" onClick={load}>
             Thử lại
           </Button>
         </div>
       ) : !data ? (
         <Loading />
       ) : (
-        <div className="mt-8 grid gap-6 lg:grid-cols-3">
-          <section className="rounded-2xl bg-white p-6 shadow-sm lg:col-span-1">
-            <div className="flex items-center gap-4">
-              <span className="grid h-16 w-16 place-items-center rounded-2xl bg-brand-50 text-brand-600">
-                <UserIcon size={28} />
-              </span>
-              <div className="min-w-0">
-                <h2 className="truncate font-display text-xl font-bold text-forest">
-                  {data.fullName || 'Chưa đặt tên'}
-                </h2>
-                <p className="truncate text-sm text-ink-muted">{data.email}</p>
+        <>
+          <Panel>
+            <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+              <div className="flex min-w-0 items-center gap-4">
+                <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-brand-50 font-display text-2xl font-bold text-brand-700">
+                  {(data.fullName || data.email || '?')[0].toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <h2 className="truncate font-display text-xl font-bold text-ink">{data.fullName || 'Chưa đặt tên'}</h2>
+                  <div className="mt-1 flex flex-col gap-1 text-sm text-ink-muted sm:flex-row sm:flex-wrap sm:gap-x-4">
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <Mail size={14} className="shrink-0 text-ink-light" aria-hidden="true" />
+                      <span className="truncate">{data.email}</span>
+                    </span>
+                    {data.phone && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Phone size={14} className="shrink-0 text-ink-light" aria-hidden="true" /> {data.phone}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <Badge tone={data.role === 'admin' ? 'violet' : 'neutral'}>
+                      <Shield size={11} aria-hidden="true" /> {ROLE_LABEL[data.role] || data.role}
+                    </Badge>
+                    <Badge tone={status.tone} dot>
+                      {status.label}
+                    </Badge>
+                    <Badge tone="neutral">
+                      <CalendarDays size={11} aria-hidden="true" /> Tham gia {new Date(data.createdAt).toLocaleDateString('vi-VN')}
+                    </Badge>
+                  </div>
+                </div>
               </div>
-            </div>
-            <dl className="mt-6 space-y-3 text-sm">
-              <div className="flex items-center gap-2.5 text-slate-600">
-                <Mail size={15} className="text-ink-muted" /> {data.email}
-              </div>
-              {data.phone && (
-                <div className="flex items-center gap-2.5 text-slate-600">
-                  <Phone size={15} className="text-ink-muted" /> {data.phone}
+
+              {!isSelf && (
+                <div className="flex flex-col gap-2 sm:flex-row md:shrink-0">
+                  <Button
+                    type="button"
+                    variant={blocked ? 'primary' : 'secondary'}
+                    size="sm"
+                    icon={blocked ? Unlock : Lock}
+                    disabled={busy}
+                    onClick={() => setPendingAction('status')}
+                  >
+                    {blocked ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    icon={UserCog}
+                    disabled={busy}
+                    onClick={() => setPendingAction('role')}
+                  >
+                    Đổi vai trò → {ROLE_LABEL[data.role === 'admin' ? 'customer' : 'admin']}
+                  </Button>
                 </div>
               )}
-              <div className="flex items-center gap-2.5 text-slate-600">
-                <Shield size={15} className="text-ink-muted" /> {ROLE_LABEL[data.role] || data.role}
-              </div>
-            </dl>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-bold ${
-                  data.status === 'blocked' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-leaf'
-                }`}
-              >
-                {STATUS_LABEL[data.status] || data.status}
-              </span>
-              <span className="rounded-full bg-cream px-3 py-1 text-xs font-bold text-forest">
-                Tham gia {new Date(data.createdAt).toLocaleDateString('vi-VN')}
-              </span>
             </div>
-            {!isSelf && (
-              <div className="mt-6 space-y-2 border-t border-slate-100 pt-5">
-                <Button
-                  type="button"
-                  variant={data.status === 'blocked' ? 'primary' : 'secondary'}
-                  className="w-full"
-                  disabled={busy}
-                  onClick={() => setPendingAction('status')}
-                >
-                  {data.status === 'blocked' ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="w-full"
-                  disabled={busy}
-                  onClick={() => setPendingAction('role')}
-                >
-                  Đổi vai trò → {ROLE_LABEL[data.role === 'admin' ? 'customer' : 'admin']}
-                </Button>
-              </div>
-            )}
             {isSelf && (
-              <p className="mt-5 rounded-xl bg-cream px-3 py-2 text-xs text-ink-muted">
+              <p className="mt-5 rounded-md bg-surface-subtle px-3 py-2 text-xs text-ink-muted">
                 Bạn không thể tự thay đổi vai trò hoặc trạng thái tài khoản của chính mình.
               </p>
             )}
-          </section>
+          </Panel>
 
-          <section className="rounded-2xl bg-white p-6 shadow-sm lg:col-span-2">
-            <h3 className="font-display text-lg font-bold text-forest">Thông tin tài khoản</h3>
-            <dl className="mt-4 grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-xs font-semibold uppercase text-ink-muted">Họ tên</dt>
-                <dd className="mt-1 text-slate-700">{data.fullName || '-'}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase text-ink-muted">Email</dt>
-                <dd className="mt-1 text-slate-700">{data.email}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase text-ink-muted">Điện thoại</dt>
-                <dd className="mt-1 text-slate-700">{data.phone || '-'}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase text-ink-muted">Vai trò</dt>
-                <dd className="mt-1 text-slate-700">{ROLE_LABEL[data.role] || data.role}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase text-ink-muted">Trạng thái</dt>
-                <dd className="mt-1 text-slate-700">{STATUS_LABEL[data.status] || data.status}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase text-ink-muted">Ngày tạo</dt>
-                <dd className="mt-1 text-slate-700">
-                  {new Date(data.createdAt).toLocaleString('vi-VN')}
-                </dd>
-              </div>
+          <Panel title="Thông tin tài khoản" subtitle="Dữ liệu hồ sơ hiện tại của người dùng">
+            <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              <InfoItem label="Họ tên">{data.fullName || '-'}</InfoItem>
+              <InfoItem label="Email">{data.email}</InfoItem>
+              <InfoItem label="Điện thoại">{data.phone || '-'}</InfoItem>
+              <InfoItem label="Vai trò">{ROLE_LABEL[data.role] || data.role}</InfoItem>
+              <InfoItem label="Trạng thái">{status.label}</InfoItem>
+              <InfoItem label="Ngày tạo">{new Date(data.createdAt).toLocaleString('vi-VN')}</InfoItem>
               {data.updatedAt && (
-                <div>
-                  <dt className="text-xs font-semibold uppercase text-ink-muted">Cập nhật lần cuối</dt>
-                  <dd className="mt-1 text-slate-700">
-                    {new Date(data.updatedAt).toLocaleString('vi-VN')}
-                  </dd>
-                </div>
+                <InfoItem label="Cập nhật lần cuối">{new Date(data.updatedAt).toLocaleString('vi-VN')}</InfoItem>
               )}
             </dl>
-          </section>
-        </div>
+          </Panel>
+        </>
       )}
 
       <ConfirmDialog
@@ -209,6 +200,6 @@ export default function UserDetail() {
         confirmLabel={pendingAction === 'status' ? 'Đổi trạng thái' : 'Đổi vai trò'}
         danger={pendingAction === 'status' && data?.status !== 'blocked'}
       />
-    </PageContainer>
+    </AdminPage>
   );
 }

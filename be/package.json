@@ -10,6 +10,7 @@
     "check": "node scripts/check-syntax.mjs",
     "seed": "node seeds/seed.js",
     "seed:demo": "node seeds/demo-data.js",
+    "seed:history": "node seeds/demo-history.js",
     "migrate:inventory": "node scripts/migrate-inventory-to-product.mjs"
   },
   "dependencies": {

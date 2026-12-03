@@ -7,7 +7,7 @@ import NotFound from './pages/NotFound';
 import Unauthorized from './pages/Unauthorized';
 import HomePage from './pages/user/Home';
 import ScrollToTop from './components/common/ScrollToTop';
-import { RequireAdmin, RequireCustomer, adminRoutes, authRoutes, protectedRoutes, publicRoutes } from './routes';
+import { RequireAdmin, RequireCustomer, adminRoutes, authRoutes, protectedRoutes, publicRoutes, standaloneRoutes } from './routes';
 
 export default function App() {
   return (
@@ -40,6 +40,10 @@ export default function App() {
           <Route key={path} path={path} element={<Component />} />
         ))}
       </Route>
+
+      {standaloneRoutes.map(([path, Component]) => (
+        <Route key={path} path={path} element={<Component />} />
+      ))}
 
       <Route
         path="/admin"

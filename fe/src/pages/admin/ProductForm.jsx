@@ -21,9 +21,10 @@ export default function ProductForm() {
   }, []);
 
   const fields = [
-    { key: 'name', label: 'Tên sản phẩm', required: true },
+    { key: 'name', section: 'Thông tin chung', label: 'Tên sản phẩm', required: true },
     {
       key: 'slug',
+      section: 'Thông tin chung',
       label: 'Slug',
       required: true,
       placeholder: 'tao-envy-new-zealand',
@@ -31,31 +32,34 @@ export default function ProductForm() {
     },
     {
       key: 'category',
+      section: 'Thông tin chung',
       label: 'Danh mục',
       type: 'select',
       required: true,
       options: categories.map((c) => ({ value: c._id, label: c.name })),
     },
-    { key: 'price', label: 'Giá bán (VND)', type: 'number', required: true },
-    { key: 'originalPrice', label: 'Giá gốc (VND)', type: 'number' },
-    { key: 'unit', label: 'Đơn vị', required: true, placeholder: 'VD: kg, hộp 500g' },
-    { key: 'origin', label: 'Xuất xứ', required: true },
+    { key: 'unit', section: 'Thông tin chung', label: 'Đơn vị', required: true, placeholder: 'VD: kg, hộp 500g' },
+    { key: 'origin', section: 'Thông tin chung', label: 'Xuất xứ', required: true },
+    { key: 'price', section: 'Giá & tồn kho', label: 'Giá bán (VND)', type: 'number', required: true },
+    { key: 'originalPrice', section: 'Giá & tồn kho', label: 'Giá gốc (VND)', type: 'number', helpText: 'Lớn hơn giá bán để hiện giá gạch ngang.' },
     // Tồn kho chỉ nhập khi tạo mới; sau đó điều chỉnh ở màn hình Tồn kho.
     ...(isEdit
       ? []
       : [
-          { key: 'stock', label: 'Tồn kho ban đầu', type: 'number', required: true },
-          { key: 'lowStockAt', label: 'Ngưỡng sắp hết hàng', type: 'number' },
+          { key: 'stock', section: 'Giá & tồn kho', label: 'Tồn kho ban đầu', type: 'number', required: true },
+          { key: 'lowStockAt', section: 'Giá & tồn kho', label: 'Ngưỡng sắp hết hàng', type: 'number' },
         ]),
     {
       key: 'images',
-      label: 'Hình ảnh (URL, cách nhau bởi dấu phẩy — ảnh đầu tiên làm ảnh chính)',
+      section: 'Hình ảnh & mô tả',
+      label: 'Hình ảnh (URL, cách nhau bởi dấu phẩy)',
+      helpText: 'Ảnh đầu tiên làm ảnh chính.',
       type: 'images',
       toForm: (value) => (Array.isArray(value) ? value.join(', ') : value || ''),
     },
-    { key: 'description', label: 'Mô tả', type: 'textarea' },
-    { key: 'isFeatured', label: 'Sản phẩm nổi bật', type: 'checkbox' },
-    { key: 'isActive', label: 'Đang kinh doanh', type: 'checkbox' },
+    { key: 'description', section: 'Hình ảnh & mô tả', label: 'Mô tả', type: 'textarea' },
+    { key: 'isFeatured', section: 'Hiển thị', label: 'Sản phẩm nổi bật', type: 'checkbox', helpText: 'Hiện ở mục nổi bật trên trang chủ.' },
+    { key: 'isActive', section: 'Hiển thị', label: 'Đang kinh doanh', type: 'checkbox', helpText: 'Tắt để ẩn sản phẩm khỏi cửa hàng.' },
   ];
 
   const toPayload = (form) => ({

@@ -20,6 +20,14 @@ npm --prefix be run seed:demo
 
 Expands the database for full-flow testing: ~20 demo customers (`khachNN@freshfruit.local`, password from `SEED_CUSTOMER_PASSWORD`), additional categories/products/vouchers, addresses, carts, wishlists, ~30 orders across all statuses, matching payments, and ~20 reviews. Orders/payments/reviews are created through the real service layer so stock, totals, snapshots and payment state stay consistent. Fully idempotent: orders are keyed by `idempotencyKey` (`demo-order-*`), users by email, catalogs by slug/code — safe to re-run; it never deletes or overwrites existing user data.
 
+## Order history (`demo-history.js`)
+
+```bash
+npm --prefix be run seed:history
+```
+
+Run after `seed:demo`. Adds ~55 backdated demo orders spread over the current month and the 6 months before it, so the admin revenue chart shows a realistic trend instead of a single month. Orders are priced like Checkout (product price snapshot, shipping fee, no voucher), ~1 in 8 is cancelled, the rest are delivered and paid, each with a matching payment. They are written directly with backdated `createdAt` (Checkout always uses the live cart and the current time), only bump `soldCount` and leave current stock untouched (old stock counts as restocked). Idempotent via `idempotencyKey` `demo-history-*`. To remove them: delete orders whose `idempotencyKey` starts with `demo-history-` and their payments (product `soldCount` keeps the added quantities).
+
 ## Product images (`product-images.json`)
 
 Product/category images are CC-licensed photos fetched via the Openverse API and stored in `data/product-images.json` (slug → verified URLs). Regenerate or refresh with:

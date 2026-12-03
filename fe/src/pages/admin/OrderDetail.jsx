@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import PageContainer from '../../components/layout/PageContainer';
+import { ArrowLeft } from 'lucide-react';
+import { AdminPage, Badge, Panel } from '../../components/admin/AdminUI';
+import { linkCls } from '../../components/admin/adminStyles';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
 import Button from '../../components/common/Button';
@@ -10,7 +12,6 @@ import ProductImage from '../../components/common/ProductImage';
 import api from '../../services/api';
 import { updateAdmin } from '../../services/adminService';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { formatDate } from '../../utils/formatDate';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
 import { ORDER_STATUS_TRANSITIONS } from '../../constants/orderStatus';
@@ -22,6 +23,45 @@ const NEXT_ACTIONS = Object.fromEntries(
     targets.map((to) => [to, ACTION_LABELS[to] || to]),
   ])
 );
+const PAYMENT_STATUS = {
+  pending: { label: 'Chờ thanh toán', tone: 'warning' },
+  paid: { label: 'Đã thanh toán', tone: 'brand' },
+  failed: { label: 'Thất bại', tone: 'danger' },
+  refunded: { label: 'Đã hoàn', tone: 'violet' },
+};
+const PAYMENT_METHOD_LABEL = { cod: 'Thanh toán khi nhận hàng (COD)', mock: 'Online (demo)' };
+
+const formatDateTime = (value) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+};
+
+function PaymentStatusBadge({ status }) {
+  const config = PAYMENT_STATUS[status];
+  return (
+    <Badge tone={config?.tone || 'neutral'} dot>
+      {config?.label || status || '-'}
+    </Badge>
+  );
+}
+
+function BackLink() {
+  return (
+    <Link to="/admin/orders" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-muted hover:text-brand-700">
+      <ArrowLeft size={16} aria-hidden="true" /> Quay lại danh sách đơn
+    </Link>
+  );
+}
+
+function InfoRow({ label, children }) {
+  return (
+    <div className="flex items-start justify-between gap-3 text-sm">
+      <span className="shrink-0 text-ink-muted">{label}</span>
+      <span className="min-w-0 break-words text-right text-ink">{children}</span>
+    </div>
+  );
+}
 
 export default function OrderDetail() {
   const { id } = useParams();
@@ -60,48 +100,60 @@ export default function OrderDetail() {
 
   if (error)
     return (
-      <PageContainer>
+      <AdminPage>
+        <BackLink />
         <ErrorMessage message={error} />
-      </PageContainer>
+      </AdminPage>
     );
   if (!order)
     return (
-      <PageContainer>
+      <AdminPage>
         <Loading />
-      </PageContainer>
+      </AdminPage>
     );
 
   const address = order.shippingAddress || {};
+  const addressLine = [address.streetAddress, address.ward, address.district, address.province].filter(Boolean).join(', ');
+  const actions = NEXT_ACTIONS[order.status] || [];
+  const userId = order.user?._id || (typeof order.user === 'string' ? order.user : null);
+
+  // Mốc thời gian: chỉ dùng các trường thật có trong đơn.
+  const timeline = [
+    order.createdAt && { label: 'Đặt hàng', at: order.createdAt },
+    order.cancelledAt && { label: 'Đã hủy', at: order.cancelledAt, danger: true },
+    order.updatedAt && order.updatedAt !== order.createdAt && { label: 'Cập nhật gần nhất', at: order.updatedAt },
+  ].filter(Boolean);
 
   return (
-    <PageContainer>
-      <Link className="text-sm font-semibold text-forest hover:text-leaf" to="/admin/orders">
-        ← Quay lại danh sách
-      </Link>
-      <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">Quản trị Fresh</p>
-          <h1 className="mt-3 font-display text-5xl text-forest">{order.orderCode}</h1>
-          <p className="mt-2 text-sm text-slate-500">
-            {order.user?.fullName} ({order.user?.email}) · {formatDate(order.createdAt)}
-          </p>
-        </div>
-        <OrderStatusBadge status={order.status} />
-      </div>
+    <AdminPage>
+      <BackLink />
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        {(NEXT_ACTIONS[order.status] || []).map(([status, label]) => (
-          <Button
-            key={status}
-            type="button"
-            variant={status === 'cancelled' ? 'danger' : 'primary'}
-            disabled={busy}
-            onClick={() => setPendingStatus({ status, label })}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
+      <Panel bodyClassName="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="break-all font-display text-xl font-bold text-ink">{order.orderCode}</h2>
+          <p className="mt-1 text-sm text-ink-muted">Đặt ngày {formatDateTime(order.createdAt)}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <OrderStatusBadge status={order.status} />
+            <PaymentStatusBadge status={order.paymentStatus} />
+          </div>
+        </div>
+        {actions.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {actions.map(([status, label]) => (
+              <Button
+                key={status}
+                type="button"
+                size="sm"
+                variant={status === 'cancelled' ? 'danger' : 'primary'}
+                disabled={busy}
+                onClick={() => setPendingStatus({ status, label })}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        )}
+      </Panel>
 
       <ConfirmDialog
         open={Boolean(pendingStatus)}
@@ -113,73 +165,101 @@ export default function OrderDetail() {
         danger={pendingStatus?.status === 'cancelled'}
       />
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
-        <section className="rounded-2xl bg-white p-6">
-          <h2 className="font-display text-3xl text-forest">Sản phẩm</h2>
-          <div className="mt-4 divide-y divide-slate-100">
+      <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+        <Panel title="Sản phẩm" subtitle={`${order.items.length} sản phẩm`} bodyClassName="" className="h-fit min-w-0">
+          <ul className="divide-y divide-surface-border">
             {order.items.map((item) => (
-              <div className="flex items-center gap-4 py-4" key={String(item.product)}>
+              <li className="flex items-center gap-3 px-5 py-4 sm:gap-4" key={String(item.product)}>
                 <ProductImage
-                  className="h-14 w-14 shrink-0 rounded-xl border border-surface-border"
+                  className="h-14 w-14 shrink-0 rounded-md border border-surface-border bg-surface-subtle"
                   src={item.image}
                   alt={item.productName}
                 />
-                <div className="flex-1">
-                  <p className="font-bold text-forest">{item.productName}</p>
-                  <p className="text-sm text-slate-500">
-                    {item.quantity} × {formatCurrency(item.price)} / {item.unit}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-ink">{item.productName}</p>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    {formatCurrency(item.price)} / {item.unit} × {item.quantity}
                   </p>
                 </div>
-                <strong>{formatCurrency(item.subtotal)}</strong>
-              </div>
+                <strong className="shrink-0 whitespace-nowrap text-sm text-ink">{formatCurrency(item.subtotal)}</strong>
+              </li>
             ))}
-          </div>
-          {order.note && (
-            <p className="mt-4 rounded-xl bg-surface-subtle p-4 text-sm text-slate-600">
-              Ghi chú: {order.note}
-            </p>
-          )}
-        </section>
-        <aside className="h-fit space-y-5">
-          <div className="rounded-2xl bg-white p-6">
-            <h2 className="font-bold text-forest">Giao đến</h2>
-            <p className="mt-3 text-sm leading-6 text-slate-500">
-              {address.recipientName} · {address.phone}
-              <br />
-              {address.streetAddress}, {address.ward}, {address.district}, {address.province}
-            </p>
-          </div>
-          <div className="rounded-2xl bg-white p-6">
-            <h2 className="font-bold text-forest">Thanh toán</h2>
-            <div className="mt-4 space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Tạm tính</span>
-                <span>{formatCurrency(order.subtotal)}</span>
+          </ul>
+
+          <div className="space-y-2.5 border-t border-surface-border bg-surface-subtle px-5 py-4 text-sm">
+            <div className="flex justify-between gap-3">
+              <span className="text-ink-muted">Tạm tính</span>
+              <span className="text-ink">{formatCurrency(order.subtotal)}</span>
+            </div>
+            {order.discountAmount > 0 && (
+              <div className="flex justify-between gap-3 text-brand-700">
+                <span>Giảm giá</span>
+                <span>-{formatCurrency(order.discountAmount)}</span>
               </div>
-              {order.discountAmount > 0 && (
-                <div className="flex justify-between text-leaf">
-                  <span>Giảm giá</span>
-                  <span>-{formatCurrency(order.discountAmount)}</span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span className="text-slate-500">Phí giao hàng</span>
-                <span>{formatCurrency(order.shippingFee)}</span>
-              </div>
-              <div className="flex justify-between border-t pt-3 font-bold text-forest">
-                <span>Tổng cộng</span>
-                <span>{formatCurrency(order.totalAmount)}</span>
-              </div>
-              <div className="flex justify-between text-xs text-slate-500">
-                <span>Phương thức</span>
-                <span>
-                  {order.paymentMethod === 'mock' ? 'Online (demo)' : 'COD'} · {order.paymentStatus}
-                </span>
-              </div>
+            )}
+            <div className="flex justify-between gap-3">
+              <span className="text-ink-muted">Phí vận chuyển</span>
+              <span className="text-ink">{formatCurrency(order.shippingFee)}</span>
+            </div>
+            <div className="flex justify-between gap-3 border-t border-surface-border pt-2.5 text-base font-bold text-ink">
+              <span>Tổng cộng</span>
+              <span>{formatCurrency(order.totalAmount)}</span>
             </div>
           </div>
-        </aside>
+
+          {order.note && (
+            <div className="border-t border-surface-border px-5 py-4 text-sm">
+              <p className="text-xs font-semibold text-ink-muted">Ghi chú của khách</p>
+              <p className="mt-1 whitespace-pre-line break-words text-ink">{order.note}</p>
+            </div>
+          )}
+        </Panel>
+
+        <div className="min-w-0 space-y-5">
+          <Panel title="Khách hàng" bodyClassName="space-y-2 p-5">
+            <p className="break-words font-semibold text-ink">{order.user?.fullName || '-'}</p>
+            {order.user?.email && <p className="break-all text-sm text-ink-muted">{order.user.email}</p>}
+            {userId && (
+              <Link to={`/admin/users/${userId}`} className={linkCls}>
+                Xem hồ sơ khách hàng
+              </Link>
+            )}
+          </Panel>
+
+          <Panel title="Giao hàng" bodyClassName="space-y-1 p-5 text-sm">
+            <p className="font-semibold text-ink">
+              {address.recipientName || '-'}
+              {address.phone && <span className="font-normal text-ink-muted"> · {address.phone}</span>}
+            </p>
+            {addressLine && <p className="break-words leading-6 text-ink-muted">{addressLine}</p>}
+          </Panel>
+
+          <Panel title="Thanh toán" bodyClassName="space-y-3 p-5">
+            <InfoRow label="Phương thức">{PAYMENT_METHOD_LABEL[order.paymentMethod] || order.paymentMethod || '-'}</InfoRow>
+            <InfoRow label="Trạng thái">
+              <PaymentStatusBadge status={order.paymentStatus} />
+            </InfoRow>
+          </Panel>
+
+          {timeline.length > 0 && (
+            <Panel title="Mốc thời gian" bodyClassName="p-5">
+              <ol className="space-y-4">
+                {timeline.map((entry) => (
+                  <li className="flex gap-3" key={entry.label}>
+                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${entry.danger ? 'bg-sale' : 'bg-brand-500'}`} aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-ink">{entry.label}</p>
+                      <p className="text-xs text-ink-muted">
+                        {formatDateTime(entry.at)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </Panel>
+          )}
+        </div>
       </div>
-    </PageContainer>
+    </AdminPage>
   );
 }

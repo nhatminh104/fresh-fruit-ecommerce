@@ -1,350 +1,288 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, Package, ShoppingCart, TrendingUp, Users } from 'lucide-react';
-import PageContainer from '../../components/layout/PageContainer';
+import { AlertTriangle, ArrowRight, Check, Package, ShoppingCart, TrendingUp, Users } from 'lucide-react';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
+import ProductImage from '../../components/common/ProductImage';
 import OrderStatusBadge from '../../components/order/OrderStatusBadge';
+import RatingStars from '../../components/product/RatingStars';
+import { AreaChart, DonutChart, RingProgress, Sparkline } from '../../components/admin/Charts';
 import { formatCurrency } from '../../utils/formatCurrency';
-import api from '../../services/api';
+import { compactCurrency, ORDER_STATUS_SERIES, PAYMENT_SERIES } from '../../utils/chart';
 import { getErrorMessage } from '../../utils/errorMessage';
+import { updateAdmin } from '../../services/adminService';
+import { useToast } from '../../contexts/ToastContext';
+import api from '../../services/api';
 
-const STATUS_LABELS = {
-  pending: 'Chờ xác nhận',
-  confirmed: 'Đã xác nhận',
-  shipping: 'Đang giao',
-  delivered: 'Đã giao',
-  cancelled: 'Đã hủy'
-};
-const STATUS_COLORS = {
-  pending: 'bg-amber-400',
-  confirmed: 'bg-sky-400',
-  shipping: 'bg-indigo-400',
-  delivered: 'bg-emerald-500',
-  cancelled: 'bg-rose-400'
-};
-
-function AreaChart({ data, formatValue }) {
-  if (!data?.length) return <p className="mt-5 text-sm text-ink-muted">Chưa có dữ liệu.</p>;
-  const W = 640, H = 200, P = 28;
-  const max = Math.max(...data.map((d) => d.value), 1);
-  const stepX = (W - P * 2) / Math.max(data.length - 1, 1);
-  const points = data.map((d, i) => [
-    P + i * stepX,
-    H - P - (d.value / max) * (H - P * 2 - 10),
-  ]);
-  // Đường cong monotone cubic (Fritsch-Carlson): mượt nhưng không overshoot
-  // xuống dưới/trên min-max dữ liệu -> không bị lõm xuống trục khi có tháng = 0
-  const smoothLine = (pts) => {
-    const n = pts.length;
-    if (n < 3) return pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
-    const xs = pts.map((p) => p[0]);
-    const ys = pts.map((p) => p[1]);
-    // Các điểm cách đều nhau -> secant slope d[i] = dy/dx
-    const d = [];
-    for (let i = 0; i < n - 1; i++) {
-      const dx = xs[i + 1] - xs[i] || 1;
-      d.push((ys[i + 1] - ys[i]) / dx);
-    }
-    // Tangent m[i]: 0 khi đổi hướng, ngược lại harmonic mean của 2 secant kề
-    // -> bảo đảm monotone, đường không overshoot xuống dưới min dữ liệu
-    const m = new Array(n).fill(0);
-    m[0] = d[0];
-    m[n - 1] = d[n - 2];
-    for (let i = 1; i < n - 1; i++) {
-      m[i] = d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]);
-    }
-    let path = `M${xs[0].toFixed(1)},${ys[0].toFixed(1)}`;
-    for (let i = 0; i < n - 1; i++) {
-      const dx = (xs[i + 1] - xs[i]) / 3;
-      const c1x = xs[i] + dx;
-      const c1y = ys[i] + m[i] * dx;
-      const c2x = xs[i + 1] - dx;
-      const c2y = ys[i + 1] - m[i + 1] * dx;
-      path += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${xs[i + 1].toFixed(1)},${ys[i + 1].toFixed(1)}`;
-    }
-    return path;
-  };
-  const line = smoothLine(points);
-  const last = points[points.length - 1];
-  const first = points[0];
-  const area = `${line} L${last[0].toFixed(1)},${H - P} L${first[0].toFixed(1)},${H - P} Z`;
+function Card({ title, action, children, className = '' }) {
   return (
-    <div className="mt-5">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Biểu đồ doanh thu">
-        <defs>
-          <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3d9e4d" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#3d9e4d" stopOpacity="0.02" />
-          </linearGradient>
-        </defs>
-        {[0.25, 0.5, 0.75].map((r) => (
-          <line key={r} x1={P} x2={W - P} y1={P + r * (H - P * 2)} y2={P + r * (H - P * 2)} stroke="#eef2ee" strokeWidth="1" />
-        ))}
-        <path d={area} fill="url(#revGrad)" />
-        <path d={line} fill="none" stroke="#2e8b3a" strokeWidth="2.5" strokeLinejoin="round" />
-        {points.map((p, i) => (
-          <circle key={i} cx={p[0]} cy={p[1]} r="3" fill="#2e8b3a">
-            <title>{`${data[i].label}: ${formatValue ? formatValue(data[i].value) : data[i].value}`}</title>
-          </circle>
-        ))}
-        {data.map((d, i) => (
-          <text key={`t${i}`} x={points[i][0]} y={H - 8} textAnchor="middle" fontSize="10" fill="#8a94a6">
-            {d.label}
-          </text>
-        ))}
-      </svg>
-      <div className="mt-2 flex justify-between text-[11px] text-ink-muted">
-        <span>Thấp nhất: {formatValue ? formatValue(Math.min(...data.map((d) => d.value))) : ''}</span>
-        <span className="font-bold text-brand-700">
-          Cao nhất: {formatValue ? formatValue(Math.max(...data.map((d) => d.value))) : ''}
-        </span>
-      </div>
-    </div>
+    <section className={`rounded-xl border border-surface-border bg-white p-5 shadow-subtle ${className}`}>
+      {title && (
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="font-display text-base font-bold text-ink">{title}</h2>
+          {action}
+        </div>
+      )}
+      {children}
+    </section>
   );
 }
 
-const PAYMENT_LABELS = { cod: 'COD', mock: 'Thanh toán online', bank: 'Chuyển khoản' };
-const PAYMENT_COLORS = ['#2e8b3a', '#e8930c', '#4a7fd4', '#8a94a6'];
+const linkCls = 'inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700';
 
-function DoughnutChart({ data }) {
-  if (!data?.length) return <p className="mt-5 text-sm text-ink-muted">Chưa có đơn hàng.</p>;
-  const total = data.reduce((s, d) => s + (d.count || 0), 0) || 1;
-  const R = 52, C = 2 * Math.PI * R;
-  let offset = 0;
-  return (
-    <div className="mt-5 flex flex-col items-center gap-5 sm:flex-row">
-      <svg viewBox="0 0 140 140" className="h-36 w-36 shrink-0 -rotate-90">
-        <circle cx="70" cy="70" r={R} fill="none" stroke="#f0f4f0" strokeWidth="16" />
-        {data.map((d, i) => {
-          const frac = (d.count || 0) / total;
-          const dash = `${frac * C} ${C}`;
-          const el = (
-            <circle
-              key={d.method}
-              cx="70" cy="70" r={R} fill="none"
-              stroke={PAYMENT_COLORS[i % PAYMENT_COLORS.length]}
-              strokeWidth="16" strokeDasharray={dash} strokeDashoffset={-offset * C}
-              strokeLinecap="butt"
-            >
-              <title>{`${PAYMENT_LABELS[d.method] || d.method}: ${d.count} đơn`}</title>
-            </circle>
-          );
-          offset += frac;
-          return el;
-        })}
-      </svg>
-      <ul className="w-full space-y-2 text-sm">
-        {data.map((d, i) => (
-          <li key={d.method} className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-2 text-slate-600">
-              <span className="h-3 w-3 rounded-sm" style={{ background: PAYMENT_COLORS[i % PAYMENT_COLORS.length] }} />
-              {PAYMENT_LABELS[d.method] || d.method}
-            </span>
-            <span className="font-bold text-ink">
-              {d.count} <span className="text-xs font-semibold text-ink-muted">({Math.round((d.count / total) * 100)}%)</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+// 6 tháng gần nhất, tháng không có doanh thu = 0 (không bỏ trống trên trục).
+function lastSixMonths(monthlyRevenue = []) {
+  const byMonth = Object.fromEntries(monthlyRevenue.map((m) => [m._id, m]));
+  return Array.from({ length: 6 }, (_, i) => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - (5 - i));
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    return { label: `T${d.getMonth() + 1}/${String(d.getFullYear()).slice(2)}`, value: byMonth[key]?.total || 0, count: byMonth[key]?.count || 0 };
+  });
 }
 
 export default function Dashboard() {
+  const toast = useToast();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+
   useEffect(() => {
     api
       .get('/admin/dashboard')
-      .then((response) => setData(response.data.data))
-      .catch((requestError) => setError(getErrorMessage(requestError, 'Không thể tải tổng quan quản trị.')));
+      .then(({ data: res }) => setData(res.data))
+      .catch((err) => setError(getErrorMessage(err, 'Không thể tải tổng quan quản trị.')));
   }, []);
 
-  if (error)
-    return (
-      <PageContainer>
-        <ErrorMessage message={error} />
-      </PageContainer>
-    );
-  if (!data)
-    return (
-      <PageContainer>
-        <Loading />
-      </PageContainer>
-    );
+  const approve = async (review) => {
+    try {
+      await updateAdmin('reviews', review._id, { isApproved: true });
+      setData((d) => ({ ...d, latestReviews: d.latestReviews.map((r) => (r._id === review._id ? { ...r, isApproved: true } : r)) }));
+      toast.success('Đã duyệt đánh giá');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể duyệt đánh giá'));
+    }
+  };
 
-  const statusData = (data.ordersByStatus || []).map((s) => ({
-    label: STATUS_LABELS[s.status] || s.status,
-    value: s.count,
-    color: STATUS_COLORS[s.status] || 'bg-slate-400'
-  }));
-  const maxStatus = Math.max(...statusData.map((s) => s.value), 1);
-  const monthlyMap = Object.fromEntries(
-    (data.monthlyRevenue || []).map((m) => [m._id, m])
-  );
-  const monthly = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date();
-    d.setMonth(d.getMonth() - (5 - i));
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const m = monthlyMap[key];
-    return {
-      label: `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(2)}`,
-      value: m?.total || 0,
-      count: m?.count || 0
-    };
-  });
+  if (error) return <ErrorMessage message={error} />;
+  if (!data) return <Loading />;
+
+  const monthly = lastSixMonths(data.monthlyRevenue);
+  const thisMonth = monthly[monthly.length - 1];
+  const statusCount = Object.fromEntries((data.ordersByStatus || []).map((s) => [s.status, s.count]));
+  const delivered = statusCount.delivered || 0;
+  const inStock = Math.max(data.products - (data.lowStockCount || 0), 0);
+  const totalSold = (data.topProducts || []).reduce((sum, p) => sum + p.quantity, 0);
+  const paymentCount = Object.fromEntries((data.ordersByPayment || []).map((p) => [p.method, p.count]));
+
   const kpis = [
-    { label: 'Người dùng', value: data.users, icon: Users, href: '/admin/users' },
-    { label: 'Sản phẩm đang bán', value: data.products, icon: Package, href: '/admin/products' },
-    { label: 'Tổng đơn hàng', value: data.orders, icon: ShoppingCart, href: '/admin/orders' },
-    { label: 'Doanh thu', value: formatCurrency(data.revenue), icon: TrendingUp, href: '/admin/orders' }
+    { label: 'Doanh thu', value: formatCurrency(data.revenue), note: 'Đơn đã giao / đã thanh toán', icon: TrendingUp, tone: 'bg-brand-50 text-brand-600', to: '/admin/orders' },
+    {
+      label: 'Đơn hàng',
+      value: data.orders,
+      note: `${delivered} đơn đã giao`,
+      ring: data.orders ? (delivered / data.orders) * 100 : 0,
+      ringLabel: 'Tỉ lệ đơn đã giao',
+      to: '/admin/orders',
+    },
+    { label: 'Khách hàng', value: data.customers, note: 'Tài khoản khách đã đăng ký', icon: Users, tone: 'bg-accent-light text-ink', to: '/admin/users' },
+    {
+      label: 'Sản phẩm đang bán',
+      value: data.products,
+      note: `${data.lowStockCount || 0} sắp hết hàng`,
+      ring: data.products ? (inStock / data.products) * 100 : 0,
+      ringLabel: 'Tỉ lệ sản phẩm đủ hàng',
+      to: '/admin/products',
+    },
   ];
 
   return (
-    <PageContainer>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="eyebrow">Quản trị Fresh</p>
-          <h1 className="mt-3 font-display text-4xl text-forest">Tổng quan</h1>
-        </div>
-        {data.lowStockCount > 0 && (
-          <Link
-            to="/admin/inventory"
-            className="flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800"
-          >
-            <AlertTriangle size={14} />
-            {data.lowStockCount} sản phẩm sắp hết hàng
-          </Link>
-        )}
-      </div>
-
-      {/* KPI Cards */}
-      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {kpis.map(({ label, value, icon: Icon, href }) => (
-          <Link
-            key={label}
-            to={href}
-            className="group rounded-2xl border border-surface-border bg-white p-5 shadow-subtle transition-all hover:-translate-y-0.5 hover:shadow-card"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{label}</span>
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50 text-brand-700 transition-colors group-hover:bg-brand-600 group-hover:text-white">
-                <Icon size={17} />
-              </span>
-            </div>
-            <strong className="mt-3 block font-display text-2xl font-bold text-ink">{value}</strong>
-          </Link>
-        ))}
-      </div>
-
-      {/* Revenue chart - full width */}
-      <section className="mt-8 rounded-3xl border border-surface-border bg-white p-6 shadow-subtle">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-ink">Doanh thu 6 tháng gần nhất</h2>
-          <span className="text-xs font-semibold text-ink-muted">Đơn vị: VNĐ · chỉ tính đơn không hủy và đã thanh toán/giao</span>
-        </div>
-        <AreaChart data={monthly} formatValue={(v) => formatCurrency(v)} />
-      </section>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        {/* Orders by status */}
-        <section className="rounded-3xl border border-surface-border bg-white p-6 shadow-subtle">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold text-ink">Đơn hàng theo trạng thái</h2>
-            <Link to="/admin/orders" className="flex items-center gap-1 text-xs font-bold text-brand-700 hover:text-brand-600">
-              Xem tất cả <ArrowRight size={13} />
-            </Link>
-          </div>
-          <div className="mt-5 space-y-3">
-            {statusData.length === 0 && <p className="text-sm text-ink-muted">Chưa có đơn hàng.</p>}
-            {statusData.map((s) => (
-              <div key={s.label} className="flex items-center gap-3">
-                <span className="w-24 shrink-0 text-xs font-bold text-ink-muted">{s.label}</span>
-                <div className="h-4 flex-1 overflow-hidden rounded-full bg-surface-subtle">
-                  <div className={`h-full rounded-full ${s.color}`} style={{ width: `${(s.value / maxStatus) * 100}%` }} />
-                </div>
-                <span className="w-10 shrink-0 text-right text-xs font-bold text-ink">{s.value}</span>
+    <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
+      <div className="min-w-0 space-y-6">
+        {/* KPI */}
+        <div className="grid grid-cols-2 gap-4 2xl:grid-cols-4">
+          {kpis.map((kpi) => (
+            <Link key={kpi.label} to={kpi.to} className="flex items-center justify-between gap-3 rounded-xl border border-surface-border bg-white p-4 shadow-subtle transition hover:border-brand-300 hover:shadow-card sm:p-5">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-ink-muted sm:text-sm">{kpi.label}</p>
+                <p className="mt-1 break-words font-display text-lg font-bold leading-tight text-ink sm:truncate sm:text-2xl">{kpi.value}</p>
+                <p className="mt-0.5 text-[11px] text-ink-muted sm:truncate">{kpi.note}</p>
               </div>
-            ))}
-          </div>
-        </section>
+              {kpi.ring != null ? (
+                <span className="hidden sm:block">
+                  <RingProgress percent={kpi.ring} label={`${kpi.ringLabel}: ${Math.round(kpi.ring)}%`} />
+                </span>
+              ) : (
+                <span className={`hidden h-14 w-14 shrink-0 place-items-center rounded-full sm:grid ${kpi.tone}`}>
+                  <kpi.icon size={24} aria-hidden="true" />
+                </span>
+              )}
+            </Link>
+          ))}
+        </div>
 
-        {/* Orders by payment method */}
-        <section className="rounded-3xl border border-surface-border bg-white p-6 shadow-subtle">
-          <h2 className="font-display text-lg font-bold text-ink">Cơ cấu đơn theo phương thức thanh toán</h2>
-          <DoughnutChart data={data.ordersByPayment || []} />
-        </section>
-      </div>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        {/* Top products */}
-        <section className="rounded-3xl border border-surface-border bg-white p-6 shadow-subtle">
-          <h2 className="font-display text-lg font-bold text-ink">Sản phẩm bán chạy</h2>
-          {(data.topProducts || []).length === 0 ? (
-            <p className="mt-5 text-sm text-ink-muted">Chưa có đơn hàng nào.</p>
-          ) : (
-            <ul className="mt-5 space-y-4">
-              {(() => {
-                const maxQty = Math.max(...data.topProducts.map((p) => p.quantity || 0), 1);
-                return data.topProducts.map((p, i) => (
-                  <li key={p._id || i}>
-                    <div className="flex items-center justify-between gap-3 text-sm">
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-50 text-[11px] font-bold text-brand-700">
-                          {i + 1}
-                        </span>
-                        <span className="truncate font-semibold text-ink">{p.name}</span>
-                      </span>
-                      <span className="shrink-0 text-xs font-bold text-brand-700">
-                        {p.quantity} đã bán · {formatCurrency(p.revenue)}
-                      </span>
+        <div className="grid gap-6 2xl:grid-cols-[1fr_1.35fr]">
+          <Card title="Sản phẩm bán chạy" action={<Link to="/admin/products" className={linkCls}>Tất cả <ArrowRight size={13} /></Link>}>
+            {data.topProducts?.length ? (
+              <ol className="divide-y divide-surface-border">
+                {data.topProducts.map((p, i) => (
+                  <li key={p._id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <span className="w-6 shrink-0 text-sm font-bold text-ink-light">#{i + 1}</span>
+                    <ProductImage src={p.image} alt="" className="h-12 w-12 shrink-0 rounded-md bg-surface-subtle" imgClassName="p-1" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-ink">{p.name}</p>
+                      <p className="text-xs text-ink-muted">
+                        {p.price != null ? `${formatCurrency(p.price)}${p.unit ? ` / ${p.unit}` : ''}` : 'Đã ngừng bán'}
+                      </p>
                     </div>
-                    <div className="ml-8 mt-1.5 h-3 overflow-hidden rounded-full bg-surface-subtle">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all"
-                        style={{ width: `${Math.max(((p.quantity || 0) / maxQty) * 100, 3)}%` }}
-                      />
+                    <div className="shrink-0 text-right">
+                      <p className="font-display text-lg font-bold text-ink">{p.quantity}</p>
+                      <p className="text-[11px] text-ink-muted">đã bán · {totalSold ? Math.round((p.quantity / totalSold) * 100) : 0}%</p>
                     </div>
                   </li>
-                ));
-              })()}
-            </ul>
-          )}
-        </section>
+                ))}
+              </ol>
+            ) : (
+              <p className="py-8 text-center text-sm text-ink-muted">Chưa có đơn đủ điều kiện doanh thu.</p>
+            )}
+          </Card>
 
-        {/* Recent orders */}
-        <section className="rounded-3xl border border-surface-border bg-white p-6 shadow-subtle">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold text-ink">Đơn hàng gần đây</h2>
-            <Link to="/admin/orders" className="flex items-center gap-1 text-xs font-bold text-brand-700 hover:text-brand-600">
-              Quản lý <ArrowRight size={13} />
+          <Card title="Doanh thu 6 tháng" action={<span className="hidden text-xs text-ink-muted sm:inline">Đơn đã giao hoặc đã thanh toán · tháng này tính đến hôm nay</span>}>
+            <AreaChart data={monthly} formatValue={formatCurrency} formatAxis={compactCurrency} label="Doanh thu 6 tháng gần nhất" detail={(d) => `${d.count} đơn`} height={280} />
+          </Card>
+        </div>
+
+        <Card title="Đánh giá mới nhất" action={<Link to="/admin/reviews" className={linkCls}>Quản lý đánh giá <ArrowRight size={13} /></Link>}>
+          {data.latestReviews?.length ? (
+            <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+              {data.latestReviews.map((r) => (
+                <article key={r._id} className="flex flex-col rounded-lg border border-surface-border p-4">
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">{(r.user?.fullName || 'K')[0].toUpperCase()}</span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-ink">{r.user?.fullName || 'Khách hàng'}</p>
+                      <p className="text-[11px] text-ink-muted">{new Date(r.createdAt).toLocaleDateString('vi-VN')}</p>
+                    </div>
+                  </div>
+                  <RatingStars rating={{ average: r.rating, count: 1 }} showCount={false} className="mt-3" />
+                  <p className="mt-2 line-clamp-3 flex-1 text-sm text-ink-muted">{r.comment || 'Không có nhận xét.'}</p>
+                  <div className="mt-3 flex items-center gap-2 border-t border-surface-border pt-3">
+                    <ProductImage src={r.product?.images?.[0]} alt="" className="h-8 w-8 shrink-0 rounded bg-surface-subtle" />
+                    <p className="min-w-0 flex-1 truncate text-xs text-ink">{r.product?.name}</p>
+                    {r.isApproved ? (
+                      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700">Đã duyệt</span>
+                    ) : (
+                      <button type="button" onClick={() => approve(r)} className="inline-flex items-center gap-1 rounded-md bg-brand-500 px-2 py-1 text-[11px] font-bold text-white hover:bg-brand-600">
+                        <Check size={12} /> Duyệt
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="py-6 text-center text-sm text-ink-muted">Chưa có đánh giá.</p>
+          )}
+        </Card>
+
+        <Card title="Đơn hàng gần đây" action={<Link to="/admin/orders" className={linkCls}>Tất cả đơn <ArrowRight size={13} /></Link>}>
+          <div className="-mx-5 overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr className="border-y border-surface-border bg-surface-subtle text-left text-xs font-semibold text-ink-muted">
+                  <th className="px-5 py-2.5">Mã đơn</th>
+                  <th className="px-3 py-2.5">Khách hàng</th>
+                  <th className="px-3 py-2.5">Ngày đặt</th>
+                  <th className="px-3 py-2.5 text-right">Tổng tiền</th>
+                  <th className="px-5 py-2.5">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-border">
+                {(data.recentOrders || []).map((o) => (
+                  <tr key={o._id} className="hover:bg-surface-subtle">
+                    <td className="whitespace-nowrap px-5 py-3">
+                      <Link to={`/admin/orders/${o._id}`} className="font-semibold text-brand-600 hover:underline">
+                        {o.orderCode}
+                      </Link>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-ink">{o.user?.fullName || o.user?.email || '—'}</td>
+                    <td className="px-3 py-3 text-ink-muted">{new Date(o.createdAt).toLocaleDateString('vi-VN')}</td>
+                    <td className="px-3 py-3 text-right font-semibold text-ink">{formatCurrency(o.totalAmount)}</td>
+                    <td className="px-5 py-3">
+                      <OrderStatusBadge status={o.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </div>
+
+      {/* Cột phải */}
+      <aside className="grid gap-6 sm:grid-cols-2 xl:grid-cols-1 xl:content-start">
+        <Card>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-ink-muted">Doanh thu tháng này</p>
+              <p className="mt-1 font-display text-2xl font-bold text-ink">{formatCurrency(thisMonth.value)}</p>
+            </div>
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-brand-50 text-brand-600">
+              <TrendingUp size={18} aria-hidden="true" />
+            </span>
+          </div>
+          <div className="mt-4">
+            <Sparkline data={monthly} formatValue={compactCurrency} label="Doanh thu 6 tháng" />
+          </div>
+          <div className="mt-3 flex items-center justify-between border-t border-surface-border pt-3 text-xs">
+            <span className="text-ink-muted">{thisMonth.count} đơn trong tháng</span>
+            <Link to="/admin/orders" className={linkCls}>
+              Xem đơn hàng <ArrowRight size={13} />
             </Link>
           </div>
-          {(data.recentOrders || []).length === 0 ? (
-            <p className="mt-5 text-sm text-ink-muted">Chưa có đơn hàng.</p>
-          ) : (
-            <ul className="mt-4 divide-y divide-surface-border">
-              {data.recentOrders.map((o) => (
-                <li key={o._id} className="flex items-center justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <Link to={`/admin/orders/${o._id}`} className="block truncate text-sm font-bold text-ink hover:text-brand-600">
-                      {o.orderCode}
-                    </Link>
-                    <p className="truncate text-xs text-ink-muted">
-                      {o.user?.fullName || o.user?.email || 'Khách'} · {new Date(o.createdAt).toLocaleDateString('vi-VN')}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3">
-                    <OrderStatusBadge status={o.status} />
-                    <span className="text-sm font-bold text-brand-700">{formatCurrency(o.totalAmount)}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-    </PageContainer>
+        </Card>
+
+        <Card title="Đơn theo trạng thái">
+          <DonutChart
+            data={ORDER_STATUS_SERIES.map((s) => ({ label: s.label, value: statusCount[s.status] || 0, color: s.color }))}
+            centerLabel="Tổng đơn"
+            label="Số đơn theo trạng thái"
+            size={140}
+          />
+        </Card>
+
+        <Card title="Thanh toán" action={<span className="text-[11px] text-ink-muted">Đơn có doanh thu</span>}>
+          <DonutChart
+            data={PAYMENT_SERIES.map((s) => ({ label: s.label, value: paymentCount[s.method] || 0, color: s.color }))}
+            centerLabel="Đơn"
+            label="Số đơn theo phương thức thanh toán"
+            size={120}
+            thickness={10}
+          />
+        </Card>
+
+        <Link to="/admin/inventory" className="flex items-center gap-4 rounded-xl border border-surface-border bg-white p-5 shadow-subtle hover:border-brand-300">
+          <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full ${data.lowStockCount ? 'bg-sale-light text-sale' : 'bg-brand-50 text-brand-600'}`}>
+            {data.lowStockCount ? <AlertTriangle size={22} aria-hidden="true" /> : <Package size={22} aria-hidden="true" />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-lg font-bold text-ink">{data.lowStockCount || 0} sản phẩm</span>
+            <span className="block text-xs text-ink-muted">{data.lowStockCount ? 'đang sắp hết hàng — cần nhập thêm' : 'Tất cả đều đủ hàng'}</span>
+          </span>
+          <ArrowRight size={16} className="text-ink-light" aria-hidden="true" />
+        </Link>
+
+        <Link to="/admin/orders" className="flex items-center gap-4 rounded-xl border border-surface-border bg-white p-5 shadow-subtle hover:border-brand-300 sm:col-span-2 xl:col-span-1">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent-light text-ink">
+            <ShoppingCart size={22} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-lg font-bold text-ink">{data.pendingOrders || 0} đơn</span>
+            <span className="block text-xs text-ink-muted">đang chờ xác nhận</span>
+          </span>
+          <ArrowRight size={16} className="text-ink-light" aria-hidden="true" />
+        </Link>
+      </aside>
+    </div>
   );
 }
