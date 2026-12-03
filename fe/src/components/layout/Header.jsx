@@ -280,6 +280,7 @@ export default function Header() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Tìm kiếm trái cây..."
+              aria-label="Tìm kiếm sản phẩm"
               className="h-8 self-center text-xs"
             />
           </form>

@@ -127,7 +127,7 @@ export default function AdminDataPage({
     <PageContainer>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">Fresh admin</p>
+          <p className="eyebrow">Quản trị Fresh</p>
           <h1 className="mt-3 font-display text-5xl text-forest">{title}</h1>
         </div>
         <div className="flex gap-2">
@@ -150,6 +150,7 @@ export default function AdminDataPage({
               <input
                 type="text"
                 value={search}
+                aria-label="Tìm kiếm"
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Tìm kiếm..."
                 className="w-full rounded-xl border border-surface-border bg-white py-2.5 pl-10 pr-9 text-sm outline-none transition-colors focus:border-leaf"
@@ -170,6 +171,7 @@ export default function AdminDataPage({
             <select
               key={filter.key}
               value={filterValues[filter.key] || ''}
+              aria-label={filter.label || filter.key}
               onChange={(event) =>
                 setFilterValues((current) => ({ ...current, [filter.key]: event.target.value }))
               }

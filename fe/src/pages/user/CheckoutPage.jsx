@@ -306,6 +306,7 @@ export default function CheckoutPage() {
                     <input
                       type="text"
                       value={voucherCode}
+                      aria-label="Mã giảm giá"
                       onChange={(event) => {
                         setVoucherCode(event.target.value.toUpperCase());
                         setVoucherError('');

@@ -111,7 +111,7 @@ export default function Orders() {
     <PageContainer>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">Fresh admin</p>
+          <p className="eyebrow">Quản trị Fresh</p>
           <h1 className="mt-3 font-display text-5xl text-forest">Quản lý đơn hàng</h1>
         </div>
         <Button type="button" variant="secondary" onClick={load} disabled={loading}>
@@ -125,6 +125,7 @@ export default function Orders() {
           <input
             type="text"
             value={search}
+            aria-label="Tìm đơn hàng"
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Tìm theo mã đơn, tên hoặc email khách..."
             className="w-full rounded-xl border border-surface-border bg-white py-2.5 pl-10 pr-9 text-sm outline-none transition-colors focus:border-leaf"
@@ -142,6 +143,7 @@ export default function Orders() {
         </div>
         <select
           value={statusFilter}
+          aria-label="Lọc theo trạng thái đơn"
           onChange={(event) => setStatusFilter(event.target.value)}
           className="rounded-xl border border-surface-border bg-white px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-leaf"
         >
@@ -154,6 +156,7 @@ export default function Orders() {
         </select>
         <select
           value={paymentFilter}
+          aria-label="Lọc theo thanh toán"
           onChange={(event) => setPaymentFilter(event.target.value)}
           className="rounded-xl border border-surface-border bg-white px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-leaf"
         >

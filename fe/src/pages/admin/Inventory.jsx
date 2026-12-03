@@ -78,7 +78,7 @@ export default function Inventory() {
     <PageContainer>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">Fresh admin</p>
+          <p className="eyebrow">Quản trị Fresh</p>
           <h1 className="mt-3 font-display text-5xl text-forest">Quản lý tồn kho</h1>
         </div>
         <Button type="button" variant="secondary" onClick={load}>
@@ -89,12 +89,14 @@ export default function Inventory() {
         <input
           type="search"
           value={search}
+          aria-label="Tìm sản phẩm"
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Tìm theo tên sản phẩm..."
           className="w-full max-w-xs rounded-xl border border-surface-border bg-white px-4 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-50"
         />
         <select
           value={stockFilter}
+          aria-label="Lọc theo tồn kho"
           onChange={(e) => setStockFilter(e.target.value)}
           className="rounded-xl border border-surface-border bg-white px-4 py-2.5 text-sm outline-none focus:border-brand-500"
         >

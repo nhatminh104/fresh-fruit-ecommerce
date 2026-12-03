@@ -117,6 +117,7 @@ export default function ProductsPageVi() {
           <input
             type="search"
             value={searchInput}
+            aria-label="Tìm sản phẩm"
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Tìm theo tên trái cây..."
             className="h-11 w-full rounded-full border border-surface-border bg-surface-subtle py-0 pl-10 pr-4 text-sm leading-11 text-ink outline-none transition-all focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-50"

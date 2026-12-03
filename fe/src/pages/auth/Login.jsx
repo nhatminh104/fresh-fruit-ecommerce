@@ -43,7 +43,7 @@ export default function Login({ portal = 'customer' }) {
 
   return (
     <div className="w-full max-w-md rounded-3xl border border-surface-border bg-white p-7 shadow-card sm:p-9">
-      <p className="eyebrow">Fresh account</p>
+      <p className="eyebrow">Tài khoản Fresh</p>
       <h1 className="mt-2 font-display text-4xl text-forest">{isAdminPortal ? 'Đăng nhập Admin' : 'Đăng nhập'}</h1>
       <p className="mt-2 text-sm text-slate-500">
         {isAdminPortal ? 'Khu vực quản trị dành cho quản trị viên.' : 'Tiếp tục mua sắm và theo dõi đơn hàng của bạn.'}

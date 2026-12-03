@@ -205,7 +205,7 @@ export default function Dashboard() {
     <PageContainer>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow">Fresh admin</p>
+          <p className="eyebrow">Quản trị Fresh</p>
           <h1 className="mt-3 font-display text-4xl text-forest">Tổng quan</h1>
         </div>
         {data.lowStockCount > 0 && (

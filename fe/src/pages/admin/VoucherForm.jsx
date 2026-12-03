@@ -6,6 +6,10 @@ const toNumber = (value) =>
 const toOptionalNumber = (value) =>
   value === '' || value === undefined || value === null ? null : Number(value);
 
+const VN_OFFSET = '+07:00';
+const toVietnamDate = (value) =>
+  value ? new Date(value).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }) : '';
+
 const fields = [
   { key: 'code', section: 'Thông tin mã',
     label: 'Mã voucher',
@@ -32,14 +36,15 @@ const fields = [
     label: 'Ngày bắt đầu',
     type: 'date',
     required: true,
-    toForm: (value) => (value ? String(value).slice(0, 10) : ''),
+    toForm: toVietnamDate,
   },
   {
     key: 'endDate', section: 'Thời gian & lượt dùng',
     label: 'Ngày kết thúc',
     type: 'date',
     required: true,
-    toForm: (value) => (value ? String(value).slice(0, 10) : ''),
+    helpText: 'Voucher dùng được đến hết ngày này (giờ Việt Nam).',
+    toForm: toVietnamDate,
   },
   { key: 'usageLimit', section: 'Thời gian & lượt dùng', label: 'Giới hạn lượt dùng', type: 'number' },
   { key: 'isActive', section: 'Trạng thái', label: 'Đang áp dụng', type: 'checkbox' },
@@ -54,8 +59,8 @@ const toPayload = (form) => ({
   minOrderValue: toNumber(form.minOrderValue) ?? 0,
   maxDiscount: toOptionalNumber(form.maxDiscount),
   usageLimit: toOptionalNumber(form.usageLimit),
-  startDate: form.startDate ? new Date(form.startDate).toISOString() : undefined,
-  endDate: form.endDate ? new Date(form.endDate).toISOString() : undefined,
+  startDate: form.startDate ? new Date(`${form.startDate}T00:00:00${VN_OFFSET}`).toISOString() : undefined,
+  endDate: form.endDate ? new Date(`${form.endDate}T23:59:59.999${VN_OFFSET}`).toISOString() : undefined,
   isActive: form.isActive === undefined ? true : Boolean(form.isActive),
 });
 

@@ -194,7 +194,7 @@ export default function ProductDetailFullPage() {
     <PageContainer>
       {/* Breadcrumb Navigation */}
       <nav
-        aria-label="Breadcrumb"
+        aria-label="Đường dẫn"
         className="mb-6 flex items-center gap-2 text-xs font-semibold text-ink-muted"
       >
         <Link to="/" className="hover:text-brand-500">
@@ -496,6 +496,8 @@ export default function ProductDetailFullPage() {
                           type="button"
                           key={star}
                           onClick={() => setRating(star)}
+                          aria-label={`Chọn ${star} sao`}
+                          aria-pressed={star === rating}
                           className="p-1 hover:scale-110 transition-transform"
                         >
                           <Star
