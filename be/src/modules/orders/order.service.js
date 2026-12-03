@@ -5,7 +5,6 @@ import Product from '../products/product.model.js';
 import Voucher from '../vouchers/voucher.model.js';
 import Cart from '../carts/cart.model.js';
 import Payment from '../payments/payment.model.js';
-import Inventory from '../inventory/inventory.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 
 const addressFields = ['recipientName', 'phone', 'province', 'district', 'ward', 'streetAddress'];
@@ -39,7 +38,6 @@ async function reserveStock(orderItems, session) {
     if (result.modifiedCount !== 1) {
       throw new ApiError(409, `Sản phẩm ${item.productName} không đủ tồn kho`);
     }
-    await Inventory.updateOne({ product: item.product }, { $inc: { quantity: -item.quantity } }, { session });
   }
 }
 
@@ -50,7 +48,6 @@ async function releaseStock(orderItems, session) {
       { $inc: { stock: item.quantity, soldCount: -item.quantity } },
       { session }
     );
-    await Inventory.updateOne({ product: item.product }, { $inc: { quantity: item.quantity } }, { session });
   }
 }
 

@@ -17,7 +17,7 @@ export default function Inventory() {
   const [search, setSearch] = useState('');
   const [stockFilter, setStockFilter] = useState('');
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ quantity: '', lowStockAt: '' });
+  const [form, setForm] = useState({ adjustment: '', lowStockAt: '' });
   const [saving, setSaving] = useState(false);
 
   const load = async () => {
@@ -39,7 +39,7 @@ export default function Inventory() {
 
   const openEdit = (item) => {
     setEditing(item);
-    setForm({ quantity: String(item.quantity ?? ''), lowStockAt: String(item.lowStockAt ?? 5) });
+    setForm({ adjustment: '', lowStockAt: String(item.lowStockAt ?? 5) });
   };
 
   const save = async (event) => {
@@ -47,7 +47,7 @@ export default function Inventory() {
     setSaving(true);
     try {
       await updateAdmin('inventory', editing.product?._id || editing.product, {
-        quantity: Number(form.quantity),
+        adjustment: form.adjustment === '' ? 0 : Number(form.adjustment),
         lowStockAt: Number(form.lowStockAt),
       });
       toast.success('Đã cập nhật tồn kho.');
@@ -60,10 +60,15 @@ export default function Inventory() {
     }
   };
 
+  // Cùng quy tắc với dashboard: chỉ sản phẩm đang bán mới bị coi là sắp hết hàng.
+  const isLow = (item) => item.product?.isActive !== false && item.quantity <= (item.lowStockAt ?? 5);
+  const adjustment = Number(form.adjustment) || 0;
+  const nextQuantity = editing ? editing.quantity + adjustment : 0;
+
   const filtered = items.filter((item) => {
     const q = search.trim().toLowerCase();
     if (q && !(item.product?.name || '').toLowerCase().includes(q)) return false;
-    const low = item.quantity <= (item.lowStockAt ?? 5);
+    const low = isLow(item);
     if (stockFilter === 'low' && !low) return false;
     if (stockFilter === 'ok' && low) return false;
     return true;
@@ -123,7 +128,8 @@ export default function Inventory() {
             </thead>
             <tbody>
               {filtered.map((item) => {
-                const low = item.quantity <= (item.lowStockAt ?? 5);
+                const low = isLow(item);
+                const inactive = item.product?.isActive === false;
                 return (
                   <tr className="border-b last:border-0" key={item.product?._id || item.product}>
                     <td className="px-5 py-4 font-semibold text-forest">{item.product?.name || '-'}</td>
@@ -131,9 +137,9 @@ export default function Inventory() {
                     <td className="px-5 py-4">{item.lowStockAt ?? 5}</td>
                     <td className="px-5 py-4">
                       <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-bold ${low ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-700'}`}
+                        className={`rounded-full px-2.5 py-1 text-xs font-bold ${inactive ? 'bg-slate-100 text-slate-500' : low ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-700'}`}
                       >
-                        {low ? 'Sắp hết' : 'Đủ hàng'}
+                        {inactive ? 'Ngừng bán' : low ? 'Sắp hết' : 'Đủ hàng'}
                       </span>
                     </td>
                     <td className="px-5 py-4">
@@ -158,13 +164,18 @@ export default function Inventory() {
         {editing && (
           <form className="space-y-4" onSubmit={save}>
             <p className="text-sm font-semibold text-ink">{editing.product?.name}</p>
+            <p className="text-sm text-slate-600">
+              Đang tồn: <strong>{editing.quantity}</strong> {editing.product?.unit}
+            </p>
             <Input
-              label="Số lượng tồn kho"
+              label="Điều chỉnh (+ nhập thêm, − xuất bớt)"
               type="number"
-              min="0"
-              required
-              value={form.quantity}
-              onChange={(e) => setForm((c) => ({ ...c, quantity: e.target.value }))}
+              step="1"
+              min={-editing.quantity}
+              placeholder="VD: 20 hoặc -3"
+              value={form.adjustment}
+              onChange={(e) => setForm((c) => ({ ...c, adjustment: e.target.value }))}
+              helperText={`Sau điều chỉnh: ${nextQuantity} ${editing.product?.unit || ''}`}
             />
             <Input
               label="Mức cảnh báo hết hàng"
@@ -175,7 +186,7 @@ export default function Inventory() {
               onChange={(e) => setForm((c) => ({ ...c, lowStockAt: e.target.value }))}
             />
             <div className="flex gap-3">
-              <Button type="submit" disabled={saving}>
+              <Button type="submit" disabled={saving || nextQuantity < 0}>
                 {saving ? 'Đang lưu...' : 'Lưu'}
               </Button>
               <Button type="button" variant="secondary" onClick={() => setEditing(null)}>

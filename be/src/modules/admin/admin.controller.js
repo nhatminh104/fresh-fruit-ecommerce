@@ -28,4 +28,4 @@ export const createVoucher = asyncHandler(async (req, res) => res.status(201).js
 export const updateVoucher = asyncHandler(async (req, res) => send(res, await service.updateVoucher(req.params.id, req.body)));
 export const deleteVoucher = asyncHandler(async (req, res) => send(res, await service.archiveVoucher(req.params.id)));
 export const inventory = asyncHandler(async (req, res) => send(res, await service.listInventory()));
-export const updateInventory = asyncHandler(async (req, res) => send(res, await service.updateInventory(req.params.productId, req.body.quantity, req.body.lowStockAt)));
+export const adjustStock = asyncHandler(async (req, res) => send(res, await service.adjustStock(req.params.productId, req.body)));

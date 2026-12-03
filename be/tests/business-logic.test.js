@@ -11,7 +11,6 @@ import Category from '../src/modules/categories/category.model.js';
 import Product from '../src/modules/products/product.model.js';
 import Order from '../src/modules/orders/order.model.js';
 import Payment from '../src/modules/payments/payment.model.js';
-import Inventory from '../src/modules/inventory/inventory.model.js';
 import Voucher from '../src/modules/vouchers/voucher.model.js';
 import AuthSession from '../src/modules/auth/auth.model.js';
 import { createOrder, cancelOrder, findOrder } from '../src/modules/orders/order.service.js';
@@ -41,7 +40,6 @@ before(async () => {
   await Order.syncIndexes();
   await Product.syncIndexes();
   await Payment.syncIndexes();
-  await Inventory.syncIndexes();
 
   server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
@@ -65,7 +63,6 @@ beforeEach(async () => {
     Product.deleteMany({}),
     Order.deleteMany({}),
     Payment.deleteMany({}),
-    Inventory.deleteMany({}),
     Voucher.deleteMany({}),
     AuthSession.deleteMany({})
   ]);
@@ -88,11 +85,6 @@ async function setupTestCatalog(stock = 10, price = 50000) {
     soldCount: 0,
     isActive: true
   });
-  await Inventory.create({
-    product: product._id,
-    quantity: stock,
-    lowStockAt: 5
-  });
   return { category, product };
 }
 
@@ -108,7 +100,7 @@ async function createTestUser(role = 'customer') {
 }
 
 // 1. Tạo đơn hàng thành công
-test('1. Tạo đơn hàng thành công: trừ tồn kho, cập nhật inventory, tạo order đúng dữ liệu và hỗ trợ không có idempotencyKey', async () => {
+test('1. Tạo đơn hàng thành công: trừ tồn kho, tạo order đúng dữ liệu và hỗ trợ không có idempotencyKey', async () => {
   const user = await createTestUser();
   const { product } = await setupTestCatalog(10);
 
@@ -128,8 +120,6 @@ test('1. Tạo đơn hàng thành công: trừ tồn kho, cập nhật inventory
   assert.equal(updatedProduct.stock, 8);
   assert.equal(updatedProduct.soldCount, 2);
 
-  const inventory = await Inventory.findOne({ product: product._id });
-  assert.equal(inventory.quantity, 8);
 
   // Không có idempotencyKey thì tạo đơn tiếp theo của cùng user không bị lỗi duplicate key 11000
   const secondOrder = await createOrder({
@@ -301,8 +291,6 @@ test('5. Hủy đơn thành công: hoàn lại tồn kho chính xác, cập nh�
   assert.equal(productAfterCancel.stock, 10);
   assert.equal(productAfterCancel.soldCount, 0);
 
-  const inventory = await Inventory.findOne({ product: product._id });
-  assert.equal(inventory.quantity, 10);
 });
 
 // 6. Hủy đơn hai lần
@@ -540,14 +528,14 @@ test('13. User thông thường truy cập API quản trị tồn kho: chặn v�
   const adminToken = signToken({ sub: String(admin._id), sid: String(adminSession._id), role: 'admin', type: 'access' }, 3600);
 
   // Không có token -> 401
-  const resNoAuth = await fetch(`http://127.0.0.1:${serverPort}/api/inventory`);
+  const resNoAuth = await fetch(`http://127.0.0.1:${serverPort}/api/admin/inventory`);
   assert.equal(resNoAuth.status, 401);
 
-  // Customer token -> 403 Forbidden
-  const resCustomer = await fetch(`http://127.0.0.1:${serverPort}/api/inventory`, {
-    headers: { authorization: `Bearer ${customerToken}` }
+  // Endpoint trùng /api/inventory đã bỏ (ADR 0001)
+  const resRemoved = await fetch(`http://127.0.0.1:${serverPort}/api/inventory`, {
+    headers: { authorization: `Bearer ${adminToken}` }
   });
-  assert.equal(resCustomer.status, 403);
+  assert.equal(resRemoved.status, 404);
 
   // Customer token truy cập /api/admin/inventory -> 403 Forbidden
   const resCustomerAdmin = await fetch(`http://127.0.0.1:${serverPort}/api/admin/inventory`, {
@@ -556,7 +544,7 @@ test('13. User thông thường truy cập API quản trị tồn kho: chặn v�
   assert.equal(resCustomerAdmin.status, 403);
 
   // Admin token -> 200 OK
-  const resAdmin = await fetch(`http://127.0.0.1:${serverPort}/api/inventory`, {
+  const resAdmin = await fetch(`http://127.0.0.1:${serverPort}/api/admin/inventory`, {
     headers: { authorization: `Bearer ${adminToken}` }
   });
   assert.equal(resAdmin.status, 200);

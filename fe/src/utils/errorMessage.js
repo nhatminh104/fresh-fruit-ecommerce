@@ -8,7 +8,6 @@ const translations = {
   'Voucher not found': 'Không tìm thấy mã giảm giá',
   'User not found': 'Không tìm thấy người dùng',
   'Invalid order status transition': 'Chuyển trạng thái đơn hàng không hợp lệ',
-  'Inventory quantity must be a non-negative integer': 'Số lượng tồn kho phải là số nguyên không âm',
 };
 export function getErrorMessage(error, fallback = 'Có lỗi xảy ra, vui lòng thử lại.') {
   const message = error?.response?.data?.message || error?.message;

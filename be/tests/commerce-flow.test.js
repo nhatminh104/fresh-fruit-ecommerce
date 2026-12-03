@@ -10,7 +10,6 @@ import Category from '../src/modules/categories/category.model.js';
 import Product from '../src/modules/products/product.model.js';
 import Order from '../src/modules/orders/order.model.js';
 import Payment from '../src/modules/payments/payment.model.js';
-import Inventory from '../src/modules/inventory/inventory.model.js';
 import Voucher from '../src/modules/vouchers/voucher.model.js';
 import Review from '../src/modules/reviews/review.model.js';
 import Address from '../src/modules/addresses/address.model.js';
@@ -55,7 +54,7 @@ after(async () => {
 beforeEach(async () => {
   await Promise.all([
     User.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}),
-    Order.deleteMany({}), Payment.deleteMany({}), Inventory.deleteMany({}),
+    Order.deleteMany({}), Payment.deleteMany({}),
     Voucher.deleteMany({}), Review.deleteMany({}), Address.deleteMany({}),
     Cart.deleteMany({}), AuthSession.deleteMany({})
   ]);
@@ -67,7 +66,6 @@ async function setupCatalog(stock = 20, price = 40000) {
     name: 'Táo Envy', slug: `tao-envy-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     category: category._id, price, unit: 'kg', origin: 'Lâm Đồng', stock, soldCount: 0, isActive: true
   });
-  await Inventory.create({ product: product._id, quantity: stock, lowStockAt: 5 });
   return { category, product };
 }
 

@@ -12,7 +12,6 @@ import Voucher from '../src/modules/vouchers/voucher.model.js';
 import User from '../src/modules/users/user.model.js';
 import AuthSession from '../src/modules/auth/auth.model.js';
 import Review from '../src/modules/reviews/review.model.js';
-import Inventory from '../src/modules/inventory/inventory.model.js';
 import { testDatabaseUri } from './helpers/db.js';
 import { startTestServer, createUserWithToken } from './helpers/http.js';
 
@@ -31,7 +30,7 @@ after(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([Review.deleteMany({}), Inventory.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), Voucher.deleteMany({}), User.deleteMany({}), AuthSession.deleteMany({})]);
+  await Promise.all([Review.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), Voucher.deleteMany({}), User.deleteMany({}), AuthSession.deleteMany({})]);
   ({ token: adminToken } = await createUserWithToken('admin'));
 });
 
@@ -129,10 +128,59 @@ test('sửa voucher vẫn kiểm tra ngày kết thúc và phần trăm tối đ
   assert.equal(fixed.status, 200, 'giảm cố định được phép lớn hơn 100');
 });
 
-test('cập nhật tồn kho không gửi ngưỡng thì giữ ngưỡng cũ', async () => {
+test('điều chỉnh tồn kho không gửi ngưỡng thì giữ ngưỡng cũ', async () => {
   const { product } = await seedCatalog();
-  await Inventory.create({ product: product._id, quantity: 10, lowStockAt: 12 });
-  const res = await api.request('PATCH', `/admin/inventory/${product._id}`, { token: adminToken, body: { quantity: 30 } });
+  await Product.updateOne({ _id: product._id }, { $set: { lowStockAt: 12 } });
+  const res = await api.request('PATCH', `/admin/inventory/${product._id}`, { token: adminToken, body: { adjustment: 20 } });
   assert.equal(res.status, 200);
-  assert.equal((await Inventory.findOne({ product: product._id }).lean()).lowStockAt, 12);
+  const saved = await Product.findById(product._id).lean();
+  assert.equal(saved.stock, 30);
+  assert.equal(saved.lowStockAt, 12);
+});
+
+test('điều chỉnh tồn kho là cộng/trừ, không ghi đè phần đơn hàng vừa trừ', async () => {
+  const { product } = await seedCatalog();
+  // Admin mở màn hình khi tồn 10; trong lúc đó một đơn hàng trừ 3.
+  await Product.updateOne({ _id: product._id }, { $inc: { stock: -3 } });
+  const res = await api.request('PATCH', `/admin/inventory/${product._id}`, { token: adminToken, body: { adjustment: 5 } });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.data.quantity, 12, '10 - 3 (đơn hàng) + 5 (nhập)');
+});
+
+test('xuất kho quá số đang tồn bị từ chối, tồn kho không âm', async () => {
+  const { product } = await seedCatalog();
+  const res = await api.request('PATCH', `/admin/inventory/${product._id}`, { token: adminToken, body: { adjustment: -11 } });
+  assert.equal(res.status, 409);
+  assert.equal((await Product.findById(product._id).lean()).stock, 10);
+
+  const ok = await api.request('PATCH', `/admin/inventory/${product._id}`, { token: adminToken, body: { adjustment: -10 } });
+  assert.equal(ok.body.data.quantity, 0);
+});
+
+test('điều chỉnh tồn kho: dữ liệu không hợp lệ trả 400', async () => {
+  const { product } = await seedCatalog();
+  for (const body of [{}, { adjustment: 1.5 }, { adjustment: 'abc' }, { lowStockAt: -1 }]) {
+    const res = await api.request('PATCH', `/admin/inventory/${product._id}`, { token: adminToken, body });
+    assert.equal(res.status, 400, JSON.stringify(body));
+  }
+});
+
+test('sửa sản phẩm không được ghi đè tồn kho', async () => {
+  const { product } = await seedCatalog();
+  const res = await api.request('PATCH', `/admin/products/${product._id}`, { token: adminToken, body: { stock: 99 } });
+  assert.equal(res.status, 400);
+  assert.equal((await Product.findById(product._id).lean()).stock, 10);
+});
+
+test('dashboard và màn hình Tồn kho dùng chung ngưỡng sắp hết hàng', async () => {
+  const { category } = await seedCatalog(); // Táo Envy: tồn 10, ngưỡng 5 → đủ hàng
+  await Product.create({ name: 'Cam', slug: 'cam', category: category._id, price: 1, unit: 'kg', origin: 'VN', stock: 3 });
+  await Product.create({ name: 'Lê', slug: 'le', category: category._id, price: 1, unit: 'kg', origin: 'VN', stock: 8, lowStockAt: 8 });
+  await Product.create({ name: 'Ngừng bán', slug: 'ngung-ban', category: category._id, price: 1, unit: 'kg', origin: 'VN', stock: 0, isActive: false });
+
+  const dashboard = await api.request('GET', '/admin/dashboard', { token: adminToken });
+  const inventory = await api.request('GET', '/admin/inventory', { token: adminToken });
+  const lowInList = inventory.body.data.filter((item) => item.product.isActive && item.quantity <= item.lowStockAt);
+  assert.equal(dashboard.body.data.lowStockCount, 2);
+  assert.equal(lowInList.length, 2);
 });

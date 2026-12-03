@@ -68,22 +68,18 @@ Rate limit tạo đơn: 30 req / 15 phút / user-IP.
 - `GET /mine` (auth) — review của tôi.
 - `POST /` (auth) `{ product, rating 1-5, comment?, order? }` — chỉ cho đơn `delivered` chứa sản phẩm; mỗi user 1 review / sản phẩm; mặc định chờ duyệt.
 
-## Inventory — `/api/inventory` (admin)
-
-- `GET /` — tồn kho theo sản phẩm (`quantity` = `Product.stock`, `lowStockAt`).
-
 ## Admin — `/api/admin/*` (admin)
 
 | Resource | Endpoints |
 |---|---|
 | `/dashboard` | GET — users, products, orders, revenue, ordersByStatus, monthlyRevenue (6 tháng), topProducts (5), lowStockCount, recentOrders (5) |
-| `/products` | GET, POST; `/products/:id` PATCH, DELETE (archive = isActive:false) |
-| `/categories` | GET, POST; `/categories/:id` PATCH, DELETE |
+| `/products` | GET, POST (nhận `stock`, `lowStockAt` ban đầu); `/products/:id` GET, PATCH (không nhận `stock` → 400), DELETE (archive = isActive:false). Field tùy chọn gửi `null`/`""` để xóa. |
+| `/categories` | GET, POST; `/categories/:id` GET, PATCH, DELETE |
 | `/orders` | GET, `/orders/:id` GET; `/orders/:id` PATCH `{status}` — chuyển trạng thái theo `Order.allowedTransitions` |
 | `/users` | GET, `/users/:id` GET; `/users/:id` PATCH `{fullName, phone, role, status}` — admin không thể tự đổi `role`/`status` của chính mình (400) |
-| `/reviews` | GET; `/reviews/:id` PATCH `{isApproved}`, DELETE |
-| `/vouchers` | GET, POST; `/vouchers/:id` PATCH, DELETE |
-| `/inventory` | GET; `/inventory/:productId` PATCH `{quantity, lowStockAt}` |
+| `/reviews` | GET; `/reviews/:id` PATCH `{isApproved: true\|false}`, DELETE |
+| `/vouchers` | GET, POST; `/vouchers/:id` GET, PATCH, DELETE |
+| `/inventory` | GET — `[{ product, quantity (= Product.stock), lowStockAt }]`; `/inventory/:productId` PATCH `{adjustment, lowStockAt?}` — cộng/trừ tồn kho (xuất quá số tồn → 409) |
 
 ## Trạng thái đơn hàng
 

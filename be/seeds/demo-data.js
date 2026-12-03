@@ -11,7 +11,6 @@ import User from '../src/modules/users/user.model.js';
 import Category from '../src/modules/categories/category.model.js';
 import Product from '../src/modules/products/product.model.js';
 import Voucher from '../src/modules/vouchers/voucher.model.js';
-import Inventory from '../src/modules/inventory/inventory.model.js';
 import Address from '../src/modules/addresses/address.model.js';
 import Cart from '../src/modules/carts/cart.model.js';
 import Wishlist from '../src/modules/wishlists/wishlist.model.js';
@@ -147,7 +146,6 @@ async function main() {
     existed ? bump('products_existing') : bump('products_new');
     const saved = await Product.findOne({ slug: p.slug }).select('_id stock').lean();
     productDocs.push(saved);
-    await Inventory.findOneAndUpdate({ product: saved._id }, { $setOnInsert: { quantity: saved.stock, lowStockAt: 5 } }, { upsert: true });
   }
   // Tất cả products active để chọn ngẫu nhiên có kiểm soát
   const allProducts = await Product.find({ isActive: true }).select('_id slug name price stock').lean();
@@ -323,8 +321,7 @@ async function main() {
     orders: await Order.countDocuments(),
     payments: await Payment.countDocuments(),
     reviews: await Review.countDocuments(),
-    vouchers: await Voucher.countDocuments(),
-    inventories: await Inventory.countDocuments()
+    vouchers: await Voucher.countDocuments()
   };
   console.log('Final counts:', JSON.stringify(final));
 }
