@@ -158,7 +158,19 @@ test('error handler maps common mongoose errors to safe API responses', () => {
   const response = { statusCode: 0, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; } };
   errorHandler({ name: 'CastError', path: '_id', message: 'Cast failed' }, {}, response, () => {});
   assert.equal(response.statusCode, 400);
-  assert.match(response.body.message, /Invalid/);
+  assert.equal(response.body.message, 'Giá trị _id không hợp lệ');
+
+  // Message mặc định tiếng Anh của Mongoose đổi sang tiếng Việt; message tự viết giữ nguyên.
+  errorHandler({ name: 'ValidationError', errors: {
+    name: { kind: 'required', path: 'name', message: 'Path `name` is required.' },
+    price: { kind: 'min', path: 'price', message: 'Giá phải lớn hơn 0' }
+  } }, {}, response, () => {});
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.body.message, 'Thiếu name, Giá phải lớn hơn 0');
+
+  errorHandler({ code: 11000 }, {}, response, () => {});
+  assert.equal(response.statusCode, 409);
+  assert.equal(response.body.message, 'Dữ liệu bị trùng với một bản ghi đã có');
 });
 
 test('error handler không trả chi tiết lỗi 500 cho client', () => {

@@ -1,15 +1,8 @@
-const translations = {
-  'Email is already registered': 'Email đã được đăng ký',
-  'Invalid email or password': 'Email hoặc mật khẩu không đúng',
-  'Order not found': 'Không tìm thấy đơn hàng',
-  'Product not found': 'Không tìm thấy sản phẩm',
-  'Category not found': 'Không tìm thấy danh mục',
-  'Review not found': 'Không tìm thấy đánh giá',
-  'Voucher not found': 'Không tìm thấy mã giảm giá',
-  'User not found': 'Không tìm thấy người dùng',
-  'Invalid order status transition': 'Chuyển trạng thái đơn hàng không hợp lệ',
-};
+// Thông báo lỗi hiển thị cho người dùng: ưu tiên message tiếng Việt từ API.
+// Không có phản hồi từ server (mất mạng, server tắt) thì dùng câu tiếng Việt thay cho lỗi gốc của trình duyệt/axios.
 export function getErrorMessage(error, fallback = 'Có lỗi xảy ra, vui lòng thử lại.') {
-  const message = error?.response?.data?.message || error?.message;
-  return translations[message] || message || fallback;
+  const apiMessage = error?.response?.data?.message;
+  if (apiMessage) return apiMessage;
+  if (error?.request && !error?.response) return 'Không kết nối được máy chủ, vui lòng thử lại.';
+  return error?.message || fallback;
 }

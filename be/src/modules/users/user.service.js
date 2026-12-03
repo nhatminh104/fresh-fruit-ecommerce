@@ -21,7 +21,7 @@ export function toPublicUser(user) {
 
 export async function getProfile(userId) {
   const user = await User.findById(userId);
-  if (!user) throw new ApiError(404, 'User not found');
+  if (!user) throw new ApiError(404, 'Không tìm thấy người dùng');
   return toPublicUser(user);
 }
 
@@ -31,6 +31,6 @@ export async function updateProfile(userId, payload = {}) {
   if (payload.phone !== undefined) updates.phone = String(payload.phone).trim();
 
   const user = await User.findByIdAndUpdate(userId, { $set: updates }, { new: true, runValidators: true });
-  if (!user) throw new ApiError(404, 'User not found');
+  if (!user) throw new ApiError(404, 'Không tìm thấy người dùng');
   return toPublicUser(user);
 }

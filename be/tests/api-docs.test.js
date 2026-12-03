@@ -45,9 +45,9 @@ test('mọi endpoint trong spec đều là route có thật của API', async ()
   for (const [path, methods] of Object.entries(openapiSpec.paths)) {
     for (const method of Object.keys(methods)) {
       const url = path.replace(/\{[^}]+\}/g, fakeId);
-      // Không gửi token: route có thật trả 401/400/404 nghiệp vụ, route không tồn tại trả "Route not found".
+      // Không gửi token: route có thật trả 401/400/404 nghiệp vụ, route không tồn tại trả "Không tìm thấy đường dẫn".
       const response = await api.request(method.toUpperCase(), url, { body: ['post', 'patch'].includes(method) ? {} : undefined });
-      if (String(response.body?.message || '').startsWith('Route not found')) missing.push(`${method.toUpperCase()} ${path}`);
+      if (String(response.body?.message || '').startsWith('Không tìm thấy đường dẫn')) missing.push(`${method.toUpperCase()} ${path}`);
     }
   }
   assert.deepEqual(missing, [], 'spec mô tả route không tồn tại');

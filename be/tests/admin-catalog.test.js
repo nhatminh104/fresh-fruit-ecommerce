@@ -67,8 +67,12 @@ test('admin lấy chi tiết sản phẩm, danh mục, voucher để sửa', asy
 
 test('chi tiết admin: id sai trả 400, không tồn tại trả 404, khách hàng bị 403', async () => {
   const { token: customerToken } = await createUserWithToken('customer');
-  assert.equal((await api.request('GET', '/admin/products/khong-hop-le', { token: adminToken })).status, 400);
-  assert.equal((await api.request('GET', `/admin/vouchers/${new mongoose.Types.ObjectId()}`, { token: adminToken })).status, 404);
+  const invalid = await api.request('GET', '/admin/products/khong-hop-le', { token: adminToken });
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.body.message, 'Mã sản phẩm không hợp lệ');
+  const missing = await api.request('GET', `/admin/vouchers/${new mongoose.Types.ObjectId()}`, { token: adminToken });
+  assert.equal(missing.status, 404);
+  assert.equal(missing.body.message, 'Không tìm thấy voucher');
   assert.equal((await api.request('GET', `/admin/categories/${new mongoose.Types.ObjectId()}`, { token: customerToken })).status, 403);
 });
 
