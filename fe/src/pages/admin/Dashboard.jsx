@@ -176,12 +176,11 @@ export default function Dashboard() {
 
         <Card title="Đơn hàng gần đây" action={<Link to="/admin/orders" className={linkCls}>Tất cả đơn <ArrowRight size={13} /></Link>}>
           <div className="-mx-5 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-sm">
+            <table className="w-full min-w-[480px] text-sm">
               <thead>
                 <tr className="border-y border-surface-border bg-surface-subtle text-left text-xs font-semibold text-ink-muted">
-                  <th className="px-5 py-2.5">Mã đơn</th>
+                  <th className="px-5 py-2.5">Mã đơn · ngày đặt</th>
                   <th className="px-3 py-2.5">Khách hàng</th>
-                  <th className="px-3 py-2.5">Ngày đặt</th>
                   <th className="px-3 py-2.5 text-right">Tổng tiền</th>
                   <th className="px-5 py-2.5">Trạng thái</th>
                 </tr>
@@ -193,11 +192,11 @@ export default function Dashboard() {
                       <Link to={`/admin/orders/${o._id}`} className="font-semibold text-brand-600 hover:underline">
                         {o.orderCode}
                       </Link>
+                      <p className="text-xs text-ink-muted">{new Date(o.createdAt).toLocaleDateString('vi-VN')}</p>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-ink">{o.user?.fullName || o.user?.email || '—'}</td>
-                    <td className="px-3 py-3 text-ink-muted">{new Date(o.createdAt).toLocaleDateString('vi-VN')}</td>
                     <td className="px-3 py-3 text-right font-semibold text-ink">{formatCurrency(o.totalAmount)}</td>
-                    <td className="px-5 py-3">
+                    <td className="whitespace-nowrap px-5 py-3">
                       <OrderStatusBadge status={o.status} />
                     </td>
                   </tr>
