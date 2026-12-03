@@ -4,6 +4,9 @@ import { listAdmin } from '../../services/adminService';
 
 const toNumber = (value) =>
   value === '' || value === undefined || value === null ? undefined : Number(value);
+// Field tùy chọn: để trống nghĩa là xóa giá trị (gửi null để backend $unset).
+const toOptionalNumber = (value) =>
+  value === '' || value === undefined || value === null ? null : Number(value);
 
 export default function ProductForm() {
   const [categories, setCategories] = useState([]);
@@ -20,7 +23,7 @@ export default function ProductForm() {
       key: 'slug',
       label: 'Slug',
       required: true,
-      placeholder: 'vi-du:-tao-ngot-ngap',
+      placeholder: 'tao-envy-new-zealand',
       helpText: 'Chữ thường, gạch ngang, không dấu.',
     },
     {
@@ -49,7 +52,7 @@ export default function ProductForm() {
   const toPayload = (form) => ({
     ...form,
     price: toNumber(form.price),
-    originalPrice: toNumber(form.originalPrice),
+    originalPrice: toOptionalNumber(form.originalPrice),
     stock: toNumber(form.stock),
     images: String(form.images || '')
       .split(',')

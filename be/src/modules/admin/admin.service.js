@@ -15,7 +15,28 @@ const id = (value, label = 'Id') => {
   return value;
 };
 
-const pick = (source, fields) => Object.fromEntries(fields.filter((field) => source[field] !== undefined).map((field) => [field, source[field]]));
+// Field nhận null/'' để admin xóa trống giá trị tùy chọn (không áp dụng cho field bắt buộc).
+const CLEARABLE = new Set(['originalPrice', 'description', 'origin', 'image', 'maxDiscount', 'usageLimit']);
+const isEmpty = (value) => value === null || value === '';
+
+const pick = (source, fields) => Object.fromEntries(
+  fields
+    .filter((field) => source[field] !== undefined && !(CLEARABLE.has(field) && isEmpty(source[field])))
+    .map((field) => [field, source[field]])
+);
+
+// Update document: field rỗng trong CLEARABLE bị $unset thay vì bị bỏ qua.
+const toUpdate = (source, fields) => {
+  const $set = pick(source, fields);
+  const $unset = Object.fromEntries(fields.filter((field) => CLEARABLE.has(field) && isEmpty(source[field])).map((field) => [field, 1]));
+  return { $set, ...(Object.keys($unset).length ? { $unset } : {}) };
+};
+
+const findOr404 = async (Model, value, label) => {
+  const item = await Model.findById(id(value, `${label} id`)).lean();
+  if (!item) throw new ApiError(404, `${label} not found`);
+  return item;
+};
 
 export async function dashboard() {
   const sixMonthsAgo = new Date();
@@ -65,6 +86,7 @@ export async function dashboard() {
 }
 
 export const listProducts = () => Product.find().populate('category', 'name slug').sort({ createdAt: -1 }).lean();
+export const getProduct = (productId) => findOr404(Product, productId, 'Product');
 async function assertCategoryExists(categoryId) {
   if (categoryId === undefined || categoryId === null || categoryId === '') return;
   if (!mongoose.isValidObjectId(categoryId)) throw new ApiError(400, 'Danh mục không hợp lệ');
@@ -93,7 +115,7 @@ export async function updateProduct(productId, payload) {
     if (!Number.isInteger(stock) || stock < 0) throw new ApiError(400, 'Tồn kho phải là số nguyên không âm');
   }
   await assertCategoryExists(payload.category);
-  const product = await Product.findByIdAndUpdate(id(productId, 'Product id'), { $set: pick(payload, ['name', 'slug', 'description', 'category', 'price', 'originalPrice', 'unit', 'origin', 'images', 'stock', 'isFeatured', 'isActive']) }, { new: true, runValidators: true });
+  const product = await Product.findByIdAndUpdate(id(productId, 'Product id'), toUpdate(payload, ['name', 'slug', 'description', 'category', 'price', 'originalPrice', 'unit', 'origin', 'images', 'stock', 'isFeatured', 'isActive']), { new: true, runValidators: true });
   if (!product) throw new ApiError(404, 'Product not found');
   if (payload.stock !== undefined) {
     await Inventory.findOneAndUpdate(
@@ -109,9 +131,10 @@ export async function archiveProduct(productId) {
 }
 
 export const listCategories = () => Category.find().sort({ name: 1 }).lean();
+export const getCategory = (categoryId) => findOr404(Category, categoryId, 'Category');
 export async function createCategory(payload) { return Category.create(pick(payload, ['name', 'slug', 'description', 'image', 'isActive'])); }
 export async function updateCategory(categoryId, payload) {
-  const category = await Category.findByIdAndUpdate(id(categoryId, 'Category id'), { $set: pick(payload, ['name', 'slug', 'description', 'image', 'isActive']) }, { new: true, runValidators: true });
+  const category = await Category.findByIdAndUpdate(id(categoryId, 'Category id'), toUpdate(payload, ['name', 'slug', 'description', 'image', 'isActive']), { new: true, runValidators: true });
   if (!category) throw new ApiError(404, 'Category not found');
   return category;
 }
@@ -179,16 +202,17 @@ export async function updateReview(reviewId, isApproved) {
 export async function deleteReview(reviewId) { const result = await Review.findByIdAndDelete(id(reviewId, 'Review id')); if (!result) throw new ApiError(404, 'Review not found'); return { deleted: true }; }
 
 export const listVouchers = () => Voucher.find().sort({ createdAt: -1 }).lean();
+export const getVoucher = (voucherId) => findOr404(Voucher, voucherId, 'Voucher');
 export async function createVoucher(payload) { return Voucher.create(pick(payload, ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'isActive'])); }
 export async function updateVoucher(voucherId, payload) {
   const existing = await Voucher.findById(id(voucherId, 'Voucher id')).lean();
   if (!existing) throw new ApiError(404, 'Voucher not found');
-  if (payload.usageLimit !== undefined && payload.usageLimit !== null) {
+  if (payload.usageLimit !== undefined && !isEmpty(payload.usageLimit)) {
     const limit = Number(payload.usageLimit);
     if (!Number.isInteger(limit) || limit < 1) throw new ApiError(400, 'Giới hạn lượt dùng phải là số nguyên >= 1');
     if (limit < (existing.usedCount || 0)) throw new ApiError(400, `Không thể giảm giới hạn xuống dưới số lượt đã dùng (${existing.usedCount})`);
   }
-  const voucher = await Voucher.findByIdAndUpdate(id(voucherId, 'Voucher id'), { $set: pick(payload, ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'isActive']) }, { new: true, runValidators: true });
+  const voucher = await Voucher.findByIdAndUpdate(id(voucherId, 'Voucher id'), toUpdate(payload, ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'isActive']), { new: true, runValidators: true });
   if (!voucher) throw new ApiError(404, 'Voucher not found');
   return voucher;
 }

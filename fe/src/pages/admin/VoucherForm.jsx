@@ -2,6 +2,9 @@ import EntityForm from '../../components/admin/EntityForm';
 
 const toNumber = (value) =>
   value === '' || value === undefined || value === null ? undefined : Number(value);
+// Field tùy chọn: để trống nghĩa là xóa giá trị (gửi null để backend $unset).
+const toOptionalNumber = (value) =>
+  value === '' || value === undefined || value === null ? null : Number(value);
 
 const fields = [
   { key: 'code', section: 'Thông tin mã',
@@ -49,8 +52,8 @@ const toPayload = (form) => ({
     .toUpperCase(),
   discountValue: toNumber(form.discountValue),
   minOrderValue: toNumber(form.minOrderValue) ?? 0,
-  maxDiscount: toNumber(form.maxDiscount),
-  usageLimit: toNumber(form.usageLimit),
+  maxDiscount: toOptionalNumber(form.maxDiscount),
+  usageLimit: toOptionalNumber(form.usageLimit),
   startDate: form.startDate ? new Date(form.startDate).toISOString() : undefined,
   endDate: form.endDate ? new Date(form.endDate).toISOString() : undefined,
   isActive: form.isActive === undefined ? true : Boolean(form.isActive),
