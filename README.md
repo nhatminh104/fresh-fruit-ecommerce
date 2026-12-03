@@ -49,7 +49,7 @@ Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập 
 │   ├── scripts/           # check-syntax, fix ảnh sản phẩm, start-dev
 │   └── tests/             # node:test — auth, validation, commerce, business-logic
 ├── fe/
-│   └── src/{pages,components,services,contexts,hooks,routes,layouts,utils}
+│   └── src/{pages,components,services,contexts,hooks,routes,layouts,constants,utils}
 ├── docs/
 │   ├── API_DOCUMENTATION.md   # đặc tả REST API
 │   ├── DATABASE_DESIGN.md     # thiết kế schema & quan hệ

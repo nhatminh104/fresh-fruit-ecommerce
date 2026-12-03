@@ -10,6 +10,7 @@ import { getAccessToken } from '../utils/authStorage';
 import { useToast } from './ToastContext';
 import { useAuth } from '../hooks/useAuth';
 import { CUSTOMER_ONLY_MESSAGE } from '../constants/messages';
+import { cartItemsFromServer } from '../utils/cart';
 export const CartContext = React.createContext({
   items: [],
   loading: false,
@@ -25,9 +26,7 @@ export function CartProvider({ children }) {
   const { user, isCustomer } = useAuth();
   const toast = useToast();
   const sync = React.useCallback((cart) => {
-    const next = (cart?.items || [])
-      .filter(({ product }) => product?._id)
-      .map(({ product, quantity }) => ({ ...product, id: product._id, quantity }));
+    const next = cartItemsFromServer(cart);
     setItems(next);
     return next;
   }, []);

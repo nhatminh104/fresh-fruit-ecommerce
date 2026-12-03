@@ -1,14 +1,11 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, ShieldCheck, Truck } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { FREE_SHIPPING_THRESHOLD, shippingFeeFor } from '../../constants/shipping';
+import { cartSubtotal } from '../../utils/cart';
 
 export default function CartSummary({ items = [] }) {
-  const subtotal = items.reduce(
-    (sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1),
-    0
-  );
+  const subtotal = cartSubtotal(items);
   const freeshipThreshold = FREE_SHIPPING_THRESHOLD;
   const shippingFee = shippingFeeFor(subtotal);
   const isFreeship = shippingFee === 0;

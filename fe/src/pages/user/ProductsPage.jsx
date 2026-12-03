@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Leaf, Search } from 'lucide-react';
 import PageContainer from '../../components/layout/PageContainer';
@@ -11,7 +11,7 @@ import ProductFilters from '../../components/product/ProductFilters';
 import { getProducts } from '../../services/productService';
 import { getCategories } from '../../services/categoryService';
 
-export default function ProductsPageVi() {
+export default function ProductsPage() {
   const [params, setParams] = useSearchParams();
   const wishlist = useWishlistIds();
   const [result, setResult] = useState({ items: [], pagination: {} });

@@ -1,4 +1,3 @@
-import React from 'react';
 import { ArrowDownUp, Filter, RotateCcw } from 'lucide-react';
 
 export default function ProductFilters({ value = {}, onChange }) {

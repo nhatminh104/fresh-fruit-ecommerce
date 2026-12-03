@@ -31,7 +31,7 @@ function issueAccessToken(user, sessionId) {
 async function createSession(user, meta) {
   const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL * 1000);
   const session = new AuthSession({ user: user._id, refreshTokenHash: 'pending', expiresAt, ...requestMeta(meta) });
-  const refreshToken = signToken({ sub: String(user._id), sid: String(session._id), type: 'refresh' }, REFRESH_TOKEN_TTL);
+  const refreshToken = signToken({ sub: String(user._id), sid: String(session._id), type: 'refresh', jti: crypto.randomUUID() }, REFRESH_TOKEN_TTL);
   session.refreshTokenHash = hashToken(refreshToken);
   await session.save();
   return { session, refreshToken };
@@ -107,7 +107,8 @@ export async function refreshSession(refreshToken, meta = {}) {
 
   const remainingSeconds = Math.floor((session.expiresAt.getTime() - Date.now()) / 1000);
   const nextRefreshToken = signToken(
-    { sub: String(user._id), sid: String(session._id), type: 'refresh' },
+    // jti ngẫu nhiên: hai lần làm mới trong cùng một giây vẫn ra token khác, token cũ bị vô hiệu thật.
+    { sub: String(user._id), sid: String(session._id), type: 'refresh', jti: crypto.randomUUID() },
     Math.max(remainingSeconds, 1)
   );
   const rotatedSession = await AuthSession.findOneAndUpdate(

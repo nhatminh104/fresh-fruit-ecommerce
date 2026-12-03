@@ -1,10 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
-  Check,
   Heart,
-  Leaf,
   Minus,
   Plus,
   RotateCcw,
@@ -29,7 +27,7 @@ import { useCart } from '../../hooks/useCart';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../contexts/ToastContext';
 
-export default function ProductDetailFullPage() {
+export default function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addItem, loading: cartLoading } = useCart();

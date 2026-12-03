@@ -1,4 +1,3 @@
-import React from 'react';
 import { PackageOpen } from 'lucide-react';
 
 export default function EmptyState({
