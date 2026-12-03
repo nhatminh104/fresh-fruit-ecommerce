@@ -71,7 +71,7 @@ export function AreaChart({ data, formatValue = String, formatAxis = String, hei
         >
           <defs>
             <linearGradient id="area-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={CHART.line} stopOpacity="0.22" />
+              <stop offset="0%" stopColor={CHART.line} stopOpacity="0.14" />
               <stop offset="100%" stopColor={CHART.line} stopOpacity="0" />
             </linearGradient>
           </defs>
@@ -79,7 +79,7 @@ export function AreaChart({ data, formatValue = String, formatAxis = String, hei
             const y = pad.top + innerH - (t / top) * innerH;
             return (
               <g key={t}>
-                <line x1={pad.left} x2={width - pad.right} y1={y} y2={y} stroke={CHART.grid} strokeDasharray={t === 0 ? undefined : '3 4'} />
+                <line x1={pad.left} x2={width - pad.right} y1={y} y2={y} stroke={CHART.grid} strokeWidth="1" strokeDasharray={t === 0 ? undefined : '2 5'} shapeRendering="crispEdges" />
                 <text x={pad.left - 8} y={y} dy="0.32em" textAnchor="end" fontSize="11" fill={CHART.axis}>
                   {formatAxis(t)}
                 </text>
@@ -92,11 +92,15 @@ export function AreaChart({ data, formatValue = String, formatAxis = String, hei
             </text>
           ))}
           <path d={smoothAreaPath(points, baseY)} fill="url(#area-fill)" />
-          <path d={smoothLinePath(points)} fill="none" stroke={CHART.line} strokeWidth="2" strokeLinecap="round" />
+          <path d={smoothLinePath(points)} fill="none" stroke={CHART.line} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          {points.map((p, i) => (
+            <circle key={data[i].label} cx={p.x} cy={p.y} r={active === i ? 0 : 2.5} fill={CHART.surface} stroke={CHART.line} strokeWidth="1.25" />
+          ))}
           {point && (
             <g>
-              <line x1={point.x} x2={point.x} y1={pad.top} y2={baseY} stroke={CHART.axis} strokeOpacity="0.35" />
-              <circle cx={point.x} cy={point.y} r="5" fill={CHART.line} stroke={CHART.surface} strokeWidth="2" />
+              <line x1={point.x} x2={point.x} y1={pad.top} y2={baseY} stroke={CHART.axis} strokeOpacity="0.4" strokeDasharray="2 3" />
+              <circle cx={point.x} cy={point.y} r="8" fill={CHART.line} fillOpacity="0.12" />
+              <circle cx={point.x} cy={point.y} r="3.5" fill={CHART.line} stroke={CHART.surface} strokeWidth="1.5" />
             </g>
           )}
         </svg>
@@ -133,13 +137,13 @@ export function Sparkline({ data, formatValue = String, height = 56, label = 'Xu
         <svg width={width} height={height} role="img" aria-label={label} onMouseMove={(e) => pick(e.clientX)} onMouseLeave={() => setActive(null)} onTouchStart={(e) => pick(e.touches[0].clientX)}>
           <defs>
             <linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={CHART.line} stopOpacity="0.2" />
+              <stop offset="0%" stopColor={CHART.line} stopOpacity="0.12" />
               <stop offset="100%" stopColor={CHART.line} stopOpacity="0" />
             </linearGradient>
           </defs>
           <path d={smoothAreaPath(points, height)} fill="url(#spark-fill)" />
-          <path d={smoothLinePath(points)} fill="none" stroke={CHART.line} strokeWidth="2" strokeLinecap="round" />
-          {active != null && <circle cx={points[active].x} cy={points[active].y} r="4" fill={CHART.line} stroke={CHART.surface} strokeWidth="2" />}
+          <path d={smoothLinePath(points)} fill="none" stroke={CHART.line} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          {active != null && <circle cx={points[active].x} cy={points[active].y} r="3" fill={CHART.line} stroke={CHART.surface} strokeWidth="1.5" />}
         </svg>
       )}
       {active != null && (
@@ -153,7 +157,7 @@ export function Sparkline({ data, formatValue = String, height = 56, label = 'Xu
 }
 
 // Biểu đồ vòng: các phần cách nhau khe 2px, chú thích luôn có nhãn + số + % (không dựa vào màu).
-export function DonutChart({ data, size = 150, thickness = 18, centerLabel = 'Tổng', label = 'Biểu đồ vòng' }) {
+export function DonutChart({ data, size = 150, thickness = 12, centerLabel = 'Tổng', label = 'Biểu đồ vòng' }) {
   const [hover, setHover] = useState(null);
   const total = data.reduce((sum, d) => sum + d.value, 0);
   const r = (size - thickness) / 2;
@@ -178,7 +182,7 @@ export function DonutChart({ data, size = 150, thickness = 18, centerLabel = 'T�
                   r={r}
                   fill="none"
                   stroke={d.color}
-                  strokeWidth={hover === i ? thickness + 4 : thickness}
+                  strokeWidth={hover === i ? thickness + 3 : thickness}
                   strokeDasharray={`${Math.max(len - gap, 0)} ${c}`}
                   strokeDashoffset={-offset}
                   onMouseEnter={() => setHover(i)}
@@ -217,7 +221,7 @@ export function DonutChart({ data, size = 150, thickness = 18, centerLabel = 'T�
 
 // Vòng tiến độ cho thẻ KPI (chỉ dùng khi % có nghĩa thật).
 export function RingProgress({ percent, size = 60, color = CHART.line, label }) {
-  const thickness = 6;
+  const thickness = 4;
   const r = (size - thickness) / 2;
   const c = 2 * Math.PI * r;
   const value = Math.max(0, Math.min(100, percent || 0));

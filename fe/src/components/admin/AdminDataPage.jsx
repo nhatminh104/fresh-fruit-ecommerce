@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
-import PageContainer from '../layout/PageContainer';
+import { ChevronLeft, ChevronRight, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { AdminPage, EmptyRow, PageIntro, Panel } from './AdminUI';
+import { inputCls, table, selectCls } from './adminStyles';
 import Loading from '../common/Loading';
 import ErrorMessage from '../common/ErrorMessage';
 import Button from '../common/Button';
@@ -38,6 +39,8 @@ export default function AdminDataPage({
   createPath = null,
   searchFields = [],
   filters = [],
+  noun = 'bản ghi',
+  description,
 }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -123,188 +126,198 @@ export default function AdminDataPage({
     setFilterValues({});
   };
 
-  return (
-    <PageContainer>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">Quản trị Fresh</p>
-          <h1 className="mt-3 font-display text-5xl text-forest">{title}</h1>
-        </div>
-        <div className="flex gap-2">
-          {createPath && (
-            <Link className="btn-primary" to={createPath}>
-              + Thêm mới
-            </Link>
-          )}
-          <Button type="button" variant="secondary" onClick={load} disabled={loading}>
-            {loading ? 'Đang tải...' : 'Làm mới'}
-          </Button>
-        </div>
-      </div>
+  const colSpan = columns.length + 1;
 
-      {(searchFields.length > 0 || filters.length > 0) && (
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          {searchFields.length > 0 && (
-            <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted" />
-              <input
-                type="text"
-                value={search}
-                aria-label="Tìm kiếm"
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tìm kiếm..."
-                className="w-full rounded-xl border border-surface-border bg-white py-2.5 pl-10 pr-9 text-sm outline-none transition-colors focus:border-leaf"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-muted hover:bg-slate-100 hover:text-ink"
-                  aria-label="Xóa tìm kiếm"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          )}
-          {filters.map((filter) => (
-            <select
-              key={filter.key}
-              value={filterValues[filter.key] || ''}
-              aria-label={filter.label || filter.key}
-              onChange={(event) =>
-                setFilterValues((current) => ({ ...current, [filter.key]: event.target.value }))
-              }
-              className="rounded-xl border border-surface-border bg-white px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-leaf"
-            >
-              <option value="">{filter.label || `Tất cả ${filter.key}`}</option>
-              {filter.options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          ))}
-          {hasQuery && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="text-xs font-bold text-leaf hover:underline"
-            >
-              Xóa bộ lọc
-            </button>
-          )}
-        </div>
-      )}
+  return (
+    <AdminPage>
+      <PageIntro
+        actions={
+          <>
+            <Button type="button" variant="secondary" size="sm" icon={RefreshCw} onClick={load} disabled={loading}>
+              {loading ? 'Đang tải...' : 'Làm mới'}
+            </Button>
+            {createPath && (
+              <Link className="inline-flex items-center gap-1.5 rounded-md bg-brand-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-brand-600" to={createPath}>
+                <Plus size={14} aria-hidden="true" /> Thêm mới
+              </Link>
+            )}
+          </>
+        }
+      >
+        {description || title}
+        {!loading && (
+          <span className="ml-1 text-ink-light">
+            · {hasQuery ? `${filtered.length}/${items.length}` : items.length} {noun}
+          </span>
+        )}
+      </PageIntro>
 
       {error && (
-        <div className="mt-6">
+        <div className="flex flex-wrap items-center gap-3">
           <ErrorMessage message={error} />
-          <Button type="button" variant="secondary" className="mt-3" onClick={load}>
+          <Button type="button" variant="secondary" size="sm" onClick={load}>
             Thử lại
           </Button>
         </div>
       )}
 
-      {loading ? (
-        <Loading />
-      ) : items.length === 0 ? (
-        <p className="mt-8 rounded-2xl bg-white p-6 text-slate-500">Chưa có dữ liệu.</p>
-      ) : filtered.length === 0 ? (
-        <p className="mt-8 rounded-2xl bg-white p-6 text-slate-500">
-          Không tìm thấy kết quả phù hợp.
-        </p>
-      ) : (
-        <>
-          <div className="mt-6 overflow-x-auto rounded-2xl bg-white shadow-sm">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="border-b bg-cream/60 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
+      <Panel bodyClassName="">
+        {(searchFields.length > 0 || filters.length > 0) && (
+          <div className="flex flex-wrap items-center gap-3 border-b border-surface-border p-4">
+            {searchFields.length > 0 && (
+              <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-light" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={search}
+                  aria-label="Tìm kiếm"
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Tìm kiếm..."
+                  className={`${inputCls} py-2 pl-9 pr-9`}
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-muted hover:bg-surface-muted hover:text-ink"
+                    aria-label="Xóa tìm kiếm"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            )}
+            {filters.map((filter) => (
+              <select
+                key={filter.key}
+                value={filterValues[filter.key] || ''}
+                aria-label={filter.label || filter.key}
+                onChange={(event) => setFilterValues((current) => ({ ...current, [filter.key]: event.target.value }))}
+                className={selectCls}
+              >
+                <option value="">{filter.label || `Tất cả ${filter.key}`}</option>
+                {filter.options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            ))}
+            {hasQuery && (
+              <button type="button" onClick={clearFilters} className="text-xs font-bold text-brand-600 hover:underline">
+                Xóa bộ lọc
+              </button>
+            )}
+          </div>
+        )}
+
+        {loading ? (
+          <Loading />
+        ) : (
+          <div className={table.wrap}>
+            <table className={`${table.table} min-w-[720px]`}>
+              <thead>
+                <tr className={table.headRow}>
                   {columns.map((column) => (
-                    <th className="whitespace-nowrap px-5 py-4 font-semibold" key={column.key}>
+                    <th className={`${table.th} ${column.align === 'right' ? 'text-right' : ''}`} key={column.key}>
                       {column.label}
                     </th>
                   ))}
-                  <th className="whitespace-nowrap px-5 py-4 font-semibold">Thao tác</th>
+                  <th className={`${table.th} text-right`}>Thao tác</th>
                 </tr>
               </thead>
-              <tbody>
-                {pageItems.map((item) => (
-                  <tr
-                    className="border-b border-slate-100 transition-colors last:border-0 hover:bg-cream/40"
-                    key={item._id || item.id}
-                  >
-                    {columns.map((column) => (
-                      <td className="max-w-[260px] truncate px-5 py-4 text-slate-700" key={column.key}>
-                        {column.render ? column.render(item) : display(getNested(item, column.key), column)}
+              <tbody className={table.body}>
+                {items.length === 0 ? (
+                  <EmptyRow colSpan={colSpan}>Chưa có dữ liệu.</EmptyRow>
+                ) : filtered.length === 0 ? (
+                  <EmptyRow colSpan={colSpan}>Không tìm thấy kết quả phù hợp.</EmptyRow>
+                ) : (
+                  pageItems.map((item) => (
+                    <tr className={table.row} key={item._id || item.id}>
+                      {columns.map((column) => (
+                        <td className={`${table.td} max-w-[280px] truncate ${column.align === 'right' ? 'text-right' : ''} ${column.className || ''}`} key={column.key}>
+                          {column.render ? column.render(item) : display(getNested(item, column.key), column)}
+                        </td>
+                      ))}
+                      <td className={table.td}>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {editPath && (
+                            <Link
+                              className="inline-flex items-center gap-1 rounded-md border border-surface-border px-2.5 py-1.5 text-xs font-bold text-ink transition-colors hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
+                              to={editPath(item)}
+                            >
+                              <Pencil size={12} aria-hidden="true" /> Sửa
+                            </Link>
+                          )}
+                          {actions
+                            .filter((action) => !action.hidden || !action.hidden(item))
+                            .map((action) => {
+                              const busy = actionLoading === `${item._id || item.id}:${action.label}`;
+                              return (
+                                <Button
+                                  type="button"
+                                  variant={action.variant || 'secondary'}
+                                  size="sm"
+                                  className="px-2.5"
+                                  key={action.label}
+                                  disabled={busy}
+                                  onClick={() => runAction(action, item)}
+                                >
+                                  {busy ? '...' : action.label}
+                                </Button>
+                              );
+                            })}
+                        </div>
                       </td>
-                    ))}
-                    <td className="px-5 py-4">
-                      <div className="flex flex-wrap gap-2">
-                        {editPath && (
-                          <Link
-                            className="inline-flex items-center rounded-full border border-surface-border px-3 py-1.5 text-xs font-bold leading-none text-forest transition-colors hover:border-leaf hover:text-leaf"
-                            to={editPath(item)}
-                          >
-                            Sửa
-                          </Link>
-                        )}
-                        {actions
-                          .filter((action) => !action.hidden || !action.hidden(item))
-                          .map((action) => {
-                            const busy = actionLoading === `${item._id || item.id}:${action.label}`;
-                            return (
-                              <Button
-                                type="button"
-                                variant={action.variant || 'secondary'}
-                                className="px-3 py-1.5 text-xs"
-                                key={action.label}
-                                disabled={busy}
-                                onClick={() => runAction(action, item)}
-                              >
-                                {busy ? '...' : action.label}
-                              </Button>
-                            );
-                          })}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
+        )}
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
+        {!loading && filtered.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-border px-5 py-3 text-xs text-ink-muted">
             <p>
-              Hiển thị {filtered.length ? (safePage - 1) * PAGE_SIZE + 1 : 0}–
-              {Math.min(safePage * PAGE_SIZE, filtered.length)} / {filtered.length} bản ghi
+              Hiển thị {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} / {filtered.length} {noun}
             </p>
             {totalPages > 1 && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   disabled={safePage <= 1}
                   onClick={() => setPage(safePage - 1)}
-                  className="inline-flex items-center gap-1 rounded-full border border-surface-border bg-white px-3 py-1.5 text-xs font-bold text-ink transition-colors hover:border-leaf disabled:opacity-40"
+                  className="grid h-8 w-8 place-items-center rounded-md border border-surface-border bg-white text-ink hover:border-brand-400 disabled:opacity-40"
+                  aria-label="Trang trước"
                 >
-                  <ChevronLeft size={14} /> Trước
+                  <ChevronLeft size={14} />
                 </button>
-                <span className="px-2 text-xs font-semibold">
-                  {safePage} / {totalPages}
-                </span>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setPage(n)}
+                    aria-current={n === safePage ? 'page' : undefined}
+                    className={`h-8 min-w-8 rounded-md px-2 font-bold ${n === safePage ? 'bg-brand-500 text-white' : 'border border-surface-border bg-white text-ink hover:border-brand-400'}`}
+                  >
+                    {n}
+                  </button>
+                ))}
                 <button
                   type="button"
                   disabled={safePage >= totalPages}
                   onClick={() => setPage(safePage + 1)}
-                  className="inline-flex items-center gap-1 rounded-full border border-surface-border bg-white px-3 py-1.5 text-xs font-bold text-ink transition-colors hover:border-leaf disabled:opacity-40"
+                  className="grid h-8 w-8 place-items-center rounded-md border border-surface-border bg-white text-ink hover:border-brand-400 disabled:opacity-40"
+                  aria-label="Trang sau"
                 >
-                  Sau <ChevronRight size={14} />
+                  <ChevronRight size={14} />
                 </button>
               </div>
             )}
           </div>
-        </>
-      )}
+        )}
+      </Panel>
 
       {pendingAction && (
         <ConfirmDialog
@@ -321,6 +334,6 @@ export default function AdminDataPage({
           danger={Boolean(pendingAction.action.danger)}
         />
       )}
-    </PageContainer>
+    </AdminPage>
   );
 }

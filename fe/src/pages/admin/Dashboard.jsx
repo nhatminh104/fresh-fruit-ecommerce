@@ -147,7 +147,7 @@ export default function Dashboard() {
             )}
           </Card>
 
-          <Card title="Doanh thu 6 tháng" action={<span className="hidden text-xs text-ink-muted sm:inline">Đơn đã giao hoặc đã thanh toán</span>}>
+          <Card title="Doanh thu 6 tháng" action={<span className="hidden text-xs text-ink-muted sm:inline">Đơn đã giao hoặc đã thanh toán · tháng này tính đến hôm nay</span>}>
             <AreaChart data={monthly} formatValue={formatCurrency} formatAxis={compactCurrency} label="Doanh thu 6 tháng gần nhất" detail={(d) => `${d.count} đơn`} height={280} />
           </Card>
         </div>
@@ -257,7 +257,7 @@ export default function Dashboard() {
             centerLabel="Đơn"
             label="Số đơn theo phương thức thanh toán"
             size={120}
-            thickness={14}
+            thickness={10}
           />
         </Card>
 

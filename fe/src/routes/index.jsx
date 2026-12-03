@@ -85,11 +85,13 @@ export const protectedRoutes = [
 
 export const authRoutes = [
   ['/login', Login],
-  ['/admin-login', AdminLogin],
   ['/register', Register],
   ['/forgot-password', ForgotPassword],
   ['/reset-password', ResetPassword],
 ];
+
+// Trang tự có bố cục riêng, không bọc trong layout nào (VD đăng nhập quản trị).
+export const standaloneRoutes = [['/admin-login', AdminLogin]];
 
 export const adminRoutes = [
   ['products', AdminProducts],

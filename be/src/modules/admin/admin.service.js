@@ -211,7 +211,7 @@ export async function updateUser(userId, payload, actorId) {
   return user;
 }
 
-export const listReviews = () => Review.find().populate('user', 'fullName email').populate('product', 'name').sort({ createdAt: -1 }).lean();
+export const listReviews = () => Review.find().populate('user', 'fullName email').populate('product', 'name images').sort({ createdAt: -1 }).lean();
 const parseBoolean = (value) => {
   if (value === true || value === 'true') return true;
   if (value === false || value === 'false') return false;
@@ -257,13 +257,13 @@ export async function updateVoucher(voucherId, payload) {
 export async function archiveVoucher(voucherId) { return updateVoucher(voucherId, { isActive: false }); }
 
 const toInventoryItem = (product) => ({
-  product: { _id: product._id, name: product.name, unit: product.unit, isActive: product.isActive },
+  product: { _id: product._id, name: product.name, unit: product.unit, isActive: product.isActive, images: product.images || [] },
   quantity: product.stock,
   lowStockAt: product.lowStockAt ?? 5
 });
 
 export async function listInventory() {
-  const products = await Product.find().select('name stock unit isActive lowStockAt').sort({ stock: 1, name: 1 }).lean();
+  const products = await Product.find().select({ name: 1, stock: 1, unit: 1, isActive: 1, lowStockAt: 1, images: { $slice: 1 } }).sort({ stock: 1, name: 1 }).lean();
   return products.map(toInventoryItem);
 }
 
@@ -280,7 +280,7 @@ export async function adjustStock(productId, { adjustment, lowStockAt } = {}) {
   if (lowStockAt !== undefined) update.$set = { lowStockAt: assertThreshold(lowStockAt) };
 
   const filter = { _id: productId, ...(delta < 0 ? { stock: { $gte: -delta } } : {}) };
-  const product = await Product.findOneAndUpdate(filter, update, { new: true, runValidators: true }).select('name stock unit isActive lowStockAt').lean();
+  const product = await Product.findOneAndUpdate(filter, update, { new: true, runValidators: true }).select({ name: 1, stock: 1, unit: 1, isActive: 1, lowStockAt: 1, images: { $slice: 1 } }).lean();
   if (!product) {
     const exists = await Product.exists({ _id: productId });
     if (!exists) throw new ApiError(404, 'Product not found');

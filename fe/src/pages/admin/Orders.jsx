@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
-import PageContainer from '../../components/layout/PageContainer';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, RefreshCw, Search, X, Eye } from 'lucide-react';
+import { AdminPage, Badge, EmptyRow, FilterTabs, PageIntro, Panel } from '../../components/admin/AdminUI';
+import { inputCls, table, selectCls } from '../../components/admin/adminStyles';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
 import Button from '../../components/common/Button';
@@ -23,24 +24,52 @@ const NEXT_ACTIONS = Object.fromEntries(
 );
 const ACTION_STYLE = ORDER_ACTION_STYLE;
 const STATUS_OPTIONS = ORDER_STATUS_OPTIONS;
+const STATUS_VALUES = new Set(STATUS_OPTIONS.map((option) => option.value));
 const PAYMENT_OPTIONS = [
   { value: 'pending', label: 'Chờ thanh toán' },
   { value: 'paid', label: 'Đã thanh toán' },
   { value: 'failed', label: 'Thất bại' },
   { value: 'refunded', label: 'Đã hoàn' },
 ];
+const PAYMENT_TONE = { pending: 'warning', paid: 'brand', failed: 'danger', refunded: 'violet' };
+const PAYMENT_METHOD_LABEL = { cod: 'COD', mock: 'Online (demo)' };
+
+function PaymentStatusBadge({ status }) {
+  const label = PAYMENT_OPTIONS.find((option) => option.value === status)?.label || status || '-';
+  return (
+    <Badge tone={PAYMENT_TONE[status] || 'neutral'} dot>
+      {label}
+    </Badge>
+  );
+}
 
 export default function Orders() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('');
   const [page, setPage] = useState(1);
   const [pendingStatus, setPendingStatus] = useState(null);
+
+  // Trạng thái lọc đồng bộ với URL (?status=pending) để link từ topbar mở sẵn bộ lọc.
+  const statusParam = searchParams.get('status') || '';
+  const statusFilter = STATUS_VALUES.has(statusParam) ? statusParam : '';
+
+  const setStatusFilter = (value) => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set('status', value);
+        else next.delete('status');
+        return next;
+      },
+      { replace: true }
+    );
+  };
 
   const load = async () => {
     setLoading(true);
@@ -82,6 +111,17 @@ export default function Orders() {
     return result;
   }, [orders, debouncedSearch, statusFilter, paymentFilter]);
 
+  const statusTabs = useMemo(() => {
+    const counts = orders.reduce((acc, order) => {
+      acc[order.status] = (acc[order.status] || 0) + 1;
+      return acc;
+    }, {});
+    return [
+      { value: '', label: 'Tất cả', count: orders.length },
+      ...STATUS_OPTIONS.map((option) => ({ ...option, count: counts[option.value] || 0 })),
+    ];
+  }, [orders]);
+
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
@@ -107,183 +147,207 @@ export default function Orders() {
     }
   };
 
-  return (
-    <PageContainer>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">Quản trị Fresh</p>
-          <h1 className="mt-3 font-display text-5xl text-forest">Quản lý đơn hàng</h1>
-        </div>
-        <Button type="button" variant="secondary" onClick={load} disabled={loading}>
-          {loading ? 'Đang tải...' : 'Làm mới'}
-        </Button>
-      </div>
+  const clearFilters = () => {
+    setSearch('');
+    setStatusFilter('');
+    setPaymentFilter('');
+  };
 
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted" />
-          <input
-            type="text"
-            value={search}
-            aria-label="Tìm đơn hàng"
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Tìm theo mã đơn, tên hoặc email khách..."
-            className="w-full rounded-xl border border-surface-border bg-white py-2.5 pl-10 pr-9 text-sm outline-none transition-colors focus:border-leaf"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-muted hover:bg-slate-100 hover:text-ink"
-              aria-label="Xóa tìm kiếm"
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-        <select
-          value={statusFilter}
-          aria-label="Lọc theo trạng thái đơn"
-          onChange={(event) => setStatusFilter(event.target.value)}
-          className="rounded-xl border border-surface-border bg-white px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-leaf"
-        >
-          <option value="">Tất cả trạng thái</option>
-          {STATUS_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <select
-          value={paymentFilter}
-          aria-label="Lọc theo thanh toán"
-          onChange={(event) => setPaymentFilter(event.target.value)}
-          className="rounded-xl border border-surface-border bg-white px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-leaf"
-        >
-          <option value="">Tất cả thanh toán</option>
-          {PAYMENT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        {hasQuery && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearch('');
-              setStatusFilter('');
-              setPaymentFilter('');
-            }}
-            className="text-xs font-bold text-leaf hover:underline"
-          >
-            Xóa bộ lọc
-          </button>
+  const colSpan = 7;
+
+  return (
+    <AdminPage>
+      <PageIntro
+        actions={
+          <Button type="button" variant="secondary" size="sm" icon={RefreshCw} onClick={load} disabled={loading}>
+            {loading ? 'Đang tải...' : 'Làm mới'}
+          </Button>
+        }
+      >
+        Theo dõi và xử lý đơn hàng
+        {!loading && (
+          <span className="ml-1 text-ink-light">
+            · {hasQuery ? `${filtered.length}/${orders.length}` : orders.length} đơn
+          </span>
         )}
-      </div>
+      </PageIntro>
+
+      <FilterTabs label="Lọc theo trạng thái đơn" tabs={statusTabs} value={statusFilter} onChange={setStatusFilter} />
 
       {error && (
-        <div className="mt-6">
+        <div className="flex flex-wrap items-center gap-3">
           <ErrorMessage message={error} />
-          <Button type="button" variant="secondary" className="mt-3" onClick={load}>
+          <Button type="button" variant="secondary" size="sm" onClick={load}>
             Thử lại
           </Button>
         </div>
       )}
 
-      {loading ? (
-        <Loading />
-      ) : orders.length === 0 ? (
-        <p className="mt-8 rounded-2xl bg-white p-6 text-slate-500">Chưa có đơn hàng nào.</p>
-      ) : filtered.length === 0 ? (
-        <p className="mt-8 rounded-2xl bg-white p-6 text-slate-500">Không tìm thấy đơn hàng phù hợp.</p>
-      ) : (
-        <>
-          <div className="mt-6 overflow-x-auto rounded-2xl bg-white shadow-sm">
-            <table className="w-full min-w-[860px] text-left text-sm">
-              <thead className="border-b bg-cream/60 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="whitespace-nowrap px-5 py-4 font-semibold">Mã đơn</th>
-                  <th className="whitespace-nowrap px-5 py-4 font-semibold">Khách hàng</th>
-                  <th className="whitespace-nowrap px-5 py-4 font-semibold">Ngày tạo</th>
-                  <th className="whitespace-nowrap px-5 py-4 font-semibold">Tổng tiền</th>
-                  <th className="whitespace-nowrap px-5 py-4 font-semibold">Trạng thái</th>
-                  <th className="whitespace-nowrap px-5 py-4 font-semibold">Thanh toán</th>
-                  <th className="whitespace-nowrap px-5 py-4 font-semibold">Thao tác</th>
+      <Panel bodyClassName="">
+        <div className="flex flex-wrap items-center gap-3 border-b border-surface-border p-4">
+          <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-light" aria-hidden="true" />
+            <input
+              type="text"
+              value={search}
+              aria-label="Tìm đơn hàng"
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Mã đơn, tên hoặc email khách..."
+              className={`${inputCls} py-2 pl-9 pr-9`}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-muted hover:bg-surface-muted hover:text-ink"
+                aria-label="Xóa tìm kiếm"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+          <select
+            value={paymentFilter}
+            aria-label="Lọc theo thanh toán"
+            onChange={(event) => setPaymentFilter(event.target.value)}
+            className={selectCls}
+          >
+            <option value="">Tất cả thanh toán</option>
+            {PAYMENT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          {hasQuery && (
+            <button type="button" onClick={clearFilters} className="text-xs font-bold text-brand-600 hover:underline">
+              Xóa bộ lọc
+            </button>
+          )}
+        </div>
+
+        {loading ? (
+          <Loading />
+        ) : (
+          <div className={table.wrap}>
+            <table className={`${table.table} min-w-[860px]`}>
+              <thead>
+                <tr className={table.headRow}>
+                  <th className={table.th}>Mã đơn / Ngày</th>
+                  <th className={table.th}>Khách hàng</th>
+                  <th className={`${table.th} text-right`}>Tổng tiền</th>
+                  <th className={table.th}>Thanh toán</th>
+                  <th className={table.th}>Trạng thái</th>
+                  <th className={`${table.th} text-right`}>Thao tác</th>
                 </tr>
               </thead>
-              <tbody>
-                {pageItems.map((order) => (
-                  <tr className="border-b border-slate-100 transition-colors last:border-0 hover:bg-cream/40" key={order._id}>
-                    <td className="px-5 py-4 font-bold text-forest">{order.orderCode}</td>
-                    <td className="px-5 py-4 text-slate-700">
-                      {order.user?.fullName || order.user?.email || '-'}
-                    </td>
-                    <td className="px-5 py-4 text-slate-500">{formatDate(order.createdAt)}</td>
-                    <td className="px-5 py-4 font-semibold">{formatCurrency(order.totalAmount)}</td>
-                    <td className="px-5 py-4">
-                      <OrderStatusBadge status={order.status} />
-                    </td>
-                    <td className="px-5 py-4 text-slate-600">{order.paymentStatus}</td>
-                    <td className="px-5 py-4">
-                      <div className="flex flex-wrap gap-2">
-                        <Link
-                          className="inline-flex items-center rounded-full border border-surface-border px-3 py-1.5 text-xs font-bold leading-none text-forest transition-colors hover:border-leaf hover:text-leaf"
-                          to={`/admin/orders/${order._id}`}
-                        >
-                          Chi tiết
+              <tbody className={table.body}>
+                {orders.length === 0 ? (
+                  <EmptyRow colSpan={colSpan}>Chưa có đơn hàng nào.</EmptyRow>
+                ) : filtered.length === 0 ? (
+                  <EmptyRow colSpan={colSpan}>Không tìm thấy đơn hàng phù hợp.</EmptyRow>
+                ) : (
+                  pageItems.map((order) => (
+                    <tr className={table.row} key={order._id}>
+                      <td className={`${table.td} whitespace-nowrap`}>
+                        <Link className="font-semibold text-brand-600 hover:text-brand-700 hover:underline" to={`/admin/orders/${order._id}`}>
+                          {order.orderCode}
                         </Link>
-                        {(NEXT_ACTIONS[order.status] || []).map(([status, label]) => (
-                          <Button
-                            key={status}
-                            type="button"
-                            variant={ACTION_STYLE[status] || 'secondary'}
-                            className="px-3 py-1.5 text-xs"
-                            disabled={busyId === order._id}
-                            onClick={() => requestStatusChange(order, status)}
+                        <p className="text-xs text-ink-muted">{formatDate(order.createdAt)}</p>
+                      </td>
+                      <td className={`${table.td} max-w-[240px]`}>
+                        <p className="truncate font-semibold">{order.user?.fullName || order.user?.email || '-'}</p>
+                        {order.user?.fullName && order.user?.email && (
+                          <p className="truncate text-xs text-ink-muted">{order.user.email}</p>
+                        )}
+                      </td>
+                      <td className={`${table.td} whitespace-nowrap text-right`}>
+                        <p className="font-bold">{formatCurrency(order.totalAmount)}</p>
+                        {Array.isArray(order.items) && <p className="text-xs text-ink-muted">{order.items.length} sản phẩm</p>}
+                      </td>
+                      <td className={`${table.td} whitespace-nowrap`}>
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="text-xs text-ink-muted">{PAYMENT_METHOD_LABEL[order.paymentMethod] || order.paymentMethod || '-'}</span>
+                          <PaymentStatusBadge status={order.paymentStatus} />
+                        </div>
+                      </td>
+                      <td className={`${table.td} whitespace-nowrap`}>
+                        <OrderStatusBadge status={order.status} />
+                      </td>
+                      <td className={table.td}>
+                        <div className="flex justify-end gap-2 whitespace-nowrap">
+                          <Link
+                            className="grid h-8 w-8 place-items-center rounded-md border border-surface-border text-ink transition-colors hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
+                            to={`/admin/orders/${order._id}`}
+                            aria-label={`Xem chi tiết đơn ${order.orderCode}`}
+                            title="Xem chi tiết"
                           >
-                            {busyId === order._id ? '...' : label}
-                          </Button>
-                        ))}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                            <Eye size={15} aria-hidden="true" />
+                          </Link>
+                          {(NEXT_ACTIONS[order.status] || []).map(([status, label]) => (
+                            <Button
+                              key={status}
+                              type="button"
+                              variant={ACTION_STYLE[status] || 'secondary'}
+                              size="sm"
+                              className="px-2.5"
+                              disabled={busyId === order._id}
+                              onClick={() => requestStatusChange(order, status)}
+                            >
+                              {busyId === order._id ? '...' : label}
+                            </Button>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
+        )}
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
+        {!loading && filtered.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-border px-5 py-3 text-xs text-ink-muted">
             <p>
-              Hiển thị {filtered.length ? (safePage - 1) * PAGE_SIZE + 1 : 0}–
-              {Math.min(safePage * PAGE_SIZE, filtered.length)} / {filtered.length} đơn hàng
+              Hiển thị {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} / {filtered.length} đơn hàng
             </p>
             {totalPages > 1 && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   disabled={safePage <= 1}
                   onClick={() => setPage(safePage - 1)}
-                  className="inline-flex items-center gap-1 rounded-full border border-surface-border bg-white px-3 py-1.5 text-xs font-bold text-ink transition-colors hover:border-leaf disabled:opacity-40"
+                  className="grid h-8 w-8 place-items-center rounded-md border border-surface-border bg-white text-ink hover:border-brand-400 disabled:opacity-40"
+                  aria-label="Trang trước"
                 >
-                  <ChevronLeft size={14} /> Trước
+                  <ChevronLeft size={14} />
                 </button>
-                <span className="px-2 text-xs font-semibold">
-                  {safePage} / {totalPages}
-                </span>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setPage(n)}
+                    aria-current={n === safePage ? 'page' : undefined}
+                    className={`h-8 min-w-8 rounded-md px-2 font-bold ${n === safePage ? 'bg-brand-500 text-white' : 'border border-surface-border bg-white text-ink hover:border-brand-400'}`}
+                  >
+                    {n}
+                  </button>
+                ))}
                 <button
                   type="button"
                   disabled={safePage >= totalPages}
                   onClick={() => setPage(safePage + 1)}
-                  className="inline-flex items-center gap-1 rounded-full border border-surface-border bg-white px-3 py-1.5 text-xs font-bold text-ink transition-colors hover:border-leaf disabled:opacity-40"
+                  className="grid h-8 w-8 place-items-center rounded-md border border-surface-border bg-white text-ink hover:border-brand-400 disabled:opacity-40"
+                  aria-label="Trang sau"
                 >
-                  Sau <ChevronRight size={14} />
+                  <ChevronRight size={14} />
                 </button>
               </div>
             )}
           </div>
-        </>
-      )}
+        )}
+      </Panel>
 
       <ConfirmDialog
         open={Boolean(pendingStatus)}
@@ -298,6 +362,6 @@ export default function Orders() {
         confirmLabel={pendingStatus?.label || 'Xác nhận'}
         danger={pendingStatus?.status === 'cancelled'}
       />
-    </PageContainer>
+    </AdminPage>
   );
 }

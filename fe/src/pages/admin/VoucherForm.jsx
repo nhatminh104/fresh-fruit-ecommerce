@@ -47,7 +47,7 @@ const fields = [
     toForm: toVietnamDate,
   },
   { key: 'usageLimit', section: 'Thời gian & lượt dùng', label: 'Giới hạn lượt dùng', type: 'number' },
-  { key: 'isActive', section: 'Trạng thái', label: 'Đang áp dụng', type: 'checkbox' },
+  { key: 'isActive', section: 'Trạng thái', label: 'Đang áp dụng', type: 'checkbox', helpText: 'Tắt để khách không dùng được mã này.' },
 ];
 
 const toPayload = (form) => ({
