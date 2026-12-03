@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock, XCircle } from 'lucide-react';
-import PageContainer from '../../components/layout/PageContainer';
+import PageHeader from '../../components/layout/PageHeader';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
 import { getOrder } from '../../services/orderService';
@@ -33,11 +33,14 @@ function describe(order) {
   };
 }
 
-const ICONS = {
-  success: <CheckCircle2 size={56} className="mx-auto text-leaf" aria-hidden="true" />,
-  pending: <Clock size={56} className="mx-auto text-accent" aria-hidden="true" />,
-  error: <XCircle size={56} className="mx-auto text-red-500" aria-hidden="true" />,
+// Đặt hàng COD thành công cũng là kết quả tốt → dùng tông xanh thương hiệu, chỉ khác biểu tượng.
+const TONES = {
+  success: { Icon: CheckCircle2, ring: 'bg-brand-50 text-brand-600', bar: 'bg-brand-500' },
+  pending: { Icon: Clock, ring: 'bg-brand-50 text-brand-600', bar: 'bg-brand-500' },
+  error: { Icon: XCircle, ring: 'bg-red-50 text-red-600', bar: 'bg-red-500' },
 };
+
+const CRUMBS = [{ label: 'Kết quả thanh toán' }];
 
 export default function PaymentResultPage() {
   const [params] = useSearchParams();
@@ -66,38 +69,55 @@ export default function PaymentResultPage() {
 
   if (loading)
     return (
-      <PageContainer>
+      <>
+        <PageHeader title="Kết quả thanh toán" crumbs={CRUMBS} />
         <Loading />
-      </PageContainer>
+      </>
     );
 
   const result = order
     ? describe(order)
     : { tone: 'error', title: 'Không tìm thấy đơn hàng', text: 'Vui lòng kiểm tra lại trong danh sách đơn hàng của bạn.' };
+  const tone = TONES[result.tone];
 
   return (
-    <PageContainer>
-      <div className="mx-auto max-w-xl rounded-3xl bg-white p-10 text-center shadow-card">
-        {error && (
-          <div className="mb-6 text-left">
-            <ErrorMessage message={error} />
-          </div>
-        )}
-        {ICONS[result.tone]}
-        <h1 className="mt-5 font-display text-4xl text-forest">{result.title}</h1>
-        {order && <p className="mt-2 text-sm font-semibold text-slate-500">Mã đơn: {order.orderCode}</p>}
-        <p className="mt-4 text-slate-500">{result.text}</p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
-          {order && (
-            <Link className="btn-secondary" to={`/orders/${order._id}`}>
-              Xem chi tiết đơn hàng
+    <>
+      <PageHeader title="Kết quả thanh toán" crumbs={CRUMBS} />
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-xl overflow-hidden rounded-lg border border-surface-border bg-white text-center shadow-card">
+          <div className={`h-1.5 ${tone.bar}`} aria-hidden="true" />
+          <div className="p-6 sm:p-10">
+            {error && (
+              <div className="mb-6 text-left">
+                <ErrorMessage message={error} />
+              </div>
+            )}
+            <span className={`mx-auto grid h-20 w-20 place-items-center rounded-full ${tone.ring}`}>
+              <tone.Icon size={44} aria-hidden="true" />
+            </span>
+            <h2 className="mt-5 font-display text-2xl font-bold text-ink sm:text-3xl">{result.title}</h2>
+            {order && (
+              <p className="mt-3 inline-flex items-center gap-2 rounded-md bg-surface-subtle px-3 py-1.5 text-sm text-ink-muted">
+                Mã đơn: <strong className="font-bold text-ink">{order.orderCode}</strong>
+              </p>
+            )}
+            <p className="mt-4 text-sm leading-relaxed text-ink-muted">{result.text}</p>
+            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+              {order && (
+                <Link className="btn-secondary" to={`/orders/${order._id}`}>
+                  Xem chi tiết đơn hàng
+                </Link>
+              )}
+              <Link className="btn-primary" to="/orders">
+                Đơn hàng của tôi
+              </Link>
+            </div>
+            <Link to="/products" className="mt-5 inline-block text-sm font-semibold text-brand-600 hover:text-brand-700">
+              Tiếp tục mua sắm
             </Link>
-          )}
-          <Link className="btn-primary" to="/orders">
-            Đơn hàng của tôi
-          </Link>
+          </div>
         </div>
       </div>
-    </PageContainer>
+    </>
   );
 }

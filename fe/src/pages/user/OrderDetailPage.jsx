@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Ban, CreditCard } from 'lucide-react';
-import PageContainer from '../../components/layout/PageContainer';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { Ban, Check, CreditCard, MapPin, Wallet } from 'lucide-react';
+import AccountLayout from '../../layouts/AccountLayout';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
 import OrderStatusBadge from '../../components/order/OrderStatusBadge';
@@ -13,8 +13,56 @@ import { createPayment } from '../../services/paymentService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
+import { ORDER_STATUS_OPTIONS } from '../../constants/orderStatus';
 
 const CANCELLABLE = ['pending', 'confirmed'];
+// Các bước của luồng đơn bình thường (không gồm "Đã hủy"), theo thứ tự Order.allowedTransitions.
+const STEPS = ORDER_STATUS_OPTIONS.filter(({ value }) => value !== 'cancelled');
+const PAYMENT_STATUS_LABEL = {
+  paid: 'Đã thanh toán',
+  failed: 'Thanh toán thất bại',
+  refunded: 'Đã hoàn tiền',
+};
+
+function StatusProgress({ status }) {
+  const current = STEPS.findIndex((step) => step.value === status);
+  return (
+    <ol className="grid grid-cols-4 gap-1" aria-label="Tiến trình đơn hàng">
+      {STEPS.map((step, index) => {
+        const done = index <= current;
+        return (
+          <li key={step.value} className="relative flex flex-col items-center text-center" aria-current={index === current ? 'step' : undefined}>
+            {index > 0 && (
+              <span
+                className={`absolute right-1/2 top-3.5 h-0.5 w-full -translate-y-1/2 ${done ? 'bg-brand-500' : 'bg-surface-border'}`}
+                aria-hidden="true"
+              />
+            )}
+            <span
+              className={`relative z-10 grid h-7 w-7 place-items-center rounded-full border-2 text-xs font-bold ${
+                done ? 'border-brand-500 bg-brand-500 text-white' : 'border-surface-border bg-white text-ink-light'
+              }`}
+            >
+              {done ? <Check size={14} aria-hidden="true" /> : index + 1}
+            </span>
+            <span className={`mt-2 text-[11px] leading-tight sm:text-xs ${done ? 'font-bold text-ink' : 'text-ink-muted'}`}>
+              {step.label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Row({ label, children, className = '' }) {
+  return (
+    <div className={`flex justify-between gap-4 ${className}`}>
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className="text-right">{children}</dd>
+    </div>
+  );
+}
 
 export default function OrderDetailPage() {
   const { id } = useParams();
@@ -69,17 +117,16 @@ export default function OrderDetailPage() {
     }
   };
 
-  if (loading)
+  const baseCrumbs = [
+    { label: 'Tài khoản', to: '/profile' },
+    { label: 'Đơn hàng', to: '/orders' },
+  ];
+
+  if (loading || error || !order)
     return (
-      <PageContainer>
-        <Loading />
-      </PageContainer>
-    );
-  if (error || !order)
-    return (
-      <PageContainer>
-        <ErrorMessage message={error || 'Không tìm thấy đơn hàng.'} />
-      </PageContainer>
+      <AccountLayout title="Chi tiết đơn hàng" crumbs={[...baseCrumbs, { label: 'Chi tiết' }]}>
+        {loading ? <Loading /> : <ErrorMessage message={error || 'Không tìm thấy đơn hàng.'} />}
+      </AccountLayout>
     );
 
   const address = order.shippingAddress || {};
@@ -89,115 +136,136 @@ export default function OrderDetailPage() {
     ['pending', 'failed'].includes(order.paymentStatus) &&
     !['cancelled', 'delivered'].includes(order.status);
 
-  return (
-    <PageContainer>
-      <Link to="/orders" className="text-sm font-bold text-leaf">
-        ← Đơn hàng của tôi
-      </Link>
-      <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">Chi tiết đơn hàng</p>
-          <h1 className="mt-3 font-display text-5xl text-forest">{order.orderCode}</h1>
-          <p className="mt-2 text-sm text-slate-500">{new Date(order.createdAt).toLocaleString('vi-VN')}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <OrderStatusBadge status={order.status} />
-          {canPay && (
-            <Button onClick={handlePay} loading={paying}>
-              <CreditCard size={14} /> {order.paymentStatus === 'failed' ? 'Thanh toán lại' : 'Thanh toán ngay'}
-            </Button>
-          )}
-          {canCancel && (
-            <Button variant="danger" size="sm" onClick={() => setConfirmCancel(true)} loading={cancelling}>
-              <Ban size={14} /> Hủy đơn
-            </Button>
-          )}
-        </div>
-      </div>
-      {order.status === 'cancelled' && (
-        <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
-          Đơn hàng đã bị hủy
-          {order.cancelledAt ? ` lúc ${new Date(order.cancelledAt).toLocaleString('vi-VN')}` : ''}.
-        </p>
+  const actions = (canPay || canCancel) && (
+    <div className="flex flex-wrap items-center gap-2">
+      {canPay && (
+        <Button size="sm" onClick={handlePay} loading={paying}>
+          <CreditCard size={14} aria-hidden="true" />{' '}
+          {order.paymentStatus === 'failed' ? 'Thanh toán lại' : 'Thanh toán ngay'}
+        </Button>
       )}
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
-        <section className="rounded-2xl border border-surface-border bg-white p-6 shadow-subtle">
-          <h2 className="font-display text-3xl text-forest">Sản phẩm</h2>
-          <div className="mt-4 divide-y divide-slate-100">
-            {order.items.map((item) => (
-              <div className="flex items-center gap-4 py-4" key={String(item.product)}>
-                <ProductImage
-                  className="h-16 w-16 shrink-0 rounded-xl border border-surface-border"
-                  src={item.image}
-                  alt={item.productName}
-                />
-                <div className="flex-1">
-                  <p className="font-bold text-forest">{item.productName}</p>
-                  <p className="text-sm text-slate-500">
-                    {item.quantity} × {formatCurrency(item.price)}
-                  </p>
-                </div>
-                <strong>{formatCurrency(item.subtotal)}</strong>
-              </div>
-            ))}
-          </div>
+      {canCancel && (
+        <Button variant="danger" size="sm" onClick={() => setConfirmCancel(true)} loading={cancelling}>
+          <Ban size={14} aria-hidden="true" /> Hủy đơn
+        </Button>
+      )}
+    </div>
+  );
+
+  return (
+    <AccountLayout
+      title={`Đơn hàng #${order.orderCode}`}
+      crumbs={[...baseCrumbs, { label: `#${order.orderCode}` }]}
+      actions={actions}
+    >
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-muted">
+          <OrderStatusBadge status={order.status} />
+          <span>Đặt lúc {new Date(order.createdAt).toLocaleString('vi-VN')}</span>
+        </div>
+
+        {order.status === 'cancelled' ? (
+          <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+            Đơn hàng đã bị hủy
+            {order.cancelledAt ? ` lúc ${new Date(order.cancelledAt).toLocaleString('vi-VN')}` : ''}.
+          </p>
+        ) : (
+          <section className="rounded-lg border border-surface-border p-4">
+            <StatusProgress status={order.status} />
+          </section>
+        )}
+
+        <section className="rounded-lg border border-surface-border">
+          <h3 className="border-b border-surface-border px-4 py-3 font-display text-base font-bold text-ink">
+            Sản phẩm ({order.items.length})
+          </h3>
+          <table className="w-full text-left text-sm">
+            <thead className="hidden bg-surface-subtle text-xs font-bold uppercase tracking-wide text-ink-muted sm:table-header-group">
+              <tr>
+                <th scope="col" className="px-4 py-2.5">Sản phẩm</th>
+                <th scope="col" className="px-4 py-2.5 text-right">Đơn giá</th>
+                <th scope="col" className="px-4 py-2.5 text-center">Số lượng</th>
+                <th scope="col" className="px-4 py-2.5 text-right">Thành tiền</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-surface-border">
+              {order.items.map((item) => (
+                <tr key={String(item.product)} className="flex flex-wrap items-center gap-x-3 px-4 py-3 sm:table-row sm:p-0">
+                  <td className="flex min-w-0 flex-1 items-center gap-3 sm:px-4 sm:py-3">
+                    <ProductImage
+                      className="h-14 w-14 shrink-0 rounded-md border border-surface-border bg-surface-subtle"
+                      src={item.image}
+                      alt={item.productName}
+                    />
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-ink">{item.productName}</span>
+                      <span className="block text-xs text-ink-muted sm:hidden">
+                        {item.quantity} × {formatCurrency(item.price)}
+                      </span>
+                    </span>
+                  </td>
+                  <td className="hidden px-4 py-3 text-right text-ink-muted sm:table-cell">{formatCurrency(item.price)}</td>
+                  <td className="hidden px-4 py-3 text-center text-ink-muted sm:table-cell">{item.quantity}</td>
+                  <td className="ml-auto font-bold text-brand-600 sm:table-cell sm:px-4 sm:py-3 sm:text-right">
+                    {formatCurrency(item.subtotal)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           {order.note && (
-            <p className="mt-4 rounded-xl bg-surface-subtle p-4 text-sm text-slate-600">
-              Ghi chú: {order.note}
+            <p className="m-4 mt-0 rounded-md bg-surface-subtle p-3 text-sm text-ink-muted">
+              <span className="font-semibold text-ink">Ghi chú:</span> {order.note}
             </p>
           )}
         </section>
-        <aside className="h-fit space-y-5">
-          <div className="rounded-2xl border border-surface-border bg-white p-6 shadow-subtle">
-            <h2 className="font-bold text-forest">Giao đến</h2>
-            <p className="mt-3 text-sm leading-6 text-slate-500">
+
+        <div className="grid gap-5 md:grid-cols-2">
+          <section className="rounded-lg border border-surface-border p-4">
+            <h3 className="flex items-center gap-2 font-display text-base font-bold text-ink">
+              <MapPin size={17} className="text-brand-600" aria-hidden="true" /> Địa chỉ giao hàng
+            </h3>
+            <p className="mt-3 text-sm font-semibold text-ink">
               {address.recipientName} · {address.phone}
-              <br />
+            </p>
+            <p className="mt-1 text-sm leading-6 text-ink-muted">
               {address.streetAddress}, {address.ward}, {address.district}, {address.province}
             </p>
-          </div>
-          <div className="rounded-2xl border border-surface-border bg-white p-6 shadow-subtle">
-            <h2 className="font-bold text-forest">Thanh toán</h2>
-            <div className="mt-4 space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Tạm tính</span>
-                <span>{formatCurrency(order.subtotal)}</span>
-              </div>
-              {order.discountAmount > 0 && (
-                <div className="flex justify-between text-leaf">
-                  <span>Giảm giá</span>
-                  <span>-{formatCurrency(order.discountAmount)}</span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span className="text-slate-500">Phí giao hàng</span>
-                <span>{formatCurrency(order.shippingFee)}</span>
-              </div>
-              <div className="flex justify-between border-t pt-3 font-bold text-forest">
-                <span>Tổng cộng</span>
-                <span>{formatCurrency(order.totalAmount)}</span>
-              </div>
-              <div className="flex justify-between text-xs text-slate-500">
-                <span>Trạng thái thanh toán</span>
-                <span className="font-semibold">
-                  {order.paymentStatus === 'paid'
-                    ? 'Đã thanh toán'
-                    : order.paymentStatus === 'failed'
-                      ? 'Thanh toán thất bại'
-                      : order.paymentStatus === 'refunded'
-                        ? 'Đã hoàn tiền'
-                        : 'Chưa thanh toán'}
-                </span>
-              </div>
-              <div className="flex justify-between text-xs text-slate-500">
-                <span>Phương thức</span>
-                <span>
+          </section>
+
+          <section className="rounded-lg border border-surface-border p-4">
+            <h3 className="flex items-center gap-2 font-display text-base font-bold text-ink">
+              <Wallet size={17} className="text-brand-600" aria-hidden="true" /> Thanh toán
+            </h3>
+            <dl className="mt-3 space-y-2 text-sm">
+              <Row label="Phương thức">
+                <span className="text-ink">
                   {order.paymentMethod === 'mock' ? 'Thanh toán online (demo)' : 'Thanh toán khi nhận hàng'}
                 </span>
-              </div>
+              </Row>
+              <Row label="Trạng thái">
+                <span className="font-semibold text-ink">{PAYMENT_STATUS_LABEL[order.paymentStatus] || 'Chưa thanh toán'}</span>
+              </Row>
+            </dl>
+          </section>
+        </div>
+
+        <section className="rounded-lg border border-surface-border p-4 md:ml-auto md:max-w-sm">
+          <h3 className="font-display text-base font-bold text-ink">Tổng đơn hàng</h3>
+          <dl className="mt-3 space-y-2.5 text-sm">
+            <Row label="Tạm tính">{formatCurrency(order.subtotal)}</Row>
+            <Row label="Phí giao hàng">{formatCurrency(order.shippingFee)}</Row>
+            {order.discountAmount > 0 && (
+              <Row label="Giảm giá voucher">
+                <span className="text-brand-700">-{formatCurrency(order.discountAmount)}</span>
+              </Row>
+            )}
+            <div className="flex items-baseline justify-between gap-4 border-t border-surface-border pt-3">
+              <dt className="font-bold text-ink">Tổng cộng</dt>
+              <dd className="text-lg font-bold text-brand-600">{formatCurrency(order.totalAmount)}</dd>
             </div>
-          </div>
-        </aside>
+          </dl>
+        </section>
       </div>
       <ConfirmDialog
         open={confirmCancel}
@@ -208,6 +276,6 @@ export default function OrderDetailPage() {
         confirmLabel="Hủy đơn"
         danger
       />
-    </PageContainer>
+    </AccountLayout>
   );
 }

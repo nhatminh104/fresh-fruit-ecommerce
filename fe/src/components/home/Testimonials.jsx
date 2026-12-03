@@ -8,8 +8,6 @@ export default function Testimonials({ reviews }) {
   return (
     <ScrollRow
       title="Khách hàng nói gì"
-      link="/reviews"
-      linkLabel="Xem tất cả đánh giá"
       items={reviews.filter((review) => review.comment)}
       itemClassName="w-[85%] sm:w-1/2 lg:w-1/3"
       renderItem={(review) => (

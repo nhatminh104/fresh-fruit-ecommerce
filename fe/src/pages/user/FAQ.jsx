@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ChevronDown, HelpCircle } from 'lucide-react';
-import PageContainer from '../../components/layout/PageContainer';
+import { ChevronDown } from 'lucide-react';
+import InfoLayout from '../../layouts/InfoLayout';
 
 const groups = [
   {
@@ -32,56 +32,59 @@ const groups = [
   }
 ];
 
-function AccordionItem({ item }) {
+function AccordionItem({ item, id }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border-b border-surface-border last:border-b-0">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="flex w-full items-center justify-between gap-4 py-4 text-left"
-        aria-expanded={open}
-      >
-        <span className="text-sm font-bold text-ink">{item.q}</span>
-        <ChevronDown
-          size={16}
-          className={`shrink-0 text-brand-600 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-        />
-      </button>
-      {open && <p className="pb-4 text-sm leading-relaxed text-ink-muted">{item.a}</p>}
+    <div className={`rounded-md border transition-colors ${open ? 'border-brand-200 bg-brand-50/60' : 'border-surface-border bg-white'}`}>
+      <h3>
+        <button
+          type="button"
+          id={`${id}-q`}
+          onClick={() => setOpen(!open)}
+          className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left"
+          aria-expanded={open}
+          aria-controls={`${id}-a`}
+        >
+          <span className={`text-sm font-bold ${open ? 'text-brand-700' : 'text-ink'}`}>{item.q}</span>
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            className={`shrink-0 text-brand-600 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </h3>
+      <div id={`${id}-a`} role="region" aria-labelledby={`${id}-q`} hidden={!open}>
+        <p className="px-4 pb-4 text-sm leading-relaxed text-ink-muted">{item.a}</p>
+      </div>
     </div>
   );
 }
 
 export default function FAQ() {
   return (
-    <PageContainer>
-      <div className="max-w-3xl">
-        <span className="eyebrow">Trợ giúp</span>
-        <h1 className="mt-3 font-display text-4xl sm:text-5xl font-bold tracking-tight text-ink">
-          Câu hỏi thường gặp
-        </h1>
-        <p className="mt-4 text-base leading-relaxed text-ink-muted">
-          Tổng hợp các thắc mắc phổ biến về đặt hàng, thanh toán, giao hàng và tài khoản trên Fresh.
-          Không tìm thấy câu trả lời? <a href="mailto:support@freshfruit.local" className="font-bold text-brand-600 hover:underline">Liên hệ hỗ trợ</a>.
-        </p>
-      </div>
+    <InfoLayout title="Câu hỏi thường gặp">
+      <p className="text-sm leading-relaxed text-ink-muted">
+        Tổng hợp các thắc mắc phổ biến về đặt hàng, thanh toán, giao hàng và tài khoản trên Fresh.
+      </p>
 
-      <div className="mt-10 space-y-8">
-        {groups.map((group) => (
-          <section key={group.title}>
-            <h2 className="flex items-center gap-2 font-display text-xl font-bold text-ink">
-              <HelpCircle size={18} className="text-brand-600" />
-              {group.title}
-            </h2>
-            <div className="mt-3 rounded-3xl border border-surface-border bg-white px-6 shadow-subtle">
-              {group.items.map((item) => (
-                <AccordionItem key={item.q} item={item} />
-              ))}
-            </div>
-          </section>
-        ))}
+      {groups.map((group, g) => (
+        <section key={group.title}>
+          <h2 className="mt-8 font-display text-xl font-bold text-ink">{group.title}</h2>
+          <div className="mt-3 space-y-2">
+            {group.items.map((item, i) => (
+              <AccordionItem key={item.q} item={item} id={`faq-${g}-${i}`} />
+            ))}
+          </div>
+        </section>
+      ))}
+
+      <div className="mt-8 rounded-md border border-brand-100 bg-brand-50 p-4 text-sm text-ink-muted">
+        Không tìm thấy câu trả lời?{' '}
+        <a href="mailto:support@freshfruit.local" className="font-bold text-brand-700 hover:underline">
+          Liên hệ hỗ trợ
+        </a>
+        .
       </div>
-    </PageContainer>
+    </InfoLayout>
   );
 }

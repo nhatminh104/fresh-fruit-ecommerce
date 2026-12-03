@@ -32,10 +32,9 @@ export default function ForgotPassword() {
   };
 
   return (
-    <div className="w-full max-w-md rounded-3xl border border-surface-border bg-white p-7 shadow-card sm:p-9">
-      <p className="eyebrow">Tài khoản Fresh</p>
-      <h1 className="mt-2 font-display text-4xl text-forest">Quên mật khẩu</h1>
-      <p className="mt-2 text-sm text-slate-500">Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.</p>
+    <div className="w-full">
+      <h1 className="font-display text-3xl font-bold text-ink">Quên mật khẩu</h1>
+      <p className="mt-1 text-sm text-ink-muted">Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.</p>
 
       {error && (
         <div className="mt-5">
@@ -45,30 +44,30 @@ export default function ForgotPassword() {
 
       {result ? (
         <div className="mt-6 space-y-4">
-          <p role="status" className="rounded-xl bg-green-50 p-4 text-sm text-green-800">
+          <p role="status" className="rounded-md bg-brand-50 p-4 text-sm text-brand-800">
             Nếu email đã được đăng ký, yêu cầu đặt lại mật khẩu đã được ghi nhận.
           </p>
           {!result.resetToken && (
-            <p className="rounded-xl border border-surface-border bg-cream-alt p-4 text-sm text-slate-700">
+            <p className="rounded-md border border-surface-border bg-surface-subtle p-4 text-sm text-ink-muted">
               Cửa hàng chưa gửi email tự động. Vui lòng liên hệ admin để được hỗ trợ đặt lại mật khẩu.
             </p>
           )}
           {result.resetToken && (
-            <div className="rounded-xl border border-orange/40 bg-orange/10 p-4 text-sm text-slate-700">
-              <p className="font-semibold text-forest">Môi trường phát triển</p>
+            <div className="rounded-md border border-accent/50 bg-accent-light p-4 text-sm text-ink">
+              <p className="font-semibold text-ink">Môi trường phát triển</p>
               <p className="mt-1">
                 Email chưa được cấu hình, dùng liên kết bên dưới để đặt lại mật khẩu. Liên kết hết hạn sau{' '}
                 {result.expiresInMinutes} phút.
               </p>
               <Link
-                className="mt-3 inline-flex font-semibold text-forest hover:text-leaf"
+                className="mt-3 inline-flex font-semibold text-brand-600 hover:text-brand-700"
                 to={`/reset-password?token=${encodeURIComponent(result.resetToken)}`}
               >
                 Đặt lại mật khẩu ngay
               </Link>
             </div>
           )}
-          <Link className="inline-flex text-sm font-semibold text-forest hover:text-leaf" to="/login">
+          <Link className="inline-flex text-sm font-semibold text-brand-600 hover:text-brand-700" to="/login">
             Quay lại đăng nhập
           </Link>
         </div>
@@ -87,12 +86,12 @@ export default function ForgotPassword() {
           <Button
             type="submit"
             disabled={submitting}
-            className="w-full justify-center disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 w-full"
           >
             <KeyRound size={17} aria-hidden="true" />
             {submitting ? 'Đang gửi...' : 'Gửi yêu cầu'}
           </Button>
-          <Link className="inline-flex text-sm font-semibold text-forest hover:text-leaf" to="/login">
+          <Link className="inline-flex text-sm font-semibold text-brand-600 hover:text-brand-700" to="/login">
             Quay lại đăng nhập
           </Link>
         </form>

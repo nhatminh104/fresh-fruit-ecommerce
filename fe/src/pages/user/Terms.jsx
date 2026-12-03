@@ -1,6 +1,4 @@
-import { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
-import PageContainer from '../../components/layout/PageContainer';
+import InfoLayout from '../../layouts/InfoLayout';
 
 const sections = [
   {
@@ -37,46 +35,36 @@ const sections = [
   }
 ];
 
-function Section({ title, text }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="border-b border-surface-border last:border-b-0">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="flex w-full items-center justify-between gap-4 py-4 text-left"
-        aria-expanded={open}
-      >
-        <span className="text-sm font-bold text-ink">{title}</span>
-        <ChevronDown size={16} className={`shrink-0 text-brand-600 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && <p className="pb-4 text-sm leading-relaxed text-ink-muted">{text}</p>}
-    </div>
-  );
-}
+const anchor = (i) => `dieu-${i + 1}`;
 
 export default function Terms() {
   return (
-    <PageContainer>
-      <div className="max-w-3xl">
-        <span className="eyebrow">Pháp lý</span>
-        <h1 className="mt-3 font-display text-4xl sm:text-5xl font-bold tracking-tight text-ink">
-          Điều khoản sử dụng
-        </h1>
-        <p className="mt-4 text-base leading-relaxed text-ink-muted">
-          Vui lòng đọc kỹ các điều khoản trước khi sử dụng dịch vụ Fresh.
-        </p>
-      </div>
+    <InfoLayout title="Điều khoản dịch vụ">
+      <p className="text-sm leading-relaxed text-ink-muted">Vui lòng đọc kỹ các điều khoản trước khi sử dụng dịch vụ Fresh.</p>
 
-      <div className="mt-10 rounded-3xl border border-surface-border bg-white px-6 shadow-subtle">
-        {sections.map((s) => (
-          <Section key={s.title} {...s} />
-        ))}
-      </div>
+      <nav aria-label="Mục lục điều khoản" className="mt-5 rounded-md border border-brand-100 bg-brand-50 p-4">
+        <p className="text-xs font-bold uppercase tracking-wide text-brand-700">Mục lục</p>
+        <ol className="mt-2 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+          {sections.map((s, i) => (
+            <li key={s.title}>
+              <a href={`#${anchor(i)}`} className="text-sm text-ink hover:text-brand-700 hover:underline">
+                {s.title}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
 
-      <p className="mt-8 text-xs text-ink-light">
+      {sections.map((s, i) => (
+        <section key={s.title} id={anchor(i)} className="scroll-mt-40">
+          <h2 className="mt-8 font-display text-xl font-bold text-ink">{s.title}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">{s.text}</p>
+        </section>
+      ))}
+
+      <p className="mt-8 border-t border-surface-border pt-4 text-xs text-ink-light">
         * Điều khoản áp dụng cho website demo Fresh Fruit — đồ án tốt nghiệp.
       </p>
-    </PageContainer>
+    </InfoLayout>
   );
 }

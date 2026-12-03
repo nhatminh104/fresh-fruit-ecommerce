@@ -1,52 +1,103 @@
 import { Link } from 'react-router-dom';
-import PageContainer from '../../components/layout/PageContainer';
+import { ShoppingCart, Trash2 } from 'lucide-react';
+import PageHeader from '../../components/layout/PageHeader';
 import CartItem from '../../components/cart/CartItem';
 import CartSummary from '../../components/cart/CartSummary';
 import EmptyState from '../../components/common/EmptyState';
 import Loading from '../../components/common/Loading';
 import { useCart } from '../../hooks/useCart';
 
+const CRUMBS = [{ label: 'Giỏ hàng' }];
+
 export default function CartPage() {
   const { items, loading, removeItem, updateQuantity, clear } = useCart();
+
   if (loading && !items.length)
     return (
-      <PageContainer>
+      <>
+        <PageHeader title="Giỏ hàng" crumbs={CRUMBS} />
         <Loading />
-      </PageContainer>
+      </>
     );
+
   return (
-    <PageContainer>
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">Mua sắm</p>
-          <h1 className="mt-3 font-display text-5xl text-forest">Giỏ hàng</h1>
-        </div>
-        {items.length > 0 && (
-          <button className="text-sm font-semibold text-red-600" onClick={clear}>
-            Xóa tất cả
-          </button>
+    <>
+      <PageHeader title="Giỏ hàng" crumbs={CRUMBS} />
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {items.length === 0 ? (
+          <EmptyState
+            icon={ShoppingCart}
+            title="Giỏ hàng đang trống"
+            description="Hãy chọn những loại quả tươi ngon cho đơn hàng của bạn."
+            action={
+              <Link className="btn-primary" to="/products">
+                Xem sản phẩm
+              </Link>
+            }
+          />
+        ) : (
+          <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
+            <section className="rounded-lg border border-surface-border bg-white p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-3 border-b border-surface-border pb-3">
+                <h2 className="font-display text-lg font-bold text-ink">
+                  Sản phẩm trong giỏ <span className="text-sm font-normal text-ink-muted">({items.length})</span>
+                </h2>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-600 hover:text-red-700"
+                  onClick={clear}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                  Xóa tất cả
+                </button>
+              </div>
+
+              {/* Desktop: bảng */}
+              <table className="hidden w-full md:table">
+                <thead>
+                  <tr className="border-b border-surface-border text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    <th scope="col" className="py-3 pr-4 text-left">
+                      Sản phẩm
+                    </th>
+                    <th scope="col" className="px-3 py-3 text-right">
+                      Đơn giá
+                    </th>
+                    <th scope="col" className="px-3 py-3 text-center">
+                      Số lượng
+                    </th>
+                    <th scope="col" className="px-3 py-3 text-right">
+                      Thành tiền
+                    </th>
+                    <th scope="col" className="py-3 pl-3">
+                      <span className="sr-only">Xóa</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <CartItem key={item.id} item={item} onRemove={removeItem} onQuantityChange={updateQuantity} />
+                  ))}
+                </tbody>
+              </table>
+
+              {/* Mobile: thẻ xếp chồng */}
+              <ul className="divide-y divide-surface-border md:hidden">
+                {items.map((item) => (
+                  <CartItem
+                    key={item.id}
+                    variant="card"
+                    item={item}
+                    onRemove={removeItem}
+                    onQuantityChange={updateQuantity}
+                  />
+                ))}
+              </ul>
+            </section>
+
+            <CartSummary items={items} />
+          </div>
         )}
       </div>
-      {items.length === 0 ? (
-        <EmptyState
-          title="Giỏ hàng đang trống"
-          description="Hãy chọn những loại quả tươi ngon cho đơn hàng của bạn."
-          action={
-            <Link className="btn-primary" to="/products">
-              Xem sản phẩm
-            </Link>
-          }
-        />
-      ) : (
-        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
-          <div className="rounded-2xl border border-surface-border bg-white px-6 shadow-subtle">
-            {items.map((item) => (
-              <CartItem key={item.id} item={item} onRemove={removeItem} onQuantityChange={updateQuantity} />
-            ))}
-          </div>
-          <CartSummary items={items} />
-        </div>
-      )}
-    </PageContainer>
+    </>
   );
 }

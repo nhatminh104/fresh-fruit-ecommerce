@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import PageContainer from '../../components/layout/PageContainer';
+import { KeyRound, LogOut, UserRound } from 'lucide-react';
+import AccountLayout from '../../layouts/AccountLayout';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import Loading from '../../components/common/Loading';
@@ -9,6 +10,16 @@ import * as userService from '../../services/userService';
 import * as authService from '../../services/authService';
 import { useAuth } from '../../hooks/useAuth';
 import { getErrorMessage } from '../../utils/errorMessage';
+
+const TITLE = 'Hồ sơ tài khoản';
+
+function SuccessNote({ children }) {
+  return (
+    <p role="status" className="mt-4 rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-800">
+      {children}
+    </p>
+  );
+}
 
 export default function AccountProfile() {
   const { logout, setUser } = useAuth();
@@ -34,11 +45,16 @@ export default function AccountProfile() {
   }, []);
   if (loadError)
     return (
-      <PageContainer>
+      <AccountLayout title={TITLE}>
         <ErrorMessage message={loadError} />
-      </PageContainer>
+      </AccountLayout>
     );
-  if (!form) return <Loading />;
+  if (!form)
+    return (
+      <AccountLayout title={TITLE}>
+        <Loading />
+      </AccountLayout>
+    );
   const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
   const submit = async (event) => {
     event.preventDefault();
@@ -96,57 +112,78 @@ export default function AccountProfile() {
     }
   };
   return (
-    <PageContainer>
-      <p className="eyebrow">Tài khoản</p>
-      <h1 className="mt-3 font-display text-5xl text-forest">Hồ sơ cá nhân</h1>
-      {error && (
-        <div className="mt-6">
-          <ErrorMessage message={error} />
-        </div>
-      )}
-      {message && (
-        <p role="status" className="mt-6 rounded-xl bg-green-50 p-4 text-green-800">
-          {message}
-        </p>
-      )}
-      <form className="mt-8 grid max-w-2xl gap-4 rounded-2xl border border-surface-border bg-white p-6 shadow-subtle" onSubmit={submit}>
-        <Input label="Email" value={form.email} readOnly />
-        <Input label="Họ và tên" value={form.fullName} onChange={update('fullName')} required />
-        <Input label="Số điện thoại" value={form.phone} onChange={update('phone')} />
-        <Button type="submit" disabled={saving}>
-          {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
-        </Button>
-      </form>
+    <AccountLayout title={TITLE}>
+      <div className="space-y-6">
+        <section className="rounded-lg border border-surface-border p-4 sm:p-5">
+          <h3 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+            <UserRound size={18} className="text-brand-600" aria-hidden="true" /> Thông tin cá nhân
+          </h3>
+          {error && <ErrorMessage className="mt-4" message={error} />}
+          {message && <SuccessNote>{message}</SuccessNote>}
+          <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={submit}>
+            <Input label="Họ và tên" value={form.fullName} onChange={update('fullName')} required />
+            <Input label="Số điện thoại" value={form.phone} onChange={update('phone')} />
+            <Input className="sm:col-span-2" label="Email" value={form.email} readOnly />
+            <div className="flex justify-end sm:col-span-2">
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+              </Button>
+            </div>
+          </form>
+        </section>
 
-      <div className="mt-8 max-w-2xl">
-        <h2 className="font-display text-2xl text-forest">Bảo mật</h2>
-        {passwordError && (
-          <div className="mt-4">
-            <ErrorMessage message={passwordError} />
+        <section className="rounded-lg border border-surface-border p-4 sm:p-5">
+          <h3 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+            <KeyRound size={18} className="text-brand-600" aria-hidden="true" /> Đổi mật khẩu
+          </h3>
+          {passwordError && <ErrorMessage className="mt-4" message={passwordError} />}
+          {passwordMessage && <SuccessNote>{passwordMessage}</SuccessNote>}
+          <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={changePassword}>
+            <Input
+              className="sm:col-span-2"
+              label="Mật khẩu hiện tại"
+              type="password"
+              value={passwordForm.currentPassword}
+              onChange={updatePassword('currentPassword')}
+              required
+              autoComplete="current-password"
+            />
+            <Input
+              label="Mật khẩu mới"
+              type="password"
+              value={passwordForm.newPassword}
+              onChange={updatePassword('newPassword')}
+              required
+              autoComplete="new-password"
+            />
+            <Input
+              label="Xác nhận mật khẩu mới"
+              type="password"
+              value={passwordForm.confirmPassword}
+              onChange={updatePassword('confirmPassword')}
+              required
+              autoComplete="new-password"
+            />
+            <div className="flex justify-end sm:col-span-2">
+              <Button type="submit" disabled={passwordSaving}>
+                {passwordSaving ? 'Đang đổi...' : 'Đổi mật khẩu'}
+              </Button>
+            </div>
+          </form>
+        </section>
+
+        <section className="flex flex-col gap-4 rounded-lg border border-red-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div>
+            <h3 className="flex items-center gap-2 font-display text-base font-bold text-ink">
+              <LogOut size={17} className="text-red-600" aria-hidden="true" /> Đăng xuất mọi thiết bị
+            </h3>
+            <p className="mt-1 text-sm text-ink-muted">Thu hồi toàn bộ phiên đăng nhập của tài khoản, kể cả thiết bị khác.</p>
           </div>
-        )}
-        {passwordMessage && (
-          <p role="status" className="mt-4 rounded-xl bg-green-50 p-4 text-green-800">
-            {passwordMessage}
-          </p>
-        )}
-        <form className="mt-4 grid gap-4 rounded-2xl border border-surface-border bg-white p-6 shadow-subtle" onSubmit={changePassword}>
-          <Input label="Mật khẩu hiện tại" type="password" value={passwordForm.currentPassword} onChange={updatePassword('currentPassword')} required autoComplete="current-password" />
-          <Input label="Mật khẩu mới" type="password" value={passwordForm.newPassword} onChange={updatePassword('newPassword')} required autoComplete="new-password" />
-          <Input label="Xác nhận mật khẩu mới" type="password" value={passwordForm.confirmPassword} onChange={updatePassword('confirmPassword')} required autoComplete="new-password" />
-          <Button type="submit" variant="secondary" disabled={passwordSaving}>
-            {passwordSaving ? 'Đang đổi...' : 'Đổi mật khẩu'}
-          </Button>
-        </form>
-
-        <div className="mt-4 rounded-2xl border border-surface-border bg-white p-6 shadow-subtle">
-          <h3 className="font-semibold text-forest">Đăng xuất mọi thiết bị</h3>
-          <p className="mt-1 text-sm text-gray-600">Thu hồi toàn bộ phiên đăng nhập của tài khoản, kể cả thiết bị khác.</p>
-          <Button className="mt-4" variant="danger" disabled={loggingOutAll} onClick={logoutAllSessions}>
+          <Button className="shrink-0" variant="danger" disabled={loggingOutAll} onClick={logoutAllSessions}>
             {loggingOutAll ? 'Đang xử lý...' : 'Đăng xuất tất cả'}
           </Button>
-        </div>
+        </section>
       </div>
-    </PageContainer>
+    </AccountLayout>
   );
 }

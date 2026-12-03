@@ -8,7 +8,7 @@ export default function ErrorMessage({
   return (
     <div
       role="alert"
-      className={`flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50/80 p-4 text-sm text-red-800 ${className}`}
+      className={`flex items-start gap-3 rounded-md border border-red-200 bg-red-50/80 p-4 text-sm text-red-800 ${className}`}
     >
       <AlertCircle size={20} className="shrink-0 text-red-600 mt-0.5" />
       <div className="flex-1">
