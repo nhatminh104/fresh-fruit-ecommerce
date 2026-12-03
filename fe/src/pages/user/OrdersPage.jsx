@@ -7,19 +7,15 @@ import ErrorMessage from '../../components/common/ErrorMessage';
 import OrderStatusBadge from '../../components/order/OrderStatusBadge';
 import { getOrders } from '../../services/orderService';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { ORDER_STATUS_OPTIONS } from '../../constants/orderStatus';
+
+// Bộ lọc dùng đúng Trạng thái đơn của backend (GLOSSARY: Trạng thái đơn).
+const STATUS_OPTIONS = [['all', 'Tất cả'], ...ORDER_STATUS_OPTIONS.map(({ value, label }) => [value, label])];
 export default function OrdersPage() {
   const [orders, setOrders] = useState([]);
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const STATUS_OPTIONS = [
-    ['all', 'Tất cả'],
-    ['pending', 'Chờ xác nhận'],
-    ['processing', 'Đang xử lý'],
-    ['shipped', 'Đang giao'],
-    ['delivered', 'Đã giao'],
-    ['cancelled', 'Đã hủy']
-  ];
   const filteredOrders = useMemo(
     () => orders.filter((order) => statusFilter === 'all' || order.status === statusFilter),
     [orders, statusFilter]

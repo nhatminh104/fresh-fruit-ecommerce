@@ -3,7 +3,7 @@ import React from 'react';
 const statusConfig = {
   // Order status
   pending: {
-    label: 'Chờ xử lý',
+    label: 'Chờ xác nhận',
     className: 'bg-amber-50 text-amber-700 border-amber-200',
     dot: 'bg-amber-500',
   },

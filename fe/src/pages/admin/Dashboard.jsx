@@ -10,7 +10,7 @@ import api from '../../services/api';
 import { getErrorMessage } from '../../utils/errorMessage';
 
 const STATUS_LABELS = {
-  pending: 'Chờ xử lý',
+  pending: 'Chờ xác nhận',
   confirmed: 'Đã xác nhận',
   shipping: 'Đang giao',
   delivered: 'Đã giao',
