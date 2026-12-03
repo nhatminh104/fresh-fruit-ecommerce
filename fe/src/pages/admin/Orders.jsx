@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, RefreshCw, Search, X, Eye } from 'lucide-react';
-import { AdminPage, Badge, EmptyRow, FilterTabs, PageIntro, Panel } from '../../components/admin/AdminUI';
+import { RefreshCw, Search, X, Eye } from 'lucide-react';
+import { AdminPage, Badge, EmptyRow, FilterTabs, ListPagination, PageIntro, Panel } from '../../components/admin/AdminUI';
+import { useListQuery } from '../../hooks/useListQuery';
 import { inputCls, table, selectCls } from '../../components/admin/adminStyles';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
@@ -12,33 +13,16 @@ import { listAdmin, updateAdmin } from '../../services/adminService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
 import { getErrorMessage } from '../../utils/errorMessage';
-import { ORDER_STATUS_TRANSITIONS, ORDER_STATUS_OPTIONS, ORDER_ACTION_STYLE } from '../../constants/orderStatus';
+import { nextOrderActions, ORDER_STATUS_OPTIONS, PAYMENT_METHOD, PAYMENT_STATUS, PAYMENT_STATUS_OPTIONS } from '../../constants/orderStatus';
 
-const PAGE_SIZE = 10;
-const ACTION_LABELS = { confirmed: 'Xác nhận', cancelled: 'Hủy đơn', shipping: 'Đang giao', delivered: 'Đã giao' };
-const NEXT_ACTIONS = Object.fromEntries(
-  Object.entries(ORDER_STATUS_TRANSITIONS).map(([from, targets]) => [
-    from,
-    targets.map((to) => [to, ACTION_LABELS[to] || to]),
-  ])
-);
-const ACTION_STYLE = ORDER_ACTION_STYLE;
-const STATUS_OPTIONS = ORDER_STATUS_OPTIONS;
-const STATUS_VALUES = new Set(STATUS_OPTIONS.map((option) => option.value));
-const PAYMENT_OPTIONS = [
-  { value: 'pending', label: 'Chờ thanh toán' },
-  { value: 'paid', label: 'Đã thanh toán' },
-  { value: 'failed', label: 'Thất bại' },
-  { value: 'refunded', label: 'Đã hoàn' },
-];
-const PAYMENT_TONE = { pending: 'warning', paid: 'brand', failed: 'danger', refunded: 'violet' };
-const PAYMENT_METHOD_LABEL = { cod: 'COD', mock: 'Online (demo)' };
+const SEARCH_FIELDS = ['orderCode', 'user.fullName', 'user.email'];
+const STATUS_VALUES = new Set(ORDER_STATUS_OPTIONS.map((option) => option.value));
 
 function PaymentStatusBadge({ status }) {
-  const label = PAYMENT_OPTIONS.find((option) => option.value === status)?.label || status || '-';
+  const config = PAYMENT_STATUS[status];
   return (
-    <Badge tone={PAYMENT_TONE[status] || 'neutral'} dot>
-      {label}
+    <Badge tone={config?.tone || 'neutral'} dot>
+      {config?.label || status || '-'}
     </Badge>
   );
 }
@@ -49,10 +33,7 @@ export default function Orders() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('');
-  const [page, setPage] = useState(1);
   const [pendingStatus, setPendingStatus] = useState(null);
 
   // Trạng thái lọc đồng bộ với URL (?status=pending) để link từ topbar mở sẵn bộ lọc.
@@ -88,28 +69,10 @@ export default function Orders() {
     load();
   }, []);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search.trim().toLowerCase()), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, statusFilter, paymentFilter]);
-
-  const filtered = useMemo(() => {
-    let result = orders;
-    if (debouncedSearch) {
-      result = result.filter((order) =>
-        [order.orderCode, order.user?.fullName, order.user?.email]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(debouncedSearch))
-      );
-    }
-    if (statusFilter) result = result.filter((order) => order.status === statusFilter);
-    if (paymentFilter) result = result.filter((order) => order.paymentStatus === paymentFilter);
-    return result;
-  }, [orders, debouncedSearch, statusFilter, paymentFilter]);
+  const { search, setSearch, filtered, pageItems, page, totalPages, from, to, setPage, hasQuery } = useListQuery(orders, {
+    searchFields: SEARCH_FIELDS,
+    filters: { status: statusFilter, paymentStatus: paymentFilter },
+  });
 
   const statusTabs = useMemo(() => {
     const counts = orders.reduce((acc, order) => {
@@ -118,17 +81,13 @@ export default function Orders() {
     }, {});
     return [
       { value: '', label: 'Tất cả', count: orders.length },
-      ...STATUS_OPTIONS.map((option) => ({ ...option, count: counts[option.value] || 0 })),
+      ...ORDER_STATUS_OPTIONS.map((option) => ({ ...option, count: counts[option.value] || 0 })),
     ];
   }, [orders]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const hasQuery = Boolean(debouncedSearch) || Boolean(statusFilter) || Boolean(paymentFilter);
 
   const requestStatusChange = (order, status) => {
-    const label = NEXT_ACTIONS[order.status]?.find(([value]) => value === status)?.[1] || status;
+    const label = nextOrderActions(order.status).find((action) => action.status === status)?.label || status;
     setPendingStatus({ order, status, label });
   };
 
@@ -213,7 +172,7 @@ export default function Orders() {
             className={selectCls}
           >
             <option value="">Tất cả thanh toán</option>
-            {PAYMENT_OPTIONS.map((option) => (
+            {PAYMENT_STATUS_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -267,7 +226,7 @@ export default function Orders() {
                       </td>
                       <td className={`${table.td} whitespace-nowrap`}>
                         <div className="flex flex-col items-start gap-1">
-                          <span className="text-xs text-ink-muted">{PAYMENT_METHOD_LABEL[order.paymentMethod] || order.paymentMethod || '-'}</span>
+                          <span className="text-xs text-ink-muted">{PAYMENT_METHOD[order.paymentMethod]?.short || order.paymentMethod || '-'}</span>
                           <PaymentStatusBadge status={order.paymentStatus} />
                         </div>
                       </td>
@@ -284,11 +243,11 @@ export default function Orders() {
                           >
                             <Eye size={15} aria-hidden="true" />
                           </Link>
-                          {(NEXT_ACTIONS[order.status] || []).map(([status, label]) => (
+                          {nextOrderActions(order.status).map(({ status, label, style }) => (
                             <Button
                               key={status}
                               type="button"
-                              variant={ACTION_STYLE[status] || 'secondary'}
+                              variant={style}
                               size="sm"
                               className="px-2.5"
                               disabled={busyId === order._id}
@@ -307,46 +266,7 @@ export default function Orders() {
           </div>
         )}
 
-        {!loading && filtered.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-border px-5 py-3 text-xs text-ink-muted">
-            <p>
-              Hiển thị {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} / {filtered.length} đơn hàng
-            </p>
-            {totalPages > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage(safePage - 1)}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-surface-border bg-white text-ink hover:border-brand-400 disabled:opacity-40"
-                  aria-label="Trang trước"
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setPage(n)}
-                    aria-current={n === safePage ? 'page' : undefined}
-                    className={`h-8 min-w-8 rounded-md px-2 font-bold ${n === safePage ? 'bg-brand-500 text-white' : 'border border-surface-border bg-white text-ink hover:border-brand-400'}`}
-                  >
-                    {n}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage(safePage + 1)}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-surface-border bg-white text-ink hover:border-brand-400 disabled:opacity-40"
-                  aria-label="Trang sau"
-                >
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+        {!loading && <ListPagination page={page} totalPages={totalPages} from={from} to={to} total={filtered.length} noun="đơn hàng" onPage={setPage} />}
       </Panel>
 
       <ConfirmDialog

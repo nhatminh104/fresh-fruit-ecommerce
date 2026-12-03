@@ -212,3 +212,9 @@ test('mật khẩu tạm: chỉ cho tài khoản khách, không cho chính mình
   assert.equal((await api.request('POST', `/admin/users/${customer._id}/temporary-password`, { token: customerToken })).status, 403);
   assert.equal((await api.request('POST', `/admin/users/${new mongoose.Types.ObjectId()}/temporary-password`, { token })).status, 404);
 });
+
+test('đổi trạng thái đơn: giá trị lạ bị validator từ chối trước khi vào service', async () => {
+  const res = await api.request('PATCH', `/admin/orders/${new mongoose.Types.ObjectId()}`, { token: adminToken, body: { status: 'xong' } });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.message, 'Trạng thái đơn hàng không hợp lệ');
+});

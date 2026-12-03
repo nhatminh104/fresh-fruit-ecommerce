@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import InfoLayout from '../../layouts/InfoLayout';
+import { FREE_SHIPPING_MIN, SHIPPING_FEE_TEXT } from '../../constants/shipping';
 
 const groups = [
   {
@@ -15,7 +16,7 @@ const groups = [
   {
     title: 'Giao hàng & đổi trả',
     items: [
-      { q: 'Phí vận chuyển được tính thế nào?', a: 'Đơn hàng từ 500.000đ được miễn phí giao hàng. Đơn dưới mức này áp dụng phí giao hàng tiêu chuẩn 30.000đ — hiển thị rõ trong bước thanh toán.' },
+      { q: 'Phí vận chuyển được tính thế nào?', a: `Đơn hàng từ ${FREE_SHIPPING_MIN} được miễn phí giao hàng. Đơn dưới mức này áp dụng phí giao hàng tiêu chuẩn ${SHIPPING_FEE_TEXT} — hiển thị rõ trong bước thanh toán.` },
       { q: 'Khi nào tôi nhận được hàng?', a: 'Thời gian giao phụ thuộc khu vực và đơn vị vận chuyển. Bạn có thể theo dõi trạng thái đơn (chờ xử lý → đã xác nhận → đang giao → đã giao) trong trang Đơn hàng.' },
       { q: 'Sản phẩm bị dập nát thì xử lý sao?', a: 'Vui lòng liên hệ trong 24 giờ sau khi nhận hàng kèm ảnh minh họa. Fresh sẽ hỗ trợ đổi sản phẩm hoặc xử lý theo Chính sách đổi trả.' },
       { q: 'Fresh có giao hàng toàn quốc không?', a: 'Có. Bạn nhập địa chỉ giao hàng khi checkout; hệ thống không giới hạn theo tỉnh thành.' }

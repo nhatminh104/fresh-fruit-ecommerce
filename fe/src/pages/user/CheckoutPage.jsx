@@ -16,6 +16,7 @@ import { getVouchers, quoteVoucher } from '../../services/voucherService';
 import { cartSubtotal, checkoutTotals } from '../../utils/cart';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
+import { PAYMENT_METHODS } from '../../constants/orderStatus';
 
 const blankAddress = {
   recipientName: '',
@@ -32,10 +33,6 @@ const ADDRESS_FIELDS = [
   ['district', 'Quận / huyện'],
   ['ward', 'Phường / xã'],
   ['streetAddress', 'Địa chỉ cụ thể'],
-];
-const PAYMENT_METHODS = [
-  ['cod', 'Thanh toán khi nhận hàng'],
-  ['mock', 'Thanh toán online (demo)'],
 ];
 
 const CRUMBS = [{ label: 'Giỏ hàng', to: '/cart' }, { label: 'Thanh toán' }];
@@ -315,7 +312,7 @@ export default function CheckoutPage() {
                 Phương thức thanh toán
               </h2>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                {PAYMENT_METHODS.map(([value, label]) => (
+                {PAYMENT_METHODS.map(({ value, label }) => (
                   <label key={value} className={OPTION}>
                     <input
                       type="radio"

@@ -1,6 +1,8 @@
 import api from './api';
 
 const unwrap = (request) => request.then((response) => response.data.data);
+export const getDashboard = () => unwrap(api.get('/admin/dashboard'));
+export const getCounters = () => unwrap(api.get('/admin/counters'));
 export const listAdmin = (resource) => unwrap(api.get(`/admin/${resource}`));
 export const getAdmin = (resource, id) => unwrap(api.get(`/admin/${resource}/${id}`));
 export const createAdmin = (resource, payload) => unwrap(api.post(`/admin/${resource}`, payload));

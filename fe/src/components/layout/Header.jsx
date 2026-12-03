@@ -21,6 +21,7 @@ import {
 import { useAuth } from '../../hooks/useAuth';
 import { useCart } from '../../hooks/useCart';
 import { useCategories } from '../../hooks/useCategories';
+import { FREE_SHIPPING_TEXT } from '../../constants/shipping';
 
 const NAV_LINKS = [
   { label: 'Trang chủ', to: '/' },
@@ -109,7 +110,7 @@ export default function Header() {
       <div className="hidden bg-brand-600 text-white md:block">
         <div className="mx-auto flex h-9 max-w-7xl items-center justify-between px-4 text-xs sm:px-6 lg:px-8">
           <span className="flex items-center gap-1.5">
-            <Truck size={14} aria-hidden="true" /> Miễn phí giao hàng cho đơn từ 500.000đ
+            <Truck size={14} aria-hidden="true" /> {FREE_SHIPPING_TEXT}
           </span>
           <div className="flex items-center gap-4">
             <a href="tel:19002025" className="flex items-center gap-1.5 hover:underline">

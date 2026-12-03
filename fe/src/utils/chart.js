@@ -1,3 +1,5 @@
+import { ORDER_STATUS_LABEL, PAYMENT_METHOD } from '../constants/orderStatus';
+
 // Toán cho biểu đồ SVG tự vẽ (không dùng thư viện).
 
 const round = (n) => Math.round(n * 100) / 100;
@@ -126,15 +128,15 @@ export const CHART = {
 // Trạng thái đơn trên biểu đồ vòng — thứ tự vòng đã chạy validator dataviz (CVD, tương phản):
 // xanh lá và cam không bao giờ kề nhau, kể cả chỗ nối đầu–cuối. Vàng < 3:1 nên chú thích luôn có nhãn + số.
 export const ORDER_STATUS_SERIES = [
-  { status: 'delivered', label: 'Đã giao', color: '#56802E' },
-  { status: 'shipping', label: 'Đang giao', color: '#2F7FB8' },
-  { status: 'pending', label: 'Chờ xác nhận', color: '#D99A00' },
-  { status: 'cancelled', label: 'Đã hủy', color: '#C2410C' },
-  { status: 'confirmed', label: 'Đã xác nhận', color: '#7B6CB8' },
-];
+  { status: 'delivered', color: '#56802E' },
+  { status: 'shipping', color: '#2F7FB8' },
+  { status: 'pending', color: '#D99A00' },
+  { status: 'cancelled', color: '#C2410C' },
+  { status: 'confirmed', color: '#7B6CB8' },
+].map((series) => ({ ...series, label: ORDER_STATUS_LABEL[series.status] }));
 
 // Phương thức thanh toán (2 chuỗi, đã kiểm định).
 export const PAYMENT_SERIES = [
-  { method: 'cod', label: 'COD', color: '#56802E' },
-  { method: 'mock', label: 'Thanh toán mock', color: '#2F7FB8' },
-];
+  { method: 'cod', color: '#56802E' },
+  { method: 'mock', color: '#2F7FB8' },
+].map((series) => ({ ...series, label: PAYMENT_METHOD[series.method].short }));

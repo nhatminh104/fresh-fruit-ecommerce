@@ -9,10 +9,10 @@ import OrderStatusBadge from '../../components/order/OrderStatusBadge';
 import { getOrders } from '../../services/orderService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { ORDER_STATUS_OPTIONS } from '../../constants/orderStatus';
+import { formatDate } from '../../utils/formatDate';
 
 // Bộ lọc dùng đúng Trạng thái đơn của backend (GLOSSARY: Trạng thái đơn).
 const STATUS_OPTIONS = [['all', 'Tất cả'], ...ORDER_STATUS_OPTIONS.map(({ value, label }) => [value, label])];
-const formatDate = (value) => new Date(value).toLocaleDateString('vi-VN');
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState([]);

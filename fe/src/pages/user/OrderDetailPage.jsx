@@ -16,21 +16,12 @@ import { createReview, getMyReviews } from '../../services/reviewService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
-import { ORDER_STATUS_OPTIONS } from '../../constants/orderStatus';
+import { ORDER_STATUS_OPTIONS, PAYMENT_METHOD, paymentStatusLabel } from '../../constants/orderStatus';
+import { formatDateTime } from '../../utils/formatDate';
 
 const CANCELLABLE = ['pending', 'confirmed'];
 // Các bước của luồng đơn bình thường (không gồm "Đã hủy"), theo thứ tự Order.allowedTransitions.
 const STEPS = ORDER_STATUS_OPTIONS.filter(({ value }) => value !== 'cancelled');
-const PAYMENT_STATUS_LABEL = {
-  paid: 'Đã thanh toán',
-  failed: 'Thanh toán thất bại',
-  refunded: 'Đã hoàn tiền',
-};
-
-function paymentStatusLabel(order) {
-  if (order.status === 'cancelled' && order.paymentStatus === 'pending') return 'Đã hủy – chưa thanh toán';
-  return PAYMENT_STATUS_LABEL[order.paymentStatus] || 'Chưa thanh toán';
-}
 
 function StatusProgress({ status }) {
   const current = STEPS.findIndex((step) => step.value === status);
@@ -187,13 +178,13 @@ export default function OrderDetailPage() {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-muted">
           <OrderStatusBadge status={order.status} />
-          <span>Đặt lúc {new Date(order.createdAt).toLocaleString('vi-VN')}</span>
+          <span>Đặt lúc {formatDateTime(order.createdAt)}</span>
         </div>
 
         {order.status === 'cancelled' ? (
           <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
             Đơn hàng đã bị hủy
-            {order.cancelledAt ? ` lúc ${new Date(order.cancelledAt).toLocaleString('vi-VN')}` : ''}.
+            {order.cancelledAt ? ` lúc ${formatDateTime(order.cancelledAt)}` : ''}.
           </p>
         ) : (
           <section className="rounded-lg border border-surface-border p-4">
@@ -280,7 +271,7 @@ export default function OrderDetailPage() {
             <dl className="mt-3 space-y-2 text-sm">
               <Row label="Phương thức">
                 <span className="text-ink">
-                  {order.paymentMethod === 'mock' ? 'Thanh toán online (demo)' : 'Thanh toán khi nhận hàng'}
+                  {PAYMENT_METHOD[order.paymentMethod]?.label || order.paymentMethod}
                 </span>
               </Row>
               <Row label="Trạng thái">
@@ -289,7 +280,7 @@ export default function OrderDetailPage() {
               {order.refund && (
                 <Row label="Đã hoàn">
                   <span className="text-ink">
-                    {formatCurrency(order.refund.amount)} · {new Date(order.refund.refundedAt).toLocaleString('vi-VN')}
+                    {formatCurrency(order.refund.amount)} · {formatDateTime(order.refund.refundedAt)}
                   </span>
                 </Row>
               )}
