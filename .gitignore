@@ -23,3 +23,6 @@ be/uploads/
 
 # Ảnh chụp và kết quả của kiểm thử e2e trên trình duyệt
 e2e-output/
+
+# Bản sao database + ảnh để chuyển sang máy khác (có tài khoản, đơn hàng): gửi riêng, không commit
+db-snapshot/
