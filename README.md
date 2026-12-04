@@ -46,7 +46,7 @@ Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập 
 │   ├── src/middlewares/   # authMiddleware, errorHandler, notFound, rateLimit
 │   ├── src/config/        # database connection
 │   ├── src/docs/          # đặc tả OpenAPI phục vụ Swagger UI tại /api/docs
-│   ├── scripts/           # create-admin, check-syntax, start-dev, migrate inventory
+│   ├── scripts/           # create-admin, db-backup/restore, check-syntax, start-dev, migrate inventory
 │   ├── uploads/           # ảnh admin tải lên (không commit, sao lưu cùng database)
 │   └── tests/             # node:test trên database *-test
 ├── fe/
@@ -74,6 +74,8 @@ cp .env.example .env        # file .env đặt ở ROOT repo (backend tự đọ
 npm run dev                 # chạy cả FE (:5173) và BE (:5001) song song
 ```
 
+Nhận dữ liệu từ thành viên khác: đặt file snapshot vào `db-snapshot/fresh-fruit.backup.gz` **trước** khi chạy `npm run dev` — xem [Chuyển dữ liệu sang máy khác](#chuyển-dữ-liệu-sang-máy-khác).
+
 Database mới (trống) chưa có admin. Đặt `ADMIN_EMAIL`, `ADMIN_PASSWORD` (8-128 ký tự, có chữ và số) trong `.env` rồi chạy một lần:
 
 ```bash
@@ -81,6 +83,26 @@ npm run create-admin        # tạo admin; email đã là admin thì không làm
 ```
 
 Sau đó đăng nhập `/admin-login` để nhập danh mục, sản phẩm (tải ảnh .jpg/.png/.webp từ máy, tối đa 5MB) và voucher.
+
+### Chuyển dữ liệu sang máy khác
+
+Không cần MongoDB Database Tools. Một file chứa toàn bộ database (trừ phiên đăng nhập) và ảnh trong `be/uploads/`.
+
+**Máy có dữ liệu:**
+
+```bash
+npm run db:backup           # tạo db-snapshot/fresh-fruit.backup.gz (chỉ đọc database)
+```
+
+File có tài khoản (mật khẩu đã băm), địa chỉ, đơn hàng. Repo công khai nên `db-snapshot/` đã được gitignore: **gửi file riêng** cho thành viên, không commit.
+
+**Máy nhận** (đã cài đặt như trên, MongoDB chạy replica set):
+
+1. Đặt file vào `db-snapshot/fresh-fruit.backup.gz` trong thư mục project.
+2. `npm run dev`: nếu database trong `MONGODB_URI` **còn trống**, backend tự nạp dữ liệu và ảnh rồi mới khởi động. Database đã có dữ liệu thì bỏ qua, không ghi đè.
+3. Đăng nhập bằng tài khoản có sẵn trong dữ liệu (không cần `create-admin`).
+
+Nạp thủ công: `npm run db:restore` (chỉ nạp vào database trống) hoặc `npm run db:restore -- --force` (xóa các collection có trong file rồi nạp lại). Cả hai lệnh nhận thêm đường dẫn file khác: `npm run db:backup -- <file>`, `npm run db:restore -- <file>`.
 
 ### Sao lưu và khôi phục
 
