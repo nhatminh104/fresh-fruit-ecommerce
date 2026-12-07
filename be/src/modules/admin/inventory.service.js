@@ -1,11 +1,12 @@
 import Product from '../products/product.model.js';
+import { DEFAULT_LOW_STOCK_AT } from '../../config/businessRules.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { assertObjectId } from './admin.helpers.js';
 
 const toInventoryItem = (product) => ({
   product: { _id: product._id, name: product.name, unit: product.unit, isActive: product.isActive, images: product.images || [] },
-  quantity: product.stock,
-  lowStockAt: product.lowStockAt ?? 5
+  stock: product.stock,
+  lowStockAt: product.lowStockAt ?? DEFAULT_LOW_STOCK_AT
 });
 
 export async function listInventory() {

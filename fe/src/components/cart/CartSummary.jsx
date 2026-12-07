@@ -2,10 +2,13 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, Truck } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { FREE_SHIPPING_THRESHOLD, shippingFeeFor } from '../../constants/shipping';
-import { cartSubtotal } from '../../utils/cart';
+import { cartSubtotal, isUnsellable } from '../../utils/cart';
 
 export default function CartSummary({ items = [] }) {
-  const subtotal = cartSubtotal(items);
+  // Tạm tính chỉ gồm sản phẩm còn bán; dòng ngừng bán phải xóa trước khi thanh toán.
+  const buyable = items.filter((item) => !isUnsellable(item));
+  const hasUnsellable = buyable.length < items.length;
+  const subtotal = cartSubtotal(buyable);
   const freeshipThreshold = FREE_SHIPPING_THRESHOLD;
   const shippingFee = shippingFeeFor(subtotal);
   const isFreeship = shippingFee === 0;
@@ -48,7 +51,7 @@ export default function CartSummary({ items = [] }) {
 
       <dl className="mt-4 space-y-3 border-b border-surface-border pb-4 text-sm">
         <div className="flex items-center justify-between">
-          <dt className="text-ink-muted">Tạm tính ({items.length} sản phẩm)</dt>
+          <dt className="text-ink-muted">Tạm tính ({buyable.length} sản phẩm)</dt>
           <dd className="font-semibold text-ink">{formatCurrency(subtotal)}</dd>
         </div>
         <div className="flex items-center justify-between">
@@ -65,10 +68,22 @@ export default function CartSummary({ items = [] }) {
       </div>
 
       <div className="mt-5 space-y-2">
-        <Link to="/checkout" className="btn-primary w-full">
-          <span>Tiến hành thanh toán</span>
-          <ArrowRight size={18} aria-hidden="true" />
-        </Link>
+        {hasUnsellable ? (
+          <>
+            <p className="text-xs font-semibold text-red-600" role="alert">
+              Giỏ có sản phẩm đã ngừng bán, hãy xóa khỏi giỏ để thanh toán.
+            </p>
+            <button type="button" className="btn-primary w-full" disabled>
+              <span>Tiến hành thanh toán</span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </button>
+          </>
+        ) : (
+          <Link to="/checkout" className="btn-primary w-full">
+            <span>Tiến hành thanh toán</span>
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        )}
         <Link to="/products" className="btn-secondary w-full">
           <ArrowLeft size={16} aria-hidden="true" />
           <span>Tiếp tục mua sắm</span>

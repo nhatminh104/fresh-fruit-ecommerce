@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import EntityForm from '../../components/admin/EntityForm';
 import { listAdmin } from '../../services/adminService';
+import { DEFAULT_LOW_STOCK_AT } from '../../constants/businessRules';
 
 const toNumber = (value) =>
   value === '' || value === undefined || value === null ? undefined : Number(value);
@@ -40,14 +41,14 @@ export default function ProductForm() {
     },
     { key: 'unit', section: 'Thông tin chung', label: 'Đơn vị', required: true, placeholder: 'VD: kg, hộp 500g' },
     { key: 'origin', section: 'Thông tin chung', label: 'Xuất xứ', required: true },
-    { key: 'price', section: 'Giá & tồn kho', label: 'Giá bán (VND)', type: 'number', required: true },
-    { key: 'originalPrice', section: 'Giá & tồn kho', label: 'Giá gốc (VND)', type: 'number', helpText: 'Lớn hơn giá bán để hiện giá gạch ngang.' },
+    { key: 'price', section: 'Giá & tồn kho', label: 'Giá bán (VND)', type: 'number', step: 1, required: true },
+    { key: 'originalPrice', section: 'Giá & tồn kho', label: 'Giá gốc (VND)', type: 'number', step: 1, helpText: 'Lớn hơn giá bán để hiện giá gạch ngang.' },
     // Tồn kho chỉ nhập khi tạo mới; sau đó điều chỉnh ở màn hình Tồn kho.
     ...(isEdit
       ? []
       : [
           { key: 'stock', section: 'Giá & tồn kho', label: 'Tồn kho ban đầu', type: 'number', required: true },
-          { key: 'lowStockAt', section: 'Giá & tồn kho', label: 'Ngưỡng sắp hết hàng', type: 'number' },
+          { key: 'lowStockAt', section: 'Giá & tồn kho', label: 'Ngưỡng sắp hết hàng', type: 'number', step: 1 },
         ]),
     {
       key: 'images',
@@ -77,7 +78,7 @@ export default function ProductForm() {
       title="Sản phẩm"
       resource="products"
       fields={fields}
-      initial={{ unit: 'kg', stock: '0', lowStockAt: '5', isActive: true, isFeatured: false }}
+      initial={{ unit: 'kg', stock: '0', lowStockAt: String(DEFAULT_LOW_STOCK_AT), isActive: true, isFeatured: false }}
       toPayload={toPayload}
     />
   );

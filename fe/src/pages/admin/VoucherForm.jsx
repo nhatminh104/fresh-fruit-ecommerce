@@ -29,8 +29,11 @@ const fields = [
     ],
   },
   { key: 'discountValue', section: 'Giá trị giảm', label: 'Giá trị giảm', type: 'number', required: true },
-  { key: 'minOrderValue', section: 'Điều kiện áp dụng', label: 'Đơn tối thiểu (VND)', type: 'number' },
-  { key: 'maxDiscount', section: 'Điều kiện áp dụng', label: 'Giảm tối đa (VND)', type: 'number' },
+  {
+    key: 'minOrderValue', section: 'Điều kiện áp dụng', label: 'Đơn tối thiểu (VND)', type: 'number', step: 1,
+    helpText: 'Với voucher giảm số tiền cố định, đơn tối thiểu phải lớn hơn hoặc bằng mức giảm.',
+  },
+  { key: 'maxDiscount', section: 'Điều kiện áp dụng', label: 'Giảm tối đa (VND)', type: 'number', step: 1 },
   {
     key: 'startDate', section: 'Thời gian & lượt dùng',
     label: 'Ngày bắt đầu',
@@ -46,8 +49,16 @@ const fields = [
     helpText: 'Voucher dùng được đến hết ngày này (giờ Việt Nam).',
     toForm: toVietnamDate,
   },
-  { key: 'usageLimit', section: 'Thời gian & lượt dùng', label: 'Giới hạn lượt dùng', type: 'number' },
+  { key: 'usageLimit', section: 'Thời gian & lượt dùng', label: 'Giới hạn lượt dùng', type: 'number', helpText: 'Tổng lượt cho cả cửa hàng. Để trống là không giới hạn.' },
+  {
+    key: 'perUserLimit', section: 'Thời gian & lượt dùng', label: 'Số lần mỗi khách được dùng', type: 'number',
+    helpText: 'Để trống là không giới hạn theo khách. Điền 1 cho voucher chỉ dùng một lần (vd: chào mừng khách mới). Đếm theo đơn chưa hủy.',
+  },
   { key: 'isActive', section: 'Trạng thái', label: 'Đang áp dụng', type: 'checkbox', helpText: 'Tắt để khách không dùng được mã này.' },
+  {
+    key: 'isPublic', section: 'Trạng thái', label: 'Hiện ở trang Voucher', type: 'checkbox',
+    helpText: 'Tắt để làm mã riêng: không hiện công khai, chỉ ai có mã mới dùng được. Khách chưa đăng nhập không bao giờ thấy mã.',
+  },
 ];
 
 const toPayload = (form) => ({
@@ -59,9 +70,11 @@ const toPayload = (form) => ({
   minOrderValue: toNumber(form.minOrderValue) ?? 0,
   maxDiscount: toOptionalNumber(form.maxDiscount),
   usageLimit: toOptionalNumber(form.usageLimit),
+  perUserLimit: toOptionalNumber(form.perUserLimit),
   startDate: form.startDate ? new Date(`${form.startDate}T00:00:00${VN_OFFSET}`).toISOString() : undefined,
   endDate: form.endDate ? new Date(`${form.endDate}T23:59:59.999${VN_OFFSET}`).toISOString() : undefined,
   isActive: form.isActive === undefined ? true : Boolean(form.isActive),
+  isPublic: form.isPublic === undefined ? true : Boolean(form.isPublic),
 });
 
 export default function VoucherForm() {
@@ -70,7 +83,7 @@ export default function VoucherForm() {
       title="Voucher"
       resource="vouchers"
       fields={fields}
-      initial={{ discountType: 'percent', minOrderValue: '0', isActive: true }}
+      initial={{ discountType: 'percent', minOrderValue: '0', isActive: true, isPublic: true }}
       toPayload={toPayload}
     />
   );

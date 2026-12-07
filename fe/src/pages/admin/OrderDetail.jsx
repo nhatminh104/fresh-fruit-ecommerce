@@ -13,7 +13,8 @@ import { getAdmin, updateAdmin } from '../../services/adminService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
-import { nextOrderActions, PAYMENT_METHOD, PAYMENT_STATUS } from '../../constants/orderStatus';
+import { awaitingPrepayment, nextOrderActions, PAYMENT_METHOD, PAYMENT_STATUS } from '../../constants/orderStatus';
+import { UNPAID_ORDER_TTL_MINUTES } from '../../constants/businessRules';
 import { formatDateTime } from '../../utils/formatDate';
 
 
@@ -93,7 +94,7 @@ export default function OrderDetail() {
 
   const address = order.shippingAddress || {};
   const addressLine = [address.streetAddress, address.ward, address.district, address.province].filter(Boolean).join(', ');
-  const actions = nextOrderActions(order.status);
+  const actions = nextOrderActions(order);
   const userId = order.user?._id || (typeof order.user === 'string' ? order.user : null);
 
   // Mốc thời gian: chỉ dùng các trường thật có trong đơn.
@@ -116,6 +117,9 @@ export default function OrderDetail() {
             <OrderStatusBadge status={order.status} />
             <PaymentStatusBadge status={order.paymentStatus} />
           </div>
+          {awaitingPrepayment(order) && order.status === 'pending' && (
+            <p className="mt-2 text-xs text-ink-muted">Đơn Thanh toán mock chưa được khách trả tiền: chỉ xác nhận được sau khi khách trả tiền; đơn tự hủy sau {UNPAID_ORDER_TTL_MINUTES} phút nếu chưa thanh toán.</p>
+          )}
         </div>
         {actions.length > 0 && (
           <div className="flex flex-wrap gap-2">

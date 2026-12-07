@@ -17,6 +17,7 @@ import { cartSubtotal, checkoutTotals } from '../../utils/cart';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { PAYMENT_METHODS } from '../../constants/orderStatus';
+import { PREPAID_METHODS } from '../../constants/businessRules';
 
 const blankAddress = {
   recipientName: '',
@@ -113,7 +114,7 @@ export default function CheckoutPage() {
 
   const subtotal = useMemo(() => cartSubtotal(items), [items]);
 
-  // Gợi ý: danh sách công khai đã chỉ gồm voucher đang dùng được; ở đây chỉ lọc theo đơn tối thiểu.
+  // Gợi ý: backend đã chỉ trả voucher khách còn dùng được (kể cả số lần mỗi khách); ở đây chỉ lọc theo đơn tối thiểu.
   const suggestedVouchers = vouchers.filter((voucher) => subtotal >= (voucher.minOrderValue || 0));
 
   const applyVoucher = async (code) => {
@@ -181,7 +182,7 @@ export default function CheckoutPage() {
       });
       const order = response.data.data;
       clearLocalCart();
-      if (paymentMethod === 'mock') {
+      if (PREPAID_METHODS.includes(paymentMethod)) {
         try {
           await createPayment({ orderId: order._id, method: paymentMethod });
           navigate(`/payment-result?orderId=${order._id}`);

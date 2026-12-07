@@ -1,11 +1,12 @@
 import Order from '../orders/order.model.js';
 import Product from '../products/product.model.js';
+import { DEFAULT_LOW_STOCK_AT } from '../../config/businessRules.js';
 import Review from '../reviews/review.model.js';
 import User from '../users/user.model.js';
 import { LOW_STOCK_FILTER } from './admin.helpers.js';
 
-// Đơn tính vào doanh thu: chưa hủy, chưa hoàn tiền, đã giao hoặc đã thanh toán.
-const REVENUE_MATCH = { status: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' }, $or: [{ status: 'delivered' }, { paymentStatus: 'paid' }] };
+// Đơn tính vào doanh thu: đã thanh toán và chưa hủy (COD được đánh dấu đã thanh toán khi giao).
+const REVENUE_MATCH = { status: { $ne: 'cancelled' }, paymentStatus: 'paid' };
 
 // Cửa hàng ở Việt Nam (UTC+7, không đổi giờ): tháng/ngày trên Dashboard tính theo giờ Việt Nam.
 const SHOP_TIMEZONE = 'Asia/Ho_Chi_Minh';
@@ -88,7 +89,7 @@ export async function dashboard() {
     topProducts: topProducts[0].top,
     totalSold: topProducts[0].total[0]?.quantity || 0,
     lowStockCount: lowStock,
-    lowStockProducts: lowStockProducts.map((p) => ({ ...p, lowStockAt: p.lowStockAt ?? 5 })),
+    lowStockProducts: lowStockProducts.map((p) => ({ ...p, lowStockAt: p.lowStockAt ?? DEFAULT_LOW_STOCK_AT })),
     recentOrders,
     latestReviews
   };

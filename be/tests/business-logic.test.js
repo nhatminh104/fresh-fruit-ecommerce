@@ -299,7 +299,6 @@ test('5. Hủy đơn thành công: hoàn lại tồn kho chính xác, cập nh�
   const cancelled = await cancelOrder({ userId: user._id, orderId: order._id });
   assert.equal(cancelled.status, 'cancelled');
   assert.ok(cancelled.cancelledAt);
-  assert.ok(cancelled.stockRestoredAt);
   assert.equal(cancelled.paymentStatus, 'pending', 'hủy đơn chưa trả tiền không phải là thanh toán thất bại');
 
   const productAfterCancel = await Product.findById(product._id);

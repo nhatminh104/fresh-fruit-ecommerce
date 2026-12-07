@@ -14,10 +14,19 @@ const { connectDatabase } = await import('./config/database.js');
 const port = process.env.PORT || 5000;
 // Chạy local chỉ nhận kết nối từ máy mình; trên host (Render) đặt HOST=0.0.0.0.
 const host = process.env.HOST?.trim() || '127.0.0.1';
+// Chu kỳ quét đơn Thanh toán mock quá hạn; đơn bị hủy trễ nhất TTL + chu kỳ này.
+const UNPAID_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 try {
   const db = await connectDatabase();
   console.log(`MongoDB connected to ${db.name} (replica set ${db.replicaSet})`);
   const server = app.listen(port, host, () => console.log(`Fresh Fruit API listening on ${port}`));
+  // Định kỳ hủy đơn Thanh toán mock quá hạn chưa trả tiền, trả lại tồn kho và lượt voucher.
+  const { expireUnpaidOrders } = await import('./modules/orders/order.service.js');
+  const sweepUnpaid = () => expireUnpaidOrders()
+    .then((count) => count && console.log(`Đã tự hủy ${count} đơn quá hạn thanh toán`))
+    .catch((error) => console.error('Tự hủy đơn quá hạn thất bại:', error.message));
+  setInterval(sweepUnpaid, UNPAID_SWEEP_INTERVAL_MS).unref();
+  sweepUnpaid();
   const shutdown = async (signal) => {
     console.log(`${signal} received, shutting down Fresh Fruit API`);
     server.close(async () => {

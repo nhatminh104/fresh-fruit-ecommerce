@@ -10,7 +10,7 @@ export async function createReview({ user, product, order, rating, comment }) {
   if (!Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) {
     throw new ApiError(400, 'Điểm đánh giá phải là số nguyên từ 1 đến 5');
   }
-  const [targetProduct, deliveredOrder, duplicate] = await Promise.all([Product.findOne({ _id: product, isActive: true }).select('_id').lean(), Order.findOne({ ...(order ? { _id: order } : {}), user, status: 'delivered', 'items.product': product }).select('_id').lean(), Review.findOne({ user, product }).select('_id').lean()]);
+  const [targetProduct, deliveredOrder, duplicate] = await Promise.all([Product.findById(product).select('_id').lean(), Order.findOne({ ...(order ? { _id: order } : {}), user, status: 'delivered', 'items.product': product }).select('_id').lean(), Review.findOne({ user, product }).select('_id').lean()]);
   if (!targetProduct) throw new ApiError(404, 'Không tìm thấy sản phẩm');
   if (!deliveredOrder) throw new ApiError(403, 'Chỉ có thể đánh giá sản phẩm trong đơn đã giao');
   if (duplicate) throw new ApiError(409, 'Bạn đã đánh giá sản phẩm này');

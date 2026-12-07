@@ -3,6 +3,7 @@ import AdminDataPage from '../../components/admin/AdminDataPage';
 import { Badge } from '../../components/admin/AdminUI';
 import ProductImage from '../../components/common/ProductImage';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { DEFAULT_LOW_STOCK_AT } from '../../constants/businessRules';
 
 export default function Products() {
   return (
@@ -50,7 +51,7 @@ export default function Products() {
           label: 'Tồn kho',
           align: 'right',
           render: (item) => {
-            const low = item.stock <= (item.lowStockAt ?? 5);
+            const low = item.stock <= (item.lowStockAt ?? DEFAULT_LOW_STOCK_AT);
             return (
               <Link to="/admin/inventory" className={`font-semibold ${item.stock === 0 ? 'text-sale' : low ? 'text-amber-800' : 'text-ink'} hover:underline`}>
                 {item.stock}

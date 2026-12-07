@@ -14,10 +14,13 @@ export function isVoucherUsable(voucher, subtotal, now = new Date()) {
   return true;
 }
 
+// Voucher không dùng được thì báo lỗi; chỉ thiếu đơn tối thiểu thì nói rõ số tiền cần đạt.
 export function assertVoucherUsable(voucher, subtotal, now = new Date()) {
-  if (!isVoucherUsable(voucher, subtotal, now)) {
-    throw new ApiError(400, 'Mã giảm giá không hợp lệ hoặc không còn khả dụng');
+  if (isVoucherUsable(voucher, subtotal, now)) return;
+  if (isVoucherUsable(voucher, Infinity, now)) {
+    throw new ApiError(400, `Đơn tối thiểu để dùng mã này là ${voucher.minOrderValue.toLocaleString('vi-VN')}đ`);
   }
+  throw new ApiError(400, 'Mã giảm giá không hợp lệ hoặc không còn khả dụng');
 }
 
 // Tiền giảm làm tròn về đồng (VND không có phần lẻ), không vượt giảm tối đa và tạm tính.

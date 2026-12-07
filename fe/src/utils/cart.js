@@ -7,6 +7,9 @@ export const cartItemsFromServer = (cart) =>
     .filter(({ product }) => product?._id)
     .map(({ product, quantity }) => ({ ...product, id: product._id, quantity }));
 
+// Dòng không mua được nữa: backend đánh dấu sellable=false (sản phẩm đã tắt hoặc thuộc danh mục đã ẩn).
+export const isUnsellable = (item) => item?.sellable === false;
+
 export const cartSubtotal = (items = []) =>
   items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0);
 

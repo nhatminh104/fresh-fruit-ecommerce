@@ -2,8 +2,19 @@ import mongoose from 'mongoose';
 import Cart from './cart.model.js';
 import Product from '../products/product.model.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { activeCategoryIds, isSellable, sellableFilter } from '../products/sellable.js';
+import { quantityLimitError } from '../orders/checkout.rules.js';
+import { maxQuantityFor } from '../../config/businessRules.js';
 
-const cartQuery = (userId) => Cart.findOne({ user: userId }).populate({ path: 'items.product', select: 'name price unit images stock isActive' }).lean();
+// Giỏ kèm thông tin sản phẩm. product.sellable = sản phẩm đang bật và thuộc danh mục đang bật,
+// để giao diện đánh dấu dòng "ngừng bán" trước khi checkout.
+async function cartQuery(userId) {
+  const cart = await Cart.findOne({ user: userId }).populate({ path: 'items.product', select: 'name price unit images stock isActive category' }).lean();
+  if (!cart?.items?.length) return cart;
+  const activeIds = await activeCategoryIds();
+  cart.items = cart.items.map((item) => (item.product ? { ...item, product: { ...item.product, sellable: isSellable(item.product, activeIds) } } : item));
+  return cart;
+}
 
 export async function getCart(userId) {
   const cart = await cartQuery(userId);
@@ -18,7 +29,7 @@ function validateProductId(productId) {
 
 async function getAvailableProduct(productId) {
   validateProductId(productId);
-  const product = await Product.findOne({ _id: productId, isActive: true }).lean();
+  const product = await Product.findOne(await sellableFilter({ _id: productId })).lean();
   if (!product) {
     throw new ApiError(404, 'Sản phẩm không còn kinh doanh');
   }
@@ -33,45 +44,62 @@ function validateQuantity(quantity) {
   return value;
 }
 
+const cartLimitError = (product) => quantityLimitError(product, { stockStatus: 400 });
+
+// Thêm vào giỏ bằng cập nhật nguyên tử: cộng dồn nếu đã có dòng (chỉ khi tổng không vượt giới hạn),
+// push nếu chưa có (điều kiện $ne chặn dòng trùng khi nhiều request chạy song song).
+// Request khác chen vào giữa (vừa push dòng, vừa tạo giỏ) thì thử lại.
 export async function addItem(userId, productId, quantity = 1) {
   const product = await getAvailableProduct(productId);
   const amount = validateQuantity(quantity);
-  const cart = await Cart.findOneAndUpdate({ user: userId }, { $setOnInsert: { user: userId } }, { upsert: true, new: true });
-  const existing = cart.items.find((item) => String(item.product) === String(product._id));
-  const nextQuantity = (existing?.quantity || 0) + amount;
-  if (nextQuantity > product.stock) {
-    throw new ApiError(400, `Chỉ còn ${product.stock} sản phẩm`);
+  const max = maxQuantityFor(product.stock);
+  if (amount > max) throw cartLimitError(product);
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const incremented = await Cart.updateOne(
+      { user: userId, items: { $elemMatch: { product: product._id, quantity: { $lte: max - amount } } } },
+      { $inc: { 'items.$.quantity': amount } }
+    );
+    if (incremented.modifiedCount === 1) return cartQuery(userId);
+
+    const line = await Cart.findOne({ user: userId, 'items.product': product._id }, { 'items.$': 1 }).lean();
+    if (line) {
+      // Dòng đã có: chỉ báo lỗi khi cộng thêm thật sự vượt giới hạn; còn không thì dòng vừa được request khác tạo, thử $inc lại.
+      if (line.items[0].quantity > max - amount) throw cartLimitError(product);
+      continue;
+    }
+
+    try {
+      const pushed = await Cart.updateOne(
+        { user: userId, 'items.product': { $ne: product._id } },
+        { $push: { items: { product: product._id, quantity: amount } } },
+        { upsert: true }
+      );
+      if (pushed.modifiedCount === 1 || pushed.upsertedCount === 1) return cartQuery(userId);
+    } catch (error) {
+      // Upsert trùng giỏ (unique user) khi hai request cùng tạo giỏ: thử lại để đi nhánh $inc/$push.
+      if (error?.code !== 11000) throw error;
+    }
   }
-  if (existing) existing.quantity = nextQuantity;
-  else cart.items.push({ product: product._id, quantity: amount });
-  await cart.save();
-  return cartQuery(userId);
+  throw new ApiError(409, 'Giỏ hàng đang được cập nhật, vui lòng thử lại');
 }
 
 export async function updateItem(userId, productId, quantity) {
   const product = await getAvailableProduct(productId);
   const amount = validateQuantity(quantity);
-  if (amount > product.stock) {
-    throw new ApiError(400, `Chỉ còn ${product.stock} sản phẩm`);
-  }
-  const cart = await Cart.findOne({ user: userId });
-  if (!cart) return getCart(userId);
-  const item = cart.items.find((entry) => String(entry.product) === String(product._id));
-  if (!item) {
+  if (amount > maxQuantityFor(product.stock)) throw cartLimitError(product);
+  const result = await Cart.updateOne({ user: userId, 'items.product': product._id }, { $set: { 'items.$.quantity': amount } });
+  if (result.matchedCount !== 1) {
+    if (!(await Cart.exists({ user: userId }))) return getCart(userId);
     throw new ApiError(404, 'Sản phẩm không có trong giỏ hàng');
   }
-  item.quantity = amount;
-  await cart.save();
   return cartQuery(userId);
 }
 
 export async function removeItem(userId, productId) {
   validateProductId(productId);
-  const cart = await Cart.findOne({ user: userId });
-  if (!cart) return getCart(userId);
-  cart.items = cart.items.filter((item) => String(item.product) !== String(productId));
-  await cart.save();
-  return cartQuery(userId);
+  await Cart.updateOne({ user: userId }, { $pull: { items: { product: productId } } });
+  return getCart(userId);
 }
 
 export async function clearCart(userId) {

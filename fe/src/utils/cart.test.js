@@ -8,6 +8,7 @@ import {
   cartSubtotal,
   checkoutTotals,
   isRemoval,
+  isUnsellable,
 } from './cart';
 import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE, shippingFeeFor } from '../constants/shipping';
 import * as backendPricing from '../../../be/src/modules/orders/pricing.js';
@@ -28,6 +29,14 @@ describe('cartItemsFromServer', () => {
   it('treats a missing cart as empty', () => {
     expect(cartItemsFromServer(undefined)).toEqual([]);
     expect(cartItemsFromServer({})).toEqual([]);
+  });
+});
+
+describe('isUnsellable', () => {
+  it('chỉ đánh dấu dòng backend báo sellable=false', () => {
+    expect(isUnsellable({ sellable: false })).toBe(true);
+    expect(isUnsellable({ sellable: true })).toBe(false);
+    expect(isUnsellable({})).toBe(false);
   });
 });
 

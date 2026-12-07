@@ -2,6 +2,15 @@ import { Link } from 'react-router-dom';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import ProductImage from '../common/ProductImage';
+import { MAX_QUANTITY_PER_ITEM, maxQuantityFor } from '../../constants/businessRules';
+import { isUnsellable } from '../../utils/cart';
+
+const quantityLimitText = (item) =>
+  isUnsellable(item)
+    ? 'Sản phẩm đã ngừng bán'
+    : item.stock != null && Number(item.stock) < MAX_QUANTITY_PER_ITEM
+    ? `Chỉ còn ${item.stock} ${item.unit || 'sản phẩm'}`
+    : `Tối đa ${MAX_QUANTITY_PER_ITEM} cho mỗi sản phẩm trong một đơn`;
 
 function QuantityStepper({ item, itemId, atStockLimit, onQuantityChange }) {
   return (
@@ -21,7 +30,7 @@ function QuantityStepper({ item, itemId, atStockLimit, onQuantityChange }) {
         type="button"
         onClick={() => onQuantityChange(itemId, item.quantity + 1)}
         disabled={atStockLimit}
-        title={atStockLimit ? `Chỉ còn ${item.stock} ${item.unit || 'sản phẩm'}` : undefined}
+        title={atStockLimit ? quantityLimitText(item) : undefined}
         className="grid h-full w-9 place-items-center text-ink hover:text-brand-600 disabled:cursor-not-allowed disabled:opacity-40"
         aria-label={`Tăng số lượng ${item.name}`}
       >
@@ -36,8 +45,10 @@ export default function CartItem({ item, onRemove, onQuantityChange, variant = '
   const itemId = item.id || item._id;
   const image = item.images?.[0] || item.image;
   const subtotal = (Number(item.price) || 0) * (Number(item.quantity) || 1);
-  // Không cho tăng quá tồn kho hiện có (backend vẫn kiểm tra lại).
-  const atStockLimit = item.stock != null && item.quantity >= Number(item.stock);
+  // Không cho tăng quá tồn kho hiện có và trần mỗi đơn (backend vẫn kiểm tra lại).
+  const maxQuantity = maxQuantityFor(item.stock);
+  const unsellable = isUnsellable(item);
+  const atStockLimit = unsellable || item.quantity >= maxQuantity;
   const stepper = (
     <QuantityStepper item={item} itemId={itemId} atStockLimit={atStockLimit} onQuantityChange={onQuantityChange} />
   );
@@ -60,6 +71,7 @@ export default function CartItem({ item, onRemove, onQuantityChange, variant = '
         {item.name}
       </Link>
       {item.unit && <p className="mt-0.5 text-xs text-ink-muted">Đơn vị: {item.unit}</p>}
+      {unsellable && <p className="mt-0.5 text-xs font-semibold text-red-600">Ngừng bán, vui lòng xóa khỏi giỏ</p>}
     </div>
   );
 

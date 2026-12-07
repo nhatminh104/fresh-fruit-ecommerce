@@ -21,6 +21,7 @@ import { useCart } from '../../hooks/useCart';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../contexts/ToastContext';
 import { FREE_SHIPPING_MIN } from '../../constants/shipping';
+import { maxQuantityFor } from '../../constants/businessRules';
 
 const SERVICES = [
   { icon: Truck, title: 'Miễn phí giao hàng', text: `Đơn từ ${FREE_SHIPPING_MIN}` },
@@ -268,8 +269,8 @@ export default function ProductDetailPage() {
                   </span>
                   <button
                     type="button"
-                    disabled={quantity >= product.stock || isOutOfStock}
-                    onClick={() => setQuantity((q) => Math.min(product.stock, q + 1))}
+                    disabled={quantity >= maxQuantityFor(product.stock) || isOutOfStock}
+                    onClick={() => setQuantity((q) => Math.min(maxQuantityFor(product.stock), q + 1))}
                     className="grid h-full w-11 place-items-center text-ink hover:text-brand-600 disabled:opacity-40"
                     aria-label="Tăng số lượng"
                   >

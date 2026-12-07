@@ -6,6 +6,7 @@ import AuthSession from './auth.model.js';
 import { hashPassword, verifyPassword } from '../../utils/password.js';
 import { signToken, verifyToken } from '../../utils/token.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { inTransaction } from '../../utils/transaction.js';
 
 const ACCESS_TOKEN_TTL = Number(process.env.ACCESS_TOKEN_TTL_SECONDS) || 15 * 60;
 const REFRESH_TOKEN_TTL = Number(process.env.REFRESH_TOKEN_TTL_SECONDS) || 7 * 24 * 60 * 60;
@@ -163,28 +164,28 @@ export async function requestPasswordReset(email) {
   return response;
 }
 
+// Thu hồi mọi phiên đăng nhập còn hiệu lực của một người dùng (đổi/đặt lại mật khẩu, đăng xuất mọi nơi).
+export const revokeSessions = (userId, session = null) =>
+  AuthSession.updateMany({ user: userId, revokedAt: null }, { $set: { revokedAt: new Date() } }, { session });
+
 export async function resetPassword(payload = {}) {
   const token = String(payload.token || '').trim();
-  const user = await User.findOne({
-    passwordResetTokenHash: hashToken(token),
-    passwordResetExpiresAt: { $gt: new Date() }
+  const passwordHash = await hashPassword(payload.password);
+  await inTransaction(async (session) => {
+    // Tiêu thụ token bằng một lệnh có điều kiện trên chính token: hai request cùng token gửi song song chỉ một cái khớp.
+    const user = await User.findOneAndUpdate(
+      { passwordResetTokenHash: hashToken(token), passwordResetExpiresAt: { $gt: new Date() } },
+      { $set: { password: passwordHash }, $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } },
+      { session }
+    ).select('_id');
+    if (!user) throw new ApiError(400, 'Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn');
+    await revokeSessions(user._id, session);
   });
-  if (!user) throw new ApiError(400, 'Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn');
-
-  await User.updateOne(
-    { _id: user._id },
-    {
-      $set: { password: await hashPassword(payload.password) },
-      $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 }
-    }
-  );
-  await AuthSession.updateMany({ user: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
-
   return { message: 'Đã đặt lại mật khẩu. Vui lòng đăng nhập lại.' };
 }
 
 export async function logoutAll(userId) {
-  await AuthSession.updateMany({ user: userId, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  await revokeSessions(userId);
   return { loggedOut: true };
 }
 
@@ -194,7 +195,11 @@ export async function changePassword(userId, { currentPassword, newPassword }) {
   if (!(await verifyPassword(currentPassword, user.password))) {
     throw new ApiError(400, 'Mật khẩu hiện tại không đúng');
   }
-  await User.updateOne({ _id: user._id }, { $set: { password: await hashPassword(newPassword) } });
-  await AuthSession.updateMany({ user: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  const passwordHash = await hashPassword(newPassword);
+  // Đổi mật khẩu và thu hồi phiên cùng một transaction: không thể đổi xong mà phiên cũ vẫn sống.
+  await inTransaction(async (session) => {
+    await User.updateOne({ _id: user._id }, { $set: { password: passwordHash } }, { session });
+    await revokeSessions(user._id, session);
+  });
   return { message: 'Đã đổi mật khẩu. Vui lòng đăng nhập lại.' };
 }

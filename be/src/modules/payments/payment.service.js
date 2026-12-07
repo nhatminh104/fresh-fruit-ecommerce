@@ -2,25 +2,19 @@ import mongoose from 'mongoose';
 import Payment from './payment.model.js';
 import Order from '../orders/order.model.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { inTransaction } from '../../utils/transaction.js';
 
 export async function createPayment({ userId, orderId, method, amount }) {
   if (!mongoose.isValidObjectId(orderId)) throw new ApiError(400, 'Mã đơn hàng không hợp lệ');
-  if (!['cod', 'mock'].includes(method)) throw new ApiError(400, 'Phương thức thanh toán không được hỗ trợ');
+  if (!Order.paymentMethods.includes(method)) throw new ApiError(400, 'Phương thức thanh toán không được hỗ trợ');
 
-  const session = await mongoose.startSession();
   try {
-    let result;
-    await session.withTransaction(async () => {
-      result = await recordPayment({ userId, orderId, method, amount }, session);
-    });
-    return result;
+    return await inTransaction((session) => recordPayment({ userId, orderId, method, amount }, session));
   } catch (error) {
     if (error?.code === 11000) {
       throw new ApiError(409, 'Giao dịch thanh toán đang được xử lý hoặc đơn hàng đã được thanh toán');
     }
     throw error;
-  } finally {
-    await session.endSession();
   }
 }
 
@@ -37,6 +31,12 @@ async function recordPayment({ userId, orderId, method, amount }, session) {
   if (order.paymentStatus === 'paid') {
     throw new ApiError(400, 'Đơn hàng đã được thanh toán');
   }
+  // Đơn trả trước (Thanh toán mock) chỉ thanh toán khi còn chờ xác nhận; trả tiền xong đơn mới sang confirmed.
+  const prepaid = Order.prepaidMethods.includes(method);
+  if (prepaid && order.status !== 'pending') {
+    throw new ApiError(400, 'Đơn hàng không còn ở trạng thái chờ xác nhận, không thể thanh toán');
+  }
+
   if (order.paymentMethod !== method) {
     throw new ApiError(400, 'Phương thức thanh toán không khớp với đơn hàng');
   }
@@ -57,7 +57,8 @@ async function recordPayment({ userId, orderId, method, amount }, session) {
     throw new ApiError(409, 'Giao dịch thanh toán đã được hoàn tiền, không thể thanh toán lại');
   }
 
-  const status = method === 'mock' ? 'paid' : 'pending';
+  // Thanh toán mock là cổng giả lập: trả tiền thành công ngay.
+  const status = prepaid ? 'paid' : 'pending';
 
   let payment;
   if (existing) {
@@ -71,11 +72,7 @@ async function recordPayment({ userId, orderId, method, amount }, session) {
     [payment] = await Payment.create([{ order: order._id, method, status, amount: order.totalAmount }], { session });
   }
 
-  const orderUpdate = { paymentStatus: status };
-  if (method === 'mock' && order.status === 'pending') {
-    orderUpdate.status = 'confirmed';
-  }
-  await Order.updateOne({ _id: order._id }, { $set: orderUpdate }, { session });
+  await Order.updateOne({ _id: order._id }, { $set: { paymentStatus: status, ...(prepaid ? { status: 'confirmed' } : {}) } }, { session });
 
   return payment;
 }

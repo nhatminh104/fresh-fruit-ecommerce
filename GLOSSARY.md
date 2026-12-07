@@ -18,7 +18,7 @@ _Avoid_: quản lý, staff
 Một mặt hàng trái cây được bán theo một **đơn vị tính** (kg, hộp, trái…), thuộc một **Danh mục**.
 
 **Danh mục** (Category):
-Nhóm phân loại **Sản phẩm**.
+Nhóm phân loại **Sản phẩm**. Ẩn danh mục là ngừng bán mọi **Sản phẩm** trong đó; không gán được sản phẩm vào danh mục đã ẩn.
 
 **Tồn kho** (Stock):
 Số lượng còn bán được của một **Sản phẩm**; chỉ có một nguồn duy nhất, gắn với chính **Sản phẩm**. Giảm khi **Đơn hàng** được tạo, tăng lại khi **Hủy đơn**.
@@ -40,7 +40,7 @@ Thay đổi **Tồn kho** do **Admin** thực hiện, luôn là một lượng c
 ## Mua hàng
 
 **Giỏ hàng** (Cart):
-Danh sách **Sản phẩm** và số lượng một **Khách hàng** định mua; chính là nội dung của **Đơn hàng** khi **Checkout**.
+Danh sách **Sản phẩm** và số lượng một **Khách hàng** định mua; chính là nội dung của **Đơn hàng** khi **Checkout**. Mỗi sản phẩm một dòng, số lượng không quá **Tồn kho** và không quá 50.
 
 **Checkout**:
 Hành động biến toàn bộ **Giỏ hàng** thành một **Đơn hàng**, kèm **Địa chỉ giao hàng**, phương thức thanh toán và tùy chọn **Voucher**.
@@ -53,7 +53,7 @@ Các địa chỉ đã lưu của một **Khách hàng**, có một địa chỉ
 Bản chụp một địa chỉ trong **Sổ địa chỉ** tại thời điểm **Checkout**; không đổi theo sổ sau đó.
 
 **Voucher**:
-Mã giảm giá theo phần trăm hoặc số tiền cố định, có thời hạn, giá trị đơn tối thiểu và tổng lượt dùng giới hạn chung (không giới hạn theo từng **Khách hàng**).
+Mã giảm giá theo phần trăm hoặc số tiền cố định, có thời hạn, giá trị đơn tối thiểu (voucher cố định: không nhỏ hơn mức giảm), tổng lượt dùng giới hạn chung và tùy chọn số lần mỗi **Khách hàng** được dùng (đếm theo đơn chưa hủy; bỏ trống là không giới hạn theo khách). Voucher công khai hiện ở trang Voucher nhưng chỉ người đã đăng nhập mới thấy mã; voucher riêng không hiện công khai.
 _Avoid_: coupon, mã khuyến mãi
 
 **Giảm giá voucher** (Voucher discount):
@@ -74,7 +74,7 @@ Tiến trình xử lý **Đơn hàng**: `chờ xác nhận (pending) → đã x�
 _Avoid_: processing, shipped, completed
 
 **Hủy đơn** (Cancellation):
-Kết thúc **Đơn hàng** trước khi giao, hoàn lại **Tồn kho** và lượt **Voucher** đúng một lần. **Khách hàng** chỉ hủy được đơn chưa **Thanh toán** ở `pending`/`confirmed`; đơn đã thanh toán chỉ **Admin** hủy.
+Kết thúc **Đơn hàng** trước khi giao, hoàn lại **Tồn kho** và lượt **Voucher** đúng một lần. **Khách hàng** chỉ hủy được đơn chưa **Thanh toán** ở `pending`/`confirmed`; đơn đã thanh toán chỉ **Admin** hủy. Đơn **Thanh toán mock** chưa trả tiền sau 30 phút tự hủy.
 
 **Thanh toán** (Payment):
 Việc trả tiền cho một **Đơn hàng**; mỗi đơn có tối đa một bản ghi thanh toán.
@@ -83,7 +83,7 @@ Việc trả tiền cho một **Đơn hàng**; mỗi đơn có tối đa một b
 Phương thức trả tiền mặt khi nhận hàng; được ghi nhận đã thanh toán khi đơn chuyển `đã giao`.
 
 **Thanh toán mock** (Mock payment):
-Phương thức online giả lập để demo, thành công ngay và xác nhận đơn; không phải giao dịch tiền thật.
+Phương thức online giả lập để demo, thành công ngay và xác nhận đơn; không phải giao dịch tiền thật. Chỉ trả được khi đơn còn `chờ xác nhận`; **Admin** không xác nhận/giao đơn mock chưa thanh toán. Doanh thu chỉ tính đơn đã thanh toán.
 _Avoid_: thanh toán online (khi chưa nói rõ là giả lập), VNPay, MoMo
 
 **Trạng thái thanh toán** (Payment status):
@@ -92,8 +92,8 @@ _Avoid_: thanh toán online (khi chưa nói rõ là giả lập), VNPay, MoMo
 ## Sau mua
 
 **Đánh giá** (Review):
-Nhận xét và số sao của một **Khách hàng** cho **Sản phẩm** đã nhận trong **Đơn hàng** `đã giao`; mỗi khách một đánh giá mỗi sản phẩm, chỉ hiển thị công khai sau khi **Admin** duyệt.
+Nhận xét và số sao của một **Khách hàng** cho **Sản phẩm** đã nhận trong **Đơn hàng** `đã giao` (kể cả sản phẩm đã ngừng bán); mỗi khách một đánh giá mỗi sản phẩm, chỉ hiển thị công khai sau khi **Admin** duyệt.
 
 **Wishlist**:
-Danh sách **Sản phẩm** yêu thích của một **Khách hàng**.
+Danh sách **Sản phẩm** yêu thích của một **Khách hàng**; chỉ hiện và chỉ nhận sản phẩm đang bán.
 _Avoid_: favorites, yêu thích (như tên tính năng riêng)
