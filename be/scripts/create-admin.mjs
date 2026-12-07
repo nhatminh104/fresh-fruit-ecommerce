@@ -3,14 +3,10 @@
 //   npm --prefix be run create-admin
 // Email đã là admin thì không làm gì (không đổi mật khẩu); email của khách hàng thì từ chối.
 // Không in mật khẩu ra màn hình.
-import dotenv from 'dotenv';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
+import { loadEnv } from './load-env.mjs';
 
-const beDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-dotenv.config({ path: path.resolve(beDirectory, '..', '.env') });
-dotenv.config({ path: path.join(beDirectory, '.env') });
+loadEnv();
 
 const { connectDatabase } = await import('../src/config/database.js');
 const { createAdmin } = await import('../src/modules/users/admin-bootstrap.js');
