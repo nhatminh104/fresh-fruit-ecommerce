@@ -2,7 +2,7 @@
 import Category from '../categories/category.model.js';
 import Product from '../products/product.model.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { assertObjectId, deactivate, findOr404, isEmpty, pick, toUpdate } from './admin.helpers.js';
+import { assertObjectId, deactivate, findOr404, isEmpty, pickFilledFields, buildFieldUpdate } from './admin.helpers.js';
 
 export const listProducts = () => Product.find().populate('category', 'name slug').sort({ createdAt: -1 }).lean();
 export const getProduct = (productId) => findOr404(Product, productId, 'sản phẩm');
@@ -27,7 +27,7 @@ const PRODUCT_FIELDS = ['name', 'slug', 'description', 'category', 'price', 'ori
 export async function createProduct(payload) {
   assertPricing(payload);
   await assertCategoryUsable(payload.category);
-  return Product.create(pick(payload, [...PRODUCT_FIELDS, 'stock', 'lowStockAt']));
+  return Product.create(pickFilledFields(payload, [...PRODUCT_FIELDS, 'stock', 'lowStockAt']));
 }
 // Tồn kho chỉ thay đổi qua Điều chỉnh tồn kho (adjustStock) hoặc đơn hàng, không ghi đè ở đây.
 export async function updateProduct(productId, payload) {
@@ -39,7 +39,7 @@ export async function updateProduct(productId, payload) {
   if (priceChanged) assertPricing({ price: payload.price ?? existing.price, originalPrice: payload.originalPrice !== undefined ? payload.originalPrice : existing.originalPrice });
   // Chỉ kiểm tra khi đổi danh mục: sửa sản phẩm đang nằm trong danh mục đã ẩn vẫn được.
   if (payload.category !== undefined && String(payload.category) !== String(existing.category)) await assertCategoryUsable(payload.category);
-  const product = await Product.findByIdAndUpdate(existing._id, toUpdate(payload, PRODUCT_FIELDS), { new: true, runValidators: true });
+  const product = await Product.findByIdAndUpdate(existing._id, buildFieldUpdate(payload, PRODUCT_FIELDS), { new: true, runValidators: true });
   if (!product) throw new ApiError(404, 'Không tìm thấy sản phẩm');
   return product;
 }
@@ -47,9 +47,9 @@ export const archiveProduct = (productId) => deactivate(Product, productId, 's�
 
 export const listCategories = () => Category.find().sort({ name: 1 }).lean();
 export const getCategory = (categoryId) => findOr404(Category, categoryId, 'danh mục');
-export async function createCategory(payload) { return Category.create(pick(payload, ['name', 'slug', 'description', 'image', 'isActive'])); }
+export async function createCategory(payload) { return Category.create(pickFilledFields(payload, ['name', 'slug', 'description', 'image', 'isActive'])); }
 export async function updateCategory(categoryId, payload) {
-  const category = await Category.findByIdAndUpdate(assertObjectId(categoryId, 'Mã danh mục'), toUpdate(payload, ['name', 'slug', 'description', 'image', 'isActive']), { new: true, runValidators: true });
+  const category = await Category.findByIdAndUpdate(assertObjectId(categoryId, 'Mã danh mục'), buildFieldUpdate(payload, ['name', 'slug', 'description', 'image', 'isActive']), { new: true, runValidators: true });
   if (!category) throw new ApiError(404, 'Không tìm thấy danh mục');
   return category;
 }

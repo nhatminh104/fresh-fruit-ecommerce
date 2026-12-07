@@ -3,6 +3,7 @@ import Payment from './payment.model.js';
 import Order from '../orders/order.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { inTransaction } from '../../utils/transaction.js';
+import { PREPAID_METHODS } from '../../config/businessRules.js';
 
 export async function createPayment({ userId, orderId, method, amount }) {
   if (!mongoose.isValidObjectId(orderId)) throw new ApiError(400, 'Mã đơn hàng không hợp lệ');
@@ -32,7 +33,7 @@ async function recordPayment({ userId, orderId, method, amount }, session) {
     throw new ApiError(400, 'Đơn hàng đã được thanh toán');
   }
   // Đơn trả trước (Thanh toán mock) chỉ thanh toán khi còn chờ xác nhận; trả tiền xong đơn mới sang confirmed.
-  const prepaid = Order.prepaidMethods.includes(method);
+  const prepaid = PREPAID_METHODS.includes(method);
   if (prepaid && order.status !== 'pending') {
     throw new ApiError(400, 'Đơn hàng không còn ở trạng thái chờ xác nhận, không thể thanh toán');
   }

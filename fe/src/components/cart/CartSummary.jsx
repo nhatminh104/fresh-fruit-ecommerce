@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, Truck } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { FREE_SHIPPING_THRESHOLD, shippingFeeFor } from '../../constants/shipping';
+import { FREE_SHIPPING_THRESHOLD, shippingFeeFor } from '../../constants/businessRules';
 import { cartSubtotal, isUnsellable } from '../../utils/cart';
 
 export default function CartSummary({ items = [] }) {

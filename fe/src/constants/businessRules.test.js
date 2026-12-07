@@ -5,6 +5,15 @@ import * as frontend from './businessRules';
 // Đầu vào mẫu để so kết quả từng hàm dùng chung; thêm hàm mới vào businessRules thì phải thêm mẫu ở đây.
 const FUNCTION_SAMPLES = {
   maxQuantityFor: [[undefined], [null], [0], [3], [49], [50], [51], [500], ['7']],
+  shippingFeeFor: [[0], [1], [499999], [500000], [500001], [1200000]],
+  awaitingPrepayment: [
+    [undefined],
+    [{ paymentMethod: 'mock', paymentStatus: 'pending' }],
+    [{ paymentMethod: 'mock', paymentStatus: 'paid' }],
+    [{ paymentMethod: 'mock', paymentStatus: 'failed' }],
+    [{ paymentMethod: 'cod', paymentStatus: 'pending' }],
+  ],
+  limitedByStock: [[undefined], [null], [0], [3], [49], [50], [51], ['7']],
 };
 
 describe('luật nghiệp vụ', () => {
@@ -26,7 +35,7 @@ describe('luật nghiệp vụ', () => {
     }
   });
 
-  it('maxQuantityFor lấy min(tồn kho, trần mỗi đơn)', () => {
+  it('maxQuantityFor lấy min(tồn kho, trần 50 mỗi sản phẩm)', () => {
     expect(frontend.maxQuantityFor(3)).toBe(3);
     expect(frontend.maxQuantityFor(500)).toBe(frontend.MAX_QUANTITY_PER_ITEM);
     expect(frontend.maxQuantityFor(undefined)).toBe(frontend.MAX_QUANTITY_PER_ITEM);

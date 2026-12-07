@@ -1,6 +1,6 @@
 // Nhãn và quy tắc của Đơn hàng / Thanh toán: nguồn duy nhất cho trang khách, trang admin và biểu đồ.
 // Chữ theo GLOSSARY.md.
-import { ORDER_STATUS_TRANSITIONS, PREPAID_METHODS } from './businessRules';
+import { ORDER_STATUS_TRANSITIONS, awaitingPrepayment } from './businessRules';
 
 export const ORDER_STATUS_OPTIONS = [
   { value: 'pending', label: 'Chờ xác nhận' },
@@ -18,8 +18,7 @@ const ORDER_ACTIONS = {
   delivered: { label: 'Đã giao', style: 'secondary' },
   cancelled: { label: 'Hủy đơn', style: 'danger' },
 };
-// Đơn trả trước (Thanh toán mock) chưa trả tiền: cửa hàng chỉ được hủy, chưa xác nhận/giao (backend cũng chặn).
-export const awaitingPrepayment = (order) => PREPAID_METHODS.includes(order?.paymentMethod) && order?.paymentStatus !== 'paid';
+// Đơn trả trước chưa trả tiền (awaitingPrepayment, luật dùng chung với backend): cửa hàng chỉ được hủy.
 export const nextOrderActions = (order) =>
   (ORDER_STATUS_TRANSITIONS[order?.status] || [])
     .filter((to) => to === 'cancelled' || !awaitingPrepayment(order))

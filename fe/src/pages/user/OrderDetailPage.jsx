@@ -16,11 +16,12 @@ import { createReview, getMyReviews } from '../../services/reviewService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
-import { ORDER_STATUS_OPTIONS, PAYMENT_METHOD, awaitingPrepayment, paymentStatusLabel } from '../../constants/orderStatus';
+import { ORDER_STATUS_OPTIONS, PAYMENT_METHOD, paymentStatusLabel } from '../../constants/orderStatus';
+import { awaitingPrepayment } from '../../constants/businessRules';
 import { CANCELLABLE_STATUSES, UNPAID_ORDER_TTL_MINUTES } from '../../constants/businessRules';
 import { formatDateTime } from '../../utils/formatDate';
 
-// Các bước của luồng đơn bình thường (không gồm "Đã hủy"), theo thứ tự Order.allowedTransitions.
+// Các bước của luồng đơn bình thường (không gồm "Đã hủy"), theo thứ tự ORDER_STATUS_TRANSITIONS.
 const STEPS = ORDER_STATUS_OPTIONS.filter(({ value }) => value !== 'cancelled');
 
 function StatusProgress({ status }) {

@@ -1,5 +1,6 @@
 import { CircleCheck, CircleX } from 'lucide-react';
 import InfoLayout from '../../layouts/InfoLayout';
+import { SUPPORT_EMAIL } from '../../constants/contact';
 
 const conditions = [
   'Sản phẩm bị dập nát, hư hỏng hoặc không đúng mô tả so với đơn hàng.',
@@ -8,7 +9,7 @@ const conditions = [
 ];
 
 const steps = [
-  { title: 'Liên hệ', text: 'Gửi email support@freshfruit.local hoặc liên hệ qua trang Liên hệ, đính kèm mã đơn hàng và ảnh/video minh họa vấn đề.' },
+  { title: 'Liên hệ', text: `Gửi email ${SUPPORT_EMAIL} hoặc liên hệ qua trang Liên hệ, đính kèm mã đơn hàng và ảnh/video minh họa vấn đề.` },
   { title: 'Xác nhận', text: 'Fresh kiểm tra thông tin đơn hàng và bằng chứng, sau đó xác nhận đủ điều kiện đổi trả.' },
   { title: 'Đổi / hoàn', text: 'Tùy tình trạng sản phẩm, Fresh sẽ gửi sản phẩm thay thế hoặc hoàn tiền vào phương thức thanh toán ban đầu.' }
 ];

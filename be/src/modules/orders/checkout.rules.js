@@ -6,12 +6,12 @@ import Order from './order.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { sellableFilter } from '../products/sellable.js';
 import { assertVoucherUsable } from './pricing.js';
-import { MAX_QUANTITY_PER_ITEM, maxQuantityFor } from '../../config/businessRules.js';
+import { MAX_QUANTITY_PER_ITEM, limitedByStock, maxQuantityFor } from '../../config/businessRules.js';
 
-// Lỗi vượt giới hạn số lượng, nói rõ là do tồn kho hay do trần mỗi đơn.
+// Lỗi vượt giới hạn số lượng, nói rõ là do tồn kho hay do trần 50 mỗi sản phẩm.
 // Hết hàng lúc đặt đơn là xung đột (409); lúc thêm vào giỏ là dữ liệu nhập không hợp lệ (400).
 export function quantityLimitError(product, { stockStatus = 409 } = {}) {
-  return product.stock < MAX_QUANTITY_PER_ITEM
+  return limitedByStock(product.stock)
     ? new ApiError(stockStatus, `Sản phẩm ${product.name} không đủ tồn kho (chỉ còn ${product.stock} ${product.unit || 'sản phẩm'})`)
     : new ApiError(400, `Mỗi sản phẩm chỉ được đặt tối đa ${MAX_QUANTITY_PER_ITEM} trong một đơn`);
 }

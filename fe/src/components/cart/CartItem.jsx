@@ -2,13 +2,13 @@ import { Link } from 'react-router-dom';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import ProductImage from '../common/ProductImage';
-import { MAX_QUANTITY_PER_ITEM, maxQuantityFor } from '../../constants/businessRules';
-import { isUnsellable } from '../../utils/cart';
+import { MAX_QUANTITY_PER_ITEM, limitedByStock, maxQuantityFor } from '../../constants/businessRules';
+import { isUnsellable, lineSubtotal } from '../../utils/cart';
 
 const quantityLimitText = (item) =>
   isUnsellable(item)
     ? 'Sản phẩm đã ngừng bán'
-    : item.stock != null && Number(item.stock) < MAX_QUANTITY_PER_ITEM
+    : limitedByStock(item.stock)
     ? `Chỉ còn ${item.stock} ${item.unit || 'sản phẩm'}`
     : `Tối đa ${MAX_QUANTITY_PER_ITEM} cho mỗi sản phẩm trong một đơn`;
 
@@ -44,8 +44,8 @@ function QuantityStepper({ item, itemId, atStockLimit, onQuantityChange }) {
 export default function CartItem({ item, onRemove, onQuantityChange, variant = 'row' }) {
   const itemId = item.id || item._id;
   const image = item.images?.[0] || item.image;
-  const subtotal = (Number(item.price) || 0) * (Number(item.quantity) || 1);
-  // Không cho tăng quá tồn kho hiện có và trần mỗi đơn (backend vẫn kiểm tra lại).
+  const subtotal = lineSubtotal(item);
+  // Không cho tăng quá tồn kho hiện có và trần 50 mỗi sản phẩm (backend vẫn kiểm tra lại).
   const maxQuantity = maxQuantityFor(item.stock);
   const unsellable = isUnsellable(item);
   const atStockLimit = unsellable || item.quantity >= maxQuantity;

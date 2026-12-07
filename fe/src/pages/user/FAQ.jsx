@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import InfoLayout from '../../layouts/InfoLayout';
 import { FREE_SHIPPING_MIN, SHIPPING_FEE_TEXT } from '../../constants/shipping';
+import { SUPPORT_MAILTO } from '../../constants/contact';
 
 const groups = [
   {
@@ -81,7 +82,7 @@ export default function FAQ() {
 
       <div className="mt-8 rounded-md border border-brand-100 bg-brand-50 p-4 text-sm text-ink-muted">
         Không tìm thấy câu trả lời?{' '}
-        <a href="mailto:support@freshfruit.local" className="font-bold text-brand-700 hover:underline">
+        <a href={SUPPORT_MAILTO} className="font-bold text-brand-700 hover:underline">
           Liên hệ hỗ trợ
         </a>
         .

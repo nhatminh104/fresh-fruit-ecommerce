@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { CANCELLABLE_STATUSES, ORDER_STATUS_TRANSITIONS, PREPAID_METHODS } from '../../config/businessRules.js';
+import { ORDER_STATUS_TRANSITIONS } from '../../config/businessRules.js';
 
 const PAYMENT_METHODS = ['cod', 'mock'];
 
@@ -18,9 +18,5 @@ schema.virtual('total').get(function () { return this.totalAmount; });
 schema.set('toJSON', { virtuals: true });
 schema.index({ user: 1, createdAt: -1 });
 schema.index({ user: 1, idempotencyKey: 1 }, { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } });
-schema.statics.allowedTransitions = ORDER_STATUS_TRANSITIONS;
 schema.statics.paymentMethods = PAYMENT_METHODS;
-schema.statics.prepaidMethods = PREPAID_METHODS;
-schema.statics.awaitingPrepayment = (order) => schema.statics.prepaidMethods.includes(order.paymentMethod) && order.paymentStatus !== 'paid';
-schema.statics.cancellableStatuses = CANCELLABLE_STATUSES;
 export default mongoose.model('Order', schema);

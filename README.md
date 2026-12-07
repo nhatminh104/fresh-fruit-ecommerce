@@ -153,9 +153,9 @@ npm --prefix be run migrate:inventory -- --apply   # chuyển ngưỡng sang Pro
 ## Kiểm thử
 
 ```bash
-npm --prefix be test        # backend: node:test (~185 test — auth, giỏ hàng, checkout, đơn, voucher, payment, admin, phân quyền, bảo mật HTTP)
+npm --prefix be test        # backend: node:test (~195 test — auth, giỏ hàng, checkout, đơn, voucher, payment, admin, phân quyền, bảo mật HTTP)
 npm --prefix be run check   # syntax check toàn bộ backend
-npm --prefix fe test        # frontend: vitest (giỏ hàng, giảm giá, biểu đồ, lọc/phân trang, nhãn trạng thái, luật dùng chung với backend, component giỏ hàng/voucher)
+npm --prefix fe test        # frontend: vitest (giỏ hàng, giảm giá, biểu đồ, lọc/phân trang, nhãn trạng thái, luật dùng chung với backend, component giỏ hàng/voucher, form sản phẩm và nút trạng thái đơn admin)
 npm --prefix fe run lint    # eslint
 npm --prefix fe run build   # production build
 ```

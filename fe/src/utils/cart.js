@@ -1,4 +1,4 @@
-import { shippingFeeFor } from '../constants/shipping';
+import { shippingFeeFor } from '../constants/businessRules';
 
 // Giỏ từ server (items[].product đã populate) → danh sách hiển thị.
 // Dòng có sản phẩm đã bị xóa (populate trả null) bị bỏ qua.
@@ -10,8 +10,10 @@ export const cartItemsFromServer = (cart) =>
 // Dòng không mua được nữa: backend đánh dấu sellable=false (sản phẩm đã tắt hoặc thuộc danh mục đã ẩn).
 export const isUnsellable = (item) => item?.sellable === false;
 
-export const cartSubtotal = (items = []) =>
-  items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0);
+// Thành tiền một dòng giỏ = đơn giá × số lượng.
+export const lineSubtotal = (item) => (Number(item?.price) || 0) * (Number(item?.quantity) || 0);
+
+export const cartSubtotal = (items = []) => items.reduce((sum, item) => sum + lineSubtotal(item), 0);
 
 // Tổng tiền ở Checkout. Đã kiểm tra voucher thì dùng nguyên số backend trả về
 // (cùng luật với lúc tạo đơn); chưa có thì chỉ cộng phí giao hàng, không giảm giá.

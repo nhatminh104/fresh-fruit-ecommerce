@@ -27,8 +27,10 @@ describe('getVouchers', () => {
     expect(api.get.mock.calls[1]).toEqual(guestCall);
   });
 
-  it('lỗi khác (mất mạng, 500): không gọi lại, báo lỗi cho trang', async () => {
-    const failure = { response: { status: 500 } };
+  it.each([
+    ['mất mạng (không có response)', { message: 'Network Error', config: { url: '/vouchers' } }],
+    ['lỗi máy chủ 500', { response: { status: 500 } }]
+  ])('lỗi khác (%s): không gọi lại, báo lỗi cho trang', async (_, failure) => {
     api.get.mockRejectedValueOnce(failure);
     await expect(getVouchers()).rejects.toBe(failure);
     expect(api.get).toHaveBeenCalledTimes(1);

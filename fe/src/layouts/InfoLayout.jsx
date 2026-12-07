@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { Headphones, Mail } from 'lucide-react';
 import PageHeader from '../components/layout/PageHeader';
+import { SUPPORT_EMAIL } from '../constants/contact';
 
 const LINKS = [
   { to: '/about', label: 'Về chúng tôi' },
@@ -44,7 +45,7 @@ export default function InfoLayout({ title, children }) {
             </a>
             <p className="text-xs text-white/90">8:00 – 21:00 mỗi ngày</p>
             <p className="mt-3 flex items-center gap-2 text-sm">
-              <Mail size={16} aria-hidden="true" /> support@freshfruit.local
+              <Mail size={16} aria-hidden="true" /> {SUPPORT_EMAIL}
             </p>
           </div>
         </aside>

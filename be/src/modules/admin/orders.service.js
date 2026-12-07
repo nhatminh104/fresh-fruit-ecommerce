@@ -4,6 +4,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { cancelOrder, withRefund } from '../orders/order.service.js';
 import { assertObjectId } from './admin.helpers.js';
 import { inTransaction } from '../../utils/transaction.js';
+import { ORDER_STATUS_TRANSITIONS, awaitingPrepayment } from '../../config/businessRules.js';
 
 export const listOrders = () => Order.find().populate('user', 'fullName email').sort({ createdAt: -1 }).lean();
 export async function getOrder(orderId) { const order = await Order.findById(assertObjectId(orderId, 'Mã đơn hàng')).populate('user', 'fullName email').lean(); if (!order) throw new ApiError(404, 'Không tìm thấy đơn hàng'); return withRefund(order); }
@@ -12,7 +13,7 @@ export async function getOrder(orderId) { const order = await Order.findById(ass
 export async function updateOrder(orderId, status) {
   assertObjectId(orderId, 'Mã đơn hàng');
   if (status === 'cancelled') return cancelOrder({ orderId });
-  const fromStatuses = Object.keys(Order.allowedTransitions).filter((from) => Order.allowedTransitions[from].includes(status));
+  const fromStatuses = Object.keys(ORDER_STATUS_TRANSITIONS).filter((from) => ORDER_STATUS_TRANSITIONS[from].includes(status));
   if (!fromStatuses.length) throw new ApiError(400, 'Không thể chuyển đơn hàng sang trạng thái này');
 
   return inTransaction(async (session) => {
@@ -20,7 +21,7 @@ export async function updateOrder(orderId, status) {
     if (!current) throw new ApiError(404, 'Không tìm thấy đơn hàng');
     if (!fromStatuses.includes(current.status)) throw new ApiError(400, 'Không thể chuyển đơn hàng sang trạng thái này');
     // Đơn trả trước (Thanh toán mock) phải được thanh toán trước khi cửa hàng xác nhận/giao.
-    if (Order.awaitingPrepayment(current)) {
+    if (awaitingPrepayment(current)) {
       throw new ApiError(400, 'Đơn Thanh toán mock chưa được khách trả tiền, chưa thể xác nhận hoặc giao');
     }
     const codDelivered = status === 'delivered' && current.paymentMethod === 'cod';

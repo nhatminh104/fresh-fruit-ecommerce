@@ -13,7 +13,8 @@ import { getAdmin, updateAdmin } from '../../services/adminService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
-import { awaitingPrepayment, nextOrderActions, PAYMENT_METHOD, PAYMENT_STATUS } from '../../constants/orderStatus';
+import { nextOrderActions, PAYMENT_METHOD, PAYMENT_STATUS } from '../../constants/orderStatus';
+import { awaitingPrepayment } from '../../constants/businessRules';
 import { UNPAID_ORDER_TTL_MINUTES } from '../../constants/businessRules';
 import { formatDateTime } from '../../utils/formatDate';
 
@@ -40,6 +41,21 @@ function InfoRow({ label, children }) {
     <div className="flex items-start justify-between gap-3 text-sm">
       <span className="shrink-0 text-ink-muted">{label}</span>
       <span className="min-w-0 break-words text-right text-ink">{children}</span>
+    </div>
+  );
+}
+
+// Các nút Admin chuyển trạng thái đơn; đơn Thanh toán mock chưa trả tiền chỉ còn nút Hủy đơn.
+export function OrderActions({ order, busy, onPick }) {
+  const actions = nextOrderActions(order);
+  if (actions.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {actions.map(({ status, label, style }) => (
+        <Button key={status} type="button" size="sm" variant={style} disabled={busy} onClick={() => onPick({ status, label })}>
+          {label}
+        </Button>
+      ))}
     </div>
   );
 }
@@ -94,7 +110,6 @@ export default function OrderDetail() {
 
   const address = order.shippingAddress || {};
   const addressLine = [address.streetAddress, address.ward, address.district, address.province].filter(Boolean).join(', ');
-  const actions = nextOrderActions(order);
   const userId = order.user?._id || (typeof order.user === 'string' ? order.user : null);
 
   // Mốc thời gian: chỉ dùng các trường thật có trong đơn.
@@ -121,22 +136,7 @@ export default function OrderDetail() {
             <p className="mt-2 text-xs text-ink-muted">Đơn Thanh toán mock chưa được khách trả tiền: chỉ xác nhận được sau khi khách trả tiền; đơn tự hủy sau {UNPAID_ORDER_TTL_MINUTES} phút nếu chưa thanh toán.</p>
           )}
         </div>
-        {actions.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {actions.map(({ status, label, style }) => (
-              <Button
-                key={status}
-                type="button"
-                size="sm"
-                variant={style}
-                disabled={busy}
-                onClick={() => setPendingStatus({ status, label })}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-        )}
+        <OrderActions order={order} busy={busy} onPick={setPendingStatus} />
       </Panel>
 
       <ConfirmDialog

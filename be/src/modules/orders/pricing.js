@@ -1,10 +1,8 @@
 import { ApiError } from '../../utils/ApiError.js';
+import { shippingFeeFor } from '../../config/businessRules.js';
 
 // Luật giá dùng chung cho Checkout (tạo đơn) và kiểm tra Voucher, để số tiền khách thấy khớp đơn thật.
-export const SHIPPING_FEE = 30000;
-export const FREE_SHIPPING_THRESHOLD = 500000;
-
-export const shippingFeeFor = (subtotal) => (subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE);
+// Phí giao hàng nằm ở config/businessRules.js để frontend dùng đúng cùng một luật.
 
 export function isVoucherUsable(voucher, subtotal, now = new Date()) {
   if (!voucher?.isActive) return false;

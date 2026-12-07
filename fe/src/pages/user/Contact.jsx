@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Clock, HelpCircle, Mail, MapPin, Package, Phone, RotateCcw, Send } from 'lucide-react';
 import InfoLayout from '../../layouts/InfoLayout';
 import Button from '../../components/common/Button';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../../constants/contact';
 
 // Thông tin liên hệ: cùng dữ liệu với Header / Footer.
 const contacts = [
   { icon: Phone, label: 'Hotline', value: '1900 2025', href: 'tel:19002025' },
-  { icon: Mail, label: 'Email hỗ trợ', value: 'support@freshfruit.local', href: 'mailto:support@freshfruit.local' },
+  { icon: Mail, label: 'Email hỗ trợ', value: SUPPORT_EMAIL, href: SUPPORT_MAILTO },
   { icon: MapPin, label: 'Địa chỉ', value: 'Số 1 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh' },
   { icon: Clock, label: 'Giờ hỗ trợ', value: '8:00 – 21:00 mỗi ngày' }
 ];
@@ -46,7 +47,7 @@ export default function Contact() {
     e.preventDefault();
     const subject = encodeURIComponent(`[Fresh] ${form.subject || 'Liên hệ hỗ trợ'}`);
     const body = encodeURIComponent(`Họ tên: ${form.name}\nEmail: ${form.email}\n\n${form.message}`);
-    window.location.href = `mailto:support@freshfruit.local?subject=${subject}&body=${body}`;
+    window.location.href = `${SUPPORT_MAILTO}?subject=${subject}&body=${body}`;
     setSent(true);
   };
 

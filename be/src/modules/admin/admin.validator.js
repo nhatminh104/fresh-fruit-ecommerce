@@ -1,6 +1,12 @@
 // Kiểm tra dữ liệu gửi lên các route admin trước khi vào service (như *.validator.js của các module khác).
-import { CLEARABLE, isEmpty } from './admin.helpers.js';
+import { CLEARABLE_FIELDS, assertObjectId, isEmpty } from './admin.helpers.js';
 const reject = (res, message) => res.status(400).json({ success: false, message });
+
+// Kiểm tra id trên URL trước dữ liệu gửi lên, để id sai luôn trả "<label> không hợp lệ" như khi service tự kiểm tra.
+export const validId = (label, param = 'id') => (req, res, next) => {
+  assertObjectId(req.params[param], label);
+  next();
+};
 
 const ORDER_TARGETS = ['confirmed', 'shipping', 'delivered', 'cancelled'];
 export const orderStatusValidator = (req, res, next) => {
@@ -25,7 +31,7 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const VOUCHER_CODE = /^[A-Za-z0-9_-]+$/;
 
 // Mỗi rule: { label, required, check(value) -> lỗi | undefined, normalize(value) -> giá trị chuẩn }.
-// Giá trị rỗng (null/'') của field không bắt buộc: giữ nếu field nằm trong CLEARABLE (service $unset), còn lại bỏ qua.
+// Giá trị rỗng (null/'') của field không bắt buộc: giữ nếu field nằm trong CLEARABLE_FIELDS (service $unset), còn lại bỏ qua.
 const text = (label, { required = false, max = 2000, pattern } = {}) => ({
   label, required,
   check: (v) => (typeof v !== 'string' ? 'phải là chuỗi' : v.trim().length > max ? `tối đa ${max} ký tự` : pattern && !pattern.test(v.trim()) ? 'không đúng định dạng' : undefined),
@@ -79,7 +85,7 @@ function bodyValidator(schema, { partial = false } = {}) {
       const value = body[field];
       if (value === undefined || isEmpty(value)) {
         if (rule.required && (!partial || value !== undefined)) return reject(res, `Vui lòng nhập ${rule.label.toLowerCase()}`);
-        if (value !== undefined && !CLEARABLE.has(field)) delete body[field];
+        if (value !== undefined && !CLEARABLE_FIELDS.has(field)) delete body[field];
         continue;
       }
       const error = ruleError(rule, value);

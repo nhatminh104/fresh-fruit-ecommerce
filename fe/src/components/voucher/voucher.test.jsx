@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
 import VoucherCard from './VoucherCard';
-import { ToastProvider } from '../../contexts/ToastContext';
+import { renderStatic } from '../../test/renderStatic';
 
-const render = (voucher) => renderToStaticMarkup(<MemoryRouter><ToastProvider><VoucherCard voucher={voucher} /></ToastProvider></MemoryRouter>);
+const render = (voucher) => renderStatic(<VoucherCard voucher={voucher} />);
 const offer = { _id: 'v1', discountType: 'fixed', discountValue: 20000, minOrderValue: 100000 };
 
 describe('VoucherCard', () => {

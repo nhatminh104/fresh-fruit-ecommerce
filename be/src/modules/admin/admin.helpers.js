@@ -1,4 +1,4 @@
-// Phần dùng chung của các service admin: kiểm tra id, field xóa trống được (CLEARABLE), chọn field được sửa,
+// Phần dùng chung của các service admin: kiểm tra id, field xóa trống được (CLEARABLE_FIELDS), chọn field được sửa,
 // tìm-hoặc-404, ẩn bản ghi (deactivate), điều kiện sắp hết hàng.
 import mongoose from 'mongoose';
 import { ApiError } from '../../utils/ApiError.js';
@@ -10,21 +10,22 @@ export const assertObjectId = (value, label = 'Id') => {
   return value;
 };
 
-// Field tùy chọn admin xóa trống được bằng null/'': validator giữ giá trị rỗng, service $unset field đó.
+// Field tùy chọn trên form admin xóa trống được bằng null/'': validator giữ giá trị rỗng, service $unset field đó.
 // Nguồn duy nhất: admin.validator.js bỏ qua giá trị rỗng của mọi field không có ở đây.
-export const CLEARABLE = new Set(['originalPrice', 'description', 'image', 'phone', 'maxDiscount', 'usageLimit', 'perUserLimit']);
+export const CLEARABLE_FIELDS = new Set(['originalPrice', 'description', 'image', 'phone', 'maxDiscount', 'usageLimit', 'perUserLimit']);
 export const isEmpty = (value) => value === null || value === '';
 
-export const pick = (source, fields) => Object.fromEntries(
+// Lấy các field được phép ghi mà admin có gửi giá trị (bỏ field rỗng trong CLEARABLE_FIELDS: chúng được $unset).
+export const pickFilledFields = (source, fields) => Object.fromEntries(
   fields
-    .filter((field) => source[field] !== undefined && !(CLEARABLE.has(field) && isEmpty(source[field])))
+    .filter((field) => source[field] !== undefined && !(CLEARABLE_FIELDS.has(field) && isEmpty(source[field])))
     .map((field) => [field, source[field]])
 );
 
-// Update document: field rỗng trong CLEARABLE bị $unset thay vì bị bỏ qua.
-export const toUpdate = (source, fields) => {
-  const $set = pick(source, fields);
-  const $unset = Object.fromEntries(fields.filter((field) => CLEARABLE.has(field) && isEmpty(source[field])).map((field) => [field, 1]));
+// Update document: field rỗng trong CLEARABLE_FIELDS bị $unset thay vì bị bỏ qua.
+export const buildFieldUpdate = (source, fields) => {
+  const $set = pickFilledFields(source, fields);
+  const $unset = Object.fromEntries(fields.filter((field) => CLEARABLE_FIELDS.has(field) && isEmpty(source[field])).map((field) => [field, 1]));
   return { $set, ...(Object.keys($unset).length ? { $unset } : {}) };
 };
 

@@ -10,7 +10,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { priceOrder } from './pricing.js';
 import { buildOrderLines, resolveVoucher } from './checkout.rules.js';
 import { inTransaction } from '../../utils/transaction.js';
-import { UNPAID_ORDER_TTL_MINUTES } from '../../config/businessRules.js';
+import { CANCELLABLE_STATUSES, PREPAID_METHODS, UNPAID_ORDER_TTL_MINUTES } from '../../config/businessRules.js';
 
 const UNPAID_ORDER_TTL_MS = UNPAID_ORDER_TTL_MINUTES * 60 * 1000;
 
@@ -156,7 +156,7 @@ async function cancelInTransaction({ orderId, userId, requireUnpaid }) {
     if (existing.status === 'cancelled') {
       throw new ApiError(400, 'Đơn hàng đã được hủy trước đó');
     }
-    if (!Order.cancellableStatuses.includes(existing.status)) {
+    if (!CANCELLABLE_STATUSES.includes(existing.status)) {
       throw new ApiError(400, 'Đơn hàng ở trạng thái hiện tại không thể hủy');
     }
     if (requireUnpaid && existing.paymentStatus === 'paid') {
@@ -164,7 +164,7 @@ async function cancelInTransaction({ orderId, userId, requireUnpaid }) {
     }
 
     const order = await Order.findOneAndUpdate(
-      { _id: orderId, status: { $in: Order.cancellableStatuses }, ...(requireUnpaid ? { paymentStatus: { $ne: 'paid' } } : {}) },
+      { _id: orderId, status: { $in: CANCELLABLE_STATUSES }, ...(requireUnpaid ? { paymentStatus: { $ne: 'paid' } } : {}) },
       {
         $set: {
           status: 'cancelled',
@@ -205,9 +205,9 @@ export function cancelOrder({ userId, orderId }) {
 // (kể cả đơn cũ đã lỡ được xác nhận khi chưa trả tiền). server.js gọi định kỳ; trả số đơn đã hủy.
 export async function expireUnpaidOrders(now = new Date()) {
   const stale = await Order.find({
-    paymentMethod: { $in: Order.prepaidMethods },
+    paymentMethod: { $in: PREPAID_METHODS },
     paymentStatus: { $ne: 'paid' },
-    status: { $in: Order.cancellableStatuses },
+    status: { $in: CANCELLABLE_STATUSES },
     createdAt: { $lt: new Date(now.getTime() - UNPAID_ORDER_TTL_MS) }
   }).select('_id').lean();
   let cancelled = 0;

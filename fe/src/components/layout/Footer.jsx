@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCategories } from '../../hooks/useCategories';
 import ServiceStrip from '../common/ServiceStrip';
 import { Logo } from './Header';
+import { SUPPORT_EMAIL } from '../../constants/contact';
 
 const SUPPORT_LINKS = [
   { label: 'Chính sách giao hàng', to: '/shipping-policy' },
@@ -59,7 +60,7 @@ export default function Footer({ showServices = true }) {
               </li>
               <li className="flex items-center gap-2">
                 <Mail size={16} className="shrink-0 text-brand-500" aria-hidden="true" />
-                <span>support@freshfruit.local</span>
+                <span>{SUPPORT_EMAIL}</span>
               </li>
               <li className="flex items-start gap-2">
                 <MapPin size={16} className="mt-0.5 shrink-0 text-brand-500" aria-hidden="true" />

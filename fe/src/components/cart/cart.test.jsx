@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
 import CartItem from './CartItem';
 import CartSummary from './CartSummary';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { renderStatic as render } from '../../test/renderStatic';
 
-const render = (node) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
 const line = (extra = {}) => ({ id: 'p1', name: 'Táo', price: 100000, quantity: 2, stock: 10, unit: 'kg', sellable: true, ...extra });
 const noop = () => {};
 
@@ -23,7 +21,7 @@ describe('CartItem', () => {
 });
 
 describe('CartSummary', () => {
-  it('giỏ có dòng ngừng bán: tạm tính chỉ gồm dòng còn bán, nút thanh toán bị khóa kèm lời nhắc', () => {
+  it('giỏ có dòng ngừng bán: tạm tính chỉ gồm dòng còn bán, nút Checkout bị khóa kèm lời nhắc', () => {
     const html = render(<CartSummary items={[line(), line({ id: 'p2', name: 'Lê', price: 50000, quantity: 1, sellable: false })]} />);
     expect(html).toContain('Tạm tính (1 sản phẩm)');
     expect(html).toContain(formatCurrency(200000));
@@ -33,7 +31,7 @@ describe('CartSummary', () => {
     expect(html).not.toContain('href="/checkout"');
   });
 
-  it('giỏ toàn sản phẩm đang bán: có link sang checkout', () => {
+  it('giỏ toàn sản phẩm đang bán: nút Checkout là link sang /checkout', () => {
     const html = render(<CartSummary items={[line()]} />);
     expect(html).toContain('href="/checkout"');
     expect(html).not.toContain('ngừng bán');

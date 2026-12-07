@@ -1,6 +1,6 @@
 import Voucher from '../vouchers/voucher.model.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { assertObjectId, deactivate, findOr404, isEmpty, pick, toUpdate } from './admin.helpers.js';
+import { assertObjectId, deactivate, findOr404, isEmpty, pickFilledFields, buildFieldUpdate } from './admin.helpers.js';
 
 const WRITABLE = ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'perUserLimit', 'isPublic', 'isActive'];
 
@@ -30,7 +30,7 @@ const DISCOUNT_FIELDS = ['discountType', 'discountValue', 'minOrderValue'];
 const DISCOUNT_DEFAULTS = { minOrderValue: 0 };
 
 export async function createVoucher(payload) {
-  const data = pick(payload, WRITABLE);
+  const data = pickFilledFields(payload, WRITABLE);
   assertVoucherRules(data, { creating: true });
   return Voucher.create(data);
 }
@@ -40,11 +40,11 @@ export async function updateVoucher(voucherId, payload) {
   if (!existing) throw new ApiError(404, 'Không tìm thấy voucher');
   // Form sửa luôn gửi lại các field mức giảm: chỉ kiểm tra luật mức giảm khi giá trị thật sự đổi.
   const discountChanged = DISCOUNT_FIELDS.some((field) => payload[field] !== undefined && String(payload[field]) !== String(existing[field] ?? DISCOUNT_DEFAULTS[field] ?? ''));
-  assertVoucherRules({ ...existing, ...pick(payload, [...DISCOUNT_FIELDS, 'startDate', 'endDate']) }, { checkDiscount: discountChanged });
+  assertVoucherRules({ ...existing, ...pickFilledFields(payload, [...DISCOUNT_FIELDS, 'startDate', 'endDate']) }, { checkDiscount: discountChanged });
   if (payload.usageLimit !== undefined && !isEmpty(payload.usageLimit) && Number(payload.usageLimit) < (existing.usedCount || 0)) {
     throw new ApiError(400, `Không thể giảm giới hạn xuống dưới số lượt đã dùng (${existing.usedCount})`);
   }
-  const voucher = await Voucher.findByIdAndUpdate(existing._id, toUpdate(payload, WRITABLE), { new: true, runValidators: true });
+  const voucher = await Voucher.findByIdAndUpdate(existing._id, buildFieldUpdate(payload, WRITABLE), { new: true, runValidators: true });
   if (!voucher) throw new ApiError(404, 'Không tìm thấy voucher');
   return voucher;
 }

@@ -71,15 +71,16 @@ export default function Inventory() {
 
   const lowCount = items.filter((item) => isLow(item) && !isOut(item)).length;
   const outCount = items.filter(isOut).length;
-  const okCount = items.filter((item) => !isLow(item)).length;
-  const activeOkCount = items.filter((item) => item.product?.isActive !== false && !isLow(item)).length;
+  // "Đủ hàng" chỉ tính sản phẩm đang bán, khớp điều kiện sắp hết hàng của backend (sản phẩm ngừng bán không thuộc nhóm nào).
+  const isOk = (item) => item.product?.isActive !== false && !isLow(item);
+  const okCount = items.filter(isOk).length;
 
   const filtered = items.filter((item) => {
     const q = search.trim().toLowerCase();
     if (q && !(item.product?.name || '').toLowerCase().includes(q)) return false;
     const low = isLow(item);
     if (stockFilter === 'low' && !low) return false;
-    if (stockFilter === 'ok' && low) return false;
+    if (stockFilter === 'ok' && !isOk(item)) return false;
     return true;
   });
 
@@ -110,7 +111,7 @@ export default function Inventory() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile icon={Package} label="Tổng sản phẩm" value={items.length} />
-        <StatTile icon={CheckCircle2} label="Đủ hàng" value={activeOkCount} tone="info" />
+        <StatTile icon={CheckCircle2} label="Đủ hàng" value={okCount} tone="info" />
         <StatTile icon={AlertTriangle} label="Sắp hết" value={lowCount} tone="warning" />
         <StatTile icon={PackageX} label="Hết hàng" value={outCount} tone="danger" />
       </div>

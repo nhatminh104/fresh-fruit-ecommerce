@@ -5,13 +5,13 @@ import { inTransaction } from '../../utils/transaction.js';
 import { lockUsers } from '../users/user.lock.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { hashPassword } from '../../utils/password.js';
-import { assertObjectId, pick, toUpdate } from './admin.helpers.js';
+import { assertObjectId, pickFilledFields, buildFieldUpdate } from './admin.helpers.js';
 
 export const listUsers = () => User.find().sort({ createdAt: -1 }).lean();
 export async function getUser(userId) { const user = await User.findById(assertObjectId(userId, 'Mã người dùng')).lean(); if (!user) throw new ApiError(404, 'Không tìm thấy người dùng'); return user; }
 const USER_FIELDS = ['fullName', 'phone', 'role', 'status'];
 export async function updateUser(userId, payload, actorId) {
-  const set = pick(payload, USER_FIELDS);
+  const set = pickFilledFields(payload, USER_FIELDS);
   if (actorId && String(userId) === String(actorId) && (set.role !== undefined || set.status !== undefined)) {
     throw new ApiError(400, 'Không thể tự thay đổi vai trò hoặc trạng thái tài khoản của chính mình');
   }
@@ -33,7 +33,7 @@ export async function updateUser(userId, payload, actorId) {
       }
       await lockUsers(otherAdmins, session);
     }
-    return User.findByIdAndUpdate(userId, toUpdate(payload, USER_FIELDS), { new: true, runValidators: true, session });
+    return User.findByIdAndUpdate(userId, buildFieldUpdate(payload, USER_FIELDS), { new: true, runValidators: true, session });
   });
 }
 

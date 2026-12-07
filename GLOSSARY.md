@@ -12,6 +12,10 @@ _Avoid_: user (khi ý là người mua), buyer, client
 Người vận hành cửa hàng, đăng nhập qua cổng riêng; không mua hàng.
 _Avoid_: quản lý, staff
 
+**Khách vãng lai** (Guest):
+Người xem cửa hàng chưa đăng nhập (hoặc tài khoản bị khóa); xem được catalog và voucher công khai nhưng không nhận mã voucher, không có **Giỏ hàng**/**Wishlist**.
+_Avoid_: khách lạ, anonymous
+
 ## Catalog & tồn kho
 
 **Sản phẩm** (Product):
