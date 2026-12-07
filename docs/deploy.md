@@ -38,7 +38,7 @@ Cấu hình nằm trong repo:
    - Thay `<db_password>` bằng mật khẩu ở bước 2.
    - Thêm tên database `fresh-fruit` ngay sau `.mongodb.net/`:
    ```text
-   mongodb+srv://fresh-fruit-app:MATKHAU@fresh-fruit.xxxxx.mongodb.net/fresh-fruit?retryWrites=true&w=majority&appName=fresh-fruit
+   mongodb+srv://fresh-fruit-app:<db_password>@fresh-fruit.xxxxx.mongodb.net/fresh-fruit?retryWrites=true&w=majority&appName=fresh-fruit
    ```
    Đây là **`MONGODB_URI`** dùng ở các bước sau. Không commit, không dán vào chat hay issue.
 
