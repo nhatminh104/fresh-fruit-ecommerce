@@ -1,0 +1,34 @@
+# Render Blueprint cho backend (gói Free). Hướng dẫn: README, mục "Deploy".
+# Giá trị bí mật (sync: false) nhập trên dashboard Render khi tạo Blueprint, không ghi vào file này.
+services:
+  - type: web
+    name: fresh-fruit-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    rootDir: be
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    # Chỉ deploy khi CI trên GitHub (backend + frontend) đã pass.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # Render chuyển request vào cổng PORT (tự cấp) trên mọi địa chỉ, nên phải nghe 0.0.0.0.
+      - key: HOST
+        value: 0.0.0.0
+      # Render có một proxy phía trước: cần để rate limit thấy IP thật của người dùng.
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      # mongodb+srv://<user>:<mật khẩu>@<cluster>.mongodb.net/fresh-fruit?retryWrites=true&w=majority
+      - key: MONGODB_URI
+        sync: false
+      # Domain FE trên Vercel, ví dụ https://fresh-fruit.vercel.app (nhiều domain: ngăn cách bằng dấu phẩy)
+      - key: CLIENT_URL
+        sync: false
