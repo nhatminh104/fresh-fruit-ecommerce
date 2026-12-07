@@ -53,7 +53,6 @@ Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập 
 │   └── src/{pages,components,services,contexts,hooks,routes,layouts,constants,utils}
 ├── scripts/e2e-browser.mjs # kiểm thử e2e trên Chrome headless (DB fresh-fruit-e2e-test)
 ├── docs/adr/              # quyết định kiến trúc (tồn kho, replica set)
-├── docs/deploy.md         # deploy miễn phí: Vercel + Render + MongoDB Atlas
 ├── render.yaml            # Render Blueprint cho backend
 ├── GLOSSARY.md            # thuật ngữ nghiệp vụ
 ├── .github/workflows/ci.yml
@@ -121,7 +120,7 @@ mongorestore --uri "<MONGODB_URI>" --archive=backup/fresh-fruit.archive --gzip -
 
 ## Deploy
 
-Miễn phí với Vercel (FE), Render (BE) và MongoDB Atlas (DB); merge vào `main` là tự deploy. Hướng dẫn từng bước: [docs/deploy.md](docs/deploy.md).
+Miễn phí với Vercel (FE), Render (BE) và MongoDB Atlas (DB); merge vào `main` là tự deploy. Hướng dẫn từng bước nằm trong `docs/deploy.md`, chỉ giữ ở máy (không đưa lên git), hỏi thành viên phụ trách deploy.
 
 ### MongoDB replica set
 
