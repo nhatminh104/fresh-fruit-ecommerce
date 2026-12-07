@@ -11,6 +11,7 @@
     "create-admin": "node scripts/create-admin.mjs",
     "db:backup": "node scripts/db-backup.mjs",
     "db:restore": "node scripts/db-restore.mjs",
+    "images:to-db": "node scripts/images-to-db.mjs",
     "migrate:inventory": "node scripts/migrate-inventory-to-product.mjs"
   },
   "dependencies": {

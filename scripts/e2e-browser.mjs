@@ -56,8 +56,8 @@ if (!CHROME) fail('Không tìm thấy Chrome. Đặt biến CHROME_PATH.');
 const DB_NAME = 'fresh-fruit-e2e-test';
 const [beforeQuery, query] = env.MONGODB_URI.split('?');
 const E2E_URI = `${beforeQuery.match(/^(mongodb(?:\+srv)?:\/\/[^/]+)/)[1]}/${DB_NAME}${query ? `?${query}` : ''}`;
-// Ảnh tải lên trong e2e ghi vào thư mục kết quả, không đụng be/uploads.
-const childEnv = { ...process.env, MONGODB_URI: E2E_URI, CLIENT_URL: WEB, UPLOAD_DIR: path.join(OUT, 'uploads') };
+// Ảnh tải lên trong e2e lưu trong database e2e (GridFS), bị xóa cùng database.
+const childEnv = { ...process.env, MONGODB_URI: E2E_URI, CLIENT_URL: WEB };
 
 if (await fetch(`${API}/health`).then((r) => r.ok).catch(() => false)) {
   fail('Đang có API chạy ở cổng 5001 (có thể trỏ DB dev). Tắt nó trước khi chạy e2e.');

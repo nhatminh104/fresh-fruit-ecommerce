@@ -43,15 +43,15 @@ async function restoreSnapshotIfEmpty() {
   }
   const { default: mongoose } = await import('mongoose');
   const { connectDatabase } = await import('../src/config/database.js');
-  const { uploadDir } = await import('../src/config/uploads.js');
   try {
     const db = await connectDatabase();
     if (!(await isDatabaseEmpty(mongoose.connection.db))) {
       console.log(`Database ${db.name} đã có dữ liệu, không nạp snapshot.`);
       return;
     }
-    const result = await restoreSnapshot(mongoose.connection.db, await readSnapshotFile(DEFAULT_SNAPSHOT_FILE), uploadDir());
-    const documents = Object.values(result.collections).reduce((sum, count) => sum + count, 0);
+    const result = await restoreSnapshot(mongoose.connection.db, await readSnapshotFile(DEFAULT_SNAPSHOT_FILE));
+    // Không đếm các document GridFS của ảnh (đã báo riêng số ảnh).
+    const documents = Object.entries(result.collections).filter(([name]) => !name.startsWith('images.')).reduce((sum, [, count]) => sum + count, 0);
     console.log(`Database ${db.name} còn trống: đã nạp snapshot (${documents} document, ${result.images} ảnh).`);
   } catch (error) {
     console.error(`Không nạp được snapshot: ${error.message}`);

@@ -4,14 +4,18 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { IMAGE_SUBDIR } from '../../config/uploads.js';
+import { IMAGE_FILE, findImage, storeImage } from '../uploads/upload.service.js';
 
-// Bản sao database + ảnh tải lên trong một file, để chuyển dữ liệu sang máy khác (không cần MongoDB Database Tools).
+// Bản sao toàn bộ database trong một file (ảnh nằm trong GridFS nên đi cùng), để chuyển dữ liệu
+// sang máy khác hoặc lên MongoDB Atlas mà không cần MongoDB Database Tools.
 // File chứa tài khoản, địa chỉ, đơn hàng: chỉ gửi riêng, không commit (repo công khai).
 const { EJSON } = mongoose.mongo.BSON;
-export const SNAPSHOT_VERSION = 1;
+// Phiên bản 1: ảnh nằm trong "uploads" (base64, từ thư mục be/uploads). Phiên bản 2: ảnh nằm trong collection GridFS.
+export const SNAPSHOT_VERSION = 2;
+const READABLE_VERSIONS = [1, 2];
 // Phiên đăng nhập gắn với máy gốc, không mang theo.
 export const SKIPPED_COLLECTIONS = ['auth_sessions'];
-const IMAGE_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/;
+export const IMAGE_COLLECTION = 'images.files';
 const BATCH_SIZE = 1000;
 // Vị trí mặc định: db-snapshot/ ở root repo (đã gitignore).
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
@@ -30,7 +34,7 @@ export async function isDatabaseEmpty(db) {
   return true;
 }
 
-export async function createSnapshot(db, uploadsRoot) {
+export async function createSnapshot(db) {
   const collections = {};
   for (const name of await dataCollections(db)) {
     if (SKIPPED_COLLECTIONS.includes(name)) continue;
@@ -38,14 +42,10 @@ export async function createSnapshot(db, uploadsRoot) {
     const indexes = (await collection.indexes()).filter((index) => index.name !== '_id_').map(({ v, ns, ...index }) => index);
     collections[name] = { indexes, docs: await collection.find({}).toArray() };
   }
-  const uploads = {};
-  const imageDir = path.join(uploadsRoot, IMAGE_SUBDIR);
-  const files = await fs.readdir(imageDir).catch((error) => (error.code === 'ENOENT' ? [] : Promise.reject(error)));
-  for (const file of files.filter((name) => IMAGE_FILE.test(name)).sort()) {
-    uploads[`${IMAGE_SUBDIR}/${file}`] = (await fs.readFile(path.join(imageDir, file))).toString('base64');
-  }
-  return { version: SNAPSHOT_VERSION, createdAt: new Date(), database: db.databaseName, collections, uploads };
+  return { version: SNAPSHOT_VERSION, createdAt: new Date(), database: db.databaseName, collections };
 }
+
+export const imageCount = (snapshot) => (snapshot.collections[IMAGE_COLLECTION]?.docs.length || 0) + Object.keys(snapshot.uploads || {}).length;
 
 export async function writeSnapshotFile(file, snapshot) {
   await fs.mkdir(path.dirname(file), { recursive: true });
@@ -55,7 +55,8 @@ export async function writeSnapshotFile(file, snapshot) {
 export async function readSnapshotFile(file) {
   const snapshot = EJSON.parse(gunzipSync(await fs.readFile(file)).toString('utf8'), { relaxed: false });
   // Đọc chế độ canonical nên số nguyên là Int32: so sánh bằng giá trị số.
-  if (Number(snapshot?.version) !== SNAPSHOT_VERSION || typeof snapshot.collections !== 'object' || typeof snapshot.uploads !== 'object') {
+  const uploadsOk = snapshot?.uploads === undefined || typeof snapshot.uploads === 'object';
+  if (!READABLE_VERSIONS.includes(Number(snapshot?.version)) || typeof snapshot.collections !== 'object' || !uploadsOk) {
     throw new Error('File snapshot không đúng định dạng');
   }
   return snapshot;
@@ -63,9 +64,9 @@ export async function readSnapshotFile(file) {
 
 // Chỉ nạp vào database trống; force: xóa các collection có trong snapshot trước khi nạp.
 // Trả về số document đã nạp theo từng collection và số ảnh.
-export async function restoreSnapshot(db, snapshot, uploadsRoot, { force = false } = {}) {
-  const images = Object.keys(snapshot.uploads);
-  const badPath = images.find((key) => !key.startsWith(`${IMAGE_SUBDIR}/`) || !IMAGE_FILE.test(key.slice(IMAGE_SUBDIR.length + 1)));
+export async function restoreSnapshot(db, snapshot, { force = false } = {}) {
+  const legacyImages = Object.keys(snapshot.uploads || {});
+  const badPath = legacyImages.find((key) => !key.startsWith(`${IMAGE_SUBDIR}/`) || !IMAGE_FILE.test(key.slice(IMAGE_SUBDIR.length + 1)));
   if (badPath) throw new Error(`Đường dẫn ảnh không hợp lệ trong snapshot: ${badPath}`);
   if (!force && !(await isDatabaseEmpty(db))) {
     throw new Error(`Database ${db.databaseName} đã có dữ liệu, không nạp đè. Dùng --force để xóa và nạp lại.`);
@@ -83,10 +84,10 @@ export async function restoreSnapshot(db, snapshot, uploadsRoot, { force = false
     counts[name] = docs.length;
   }
 
-  const imageDir = path.join(uploadsRoot, IMAGE_SUBDIR);
-  await fs.mkdir(imageDir, { recursive: true });
-  for (const key of images) {
-    await fs.writeFile(path.join(imageDir, key.slice(IMAGE_SUBDIR.length + 1)), Buffer.from(snapshot.uploads[key], 'base64'));
+  // Snapshot phiên bản 1: đưa ảnh vào GridFS (bỏ qua ảnh đã có).
+  for (const key of legacyImages) {
+    const name = key.slice(IMAGE_SUBDIR.length + 1);
+    if (!(await findImage(name, db))) await storeImage(name, Buffer.from(snapshot.uploads[key], 'base64'), db);
   }
-  return { collections: counts, images: images.length };
+  return { collections: counts, images: imageCount(snapshot) };
 }

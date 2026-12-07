@@ -5,7 +5,9 @@ import { openapiSpec } from './docs/openapi.js';
 import routes from './routes/index.js';
 import { notFound } from './middlewares/notFound.js';
 import { errorHandler } from './middlewares/errorHandler.js';
-import { UPLOAD_URL_PREFIX, uploadDir } from './config/uploads.js';
+import { UPLOAD_URL_PREFIX, IMAGE_SUBDIR } from './config/uploads.js';
+import { sendImage } from './modules/uploads/upload.service.js';
+import { asyncHandler } from './utils/asyncHandler.js';
 const app = express();
 
 // Query string chỉ gồm chuỗi (không có object lồng nhau kiểu ?search[$ne]=x).
@@ -28,8 +30,8 @@ if (process.env.NODE_ENV !== 'production' || process.env.API_DOCS === 'true') {
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec, { customSiteTitle: 'Fresh Fruit API', swaggerOptions: { persistAuthorization: true } }));
   app.get('/', (req, res) => res.redirect('/api/docs'));
 }
-// Ảnh admin tải lên. nosniff: trình duyệt không đoán lại kiểu file; tên file là UUID do server đặt.
-app.use(UPLOAD_URL_PREFIX, (req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); }, express.static(uploadDir(), { maxAge: '7d', index: false, dotfiles: 'deny' }));
+// Ảnh admin tải lên, đọc từ database (GridFS).
+app.get(`${UPLOAD_URL_PREFIX}/${IMAGE_SUBDIR}/:file`, asyncHandler(sendImage));
 app.use('/api', routes);
 app.use(notFound); app.use(errorHandler);
 export default app;

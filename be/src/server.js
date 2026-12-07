@@ -12,10 +12,12 @@ const { default: app } = await import('./app.js');
 const { connectDatabase } = await import('./config/database.js');
 
 const port = process.env.PORT || 5000;
+// Chạy local chỉ nhận kết nối từ máy mình; trên host (Render) đặt HOST=0.0.0.0.
+const host = process.env.HOST?.trim() || '127.0.0.1';
 try {
   const db = await connectDatabase();
   console.log(`MongoDB connected to ${db.name} (replica set ${db.replicaSet})`);
-  const server = app.listen(port, '127.0.0.1', () => console.log(`Fresh Fruit API listening on ${port}`));
+  const server = app.listen(port, host, () => console.log(`Fresh Fruit API listening on ${port}`));
   const shutdown = async (signal) => {
     console.log(`${signal} received, shutting down Fresh Fruit API`);
     server.close(async () => {
