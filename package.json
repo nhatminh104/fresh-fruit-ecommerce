@@ -1,6 +1,6 @@
 {
   "name": "fresh-fruit-ecommerce",
   "private": true,
-  "scripts": { "dev": "concurrently \"npm --prefix fe run dev\" \"npm --prefix be run dev\"", "build": "npm --prefix fe run build", "server": "npm --prefix be run dev", "create-admin": "npm --prefix be run create-admin", "test:e2e": "node scripts/e2e-browser.mjs" },
+  "scripts": { "dev": "concurrently \"npm --prefix fe run dev\" \"npm --prefix be run dev\"", "build": "npm --prefix fe run build", "server": "npm --prefix be run dev", "create-admin": "npm --prefix be run create-admin", "db:backup": "npm --prefix be run db:backup --", "db:restore": "npm --prefix be run db:restore --", "images:to-db": "npm --prefix be run images:to-db", "test:e2e": "node scripts/e2e-browser.mjs" },
   "devDependencies": { "concurrently": "^9.1.2" }
 }

@@ -46,13 +46,14 @@ Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập 
 │   ├── src/middlewares/   # authMiddleware, errorHandler, notFound, rateLimit
 │   ├── src/config/        # database connection
 │   ├── src/docs/          # đặc tả OpenAPI phục vụ Swagger UI tại /api/docs
-│   ├── scripts/           # create-admin, check-syntax, start-dev, migrate inventory
-│   ├── uploads/           # ảnh admin tải lên (không commit, sao lưu cùng database)
+│   ├── scripts/           # create-admin, db-backup/restore, images-to-db, check-syntax, start-dev, migrate inventory
 │   └── tests/             # node:test trên database *-test
 ├── fe/
 │   └── src/{pages,components,services,contexts,hooks,routes,layouts,constants,utils}
 ├── scripts/e2e-browser.mjs # kiểm thử e2e trên Chrome headless (DB fresh-fruit-e2e-test)
 ├── docs/adr/              # quyết định kiến trúc (tồn kho, replica set)
+├── docs/deploy.md         # deploy miễn phí: Vercel + Render + MongoDB Atlas
+├── render.yaml            # Render Blueprint cho backend
 ├── GLOSSARY.md            # thuật ngữ nghiệp vụ
 ├── .github/workflows/ci.yml
 └── .env.example           # biến môi trường backend (copy thành .env ở root)
@@ -74,25 +75,50 @@ cp .env.example .env        # file .env đặt ở ROOT repo (backend tự đọ
 npm run dev                 # chạy cả FE (:5173) và BE (:5001) song song
 ```
 
+Nhận dữ liệu từ thành viên khác: đặt file snapshot vào `db-snapshot/fresh-fruit.backup.gz` **trước** khi chạy `npm run dev` — xem [Chuyển dữ liệu sang máy khác](#chuyển-dữ-liệu-sang-máy-khác).
+
 Database mới (trống) chưa có admin. Đặt `ADMIN_EMAIL`, `ADMIN_PASSWORD` (8-128 ký tự, có chữ và số) trong `.env` rồi chạy một lần:
 
 ```bash
 npm run create-admin        # tạo admin; email đã là admin thì không làm gì, email của khách thì từ chối
 ```
 
-Sau đó đăng nhập `/admin-login` để nhập danh mục, sản phẩm (tải ảnh .jpg/.png/.webp từ máy, tối đa 5MB) và voucher.
+Sau đó đăng nhập `/admin-login` để nhập danh mục, sản phẩm (tải ảnh .jpg/.png/.webp từ máy, tối đa 5MB) và voucher. Ảnh được lưu trong MongoDB (GridFS), không ghi ra ổ đĩa.
+
+Nâng cấp từ phiên bản lưu ảnh trong `be/uploads/`: chạy một lần `npm run images:to-db` để chuyển ảnh vào database (ảnh đã có thì bỏ qua, không xóa file cũ).
+
+### Chuyển dữ liệu sang máy khác
+
+Không cần MongoDB Database Tools. Một file chứa toàn bộ database, gồm cả ảnh, trừ phiên đăng nhập.
+
+**Máy có dữ liệu:**
+
+```bash
+npm run db:backup           # tạo db-snapshot/fresh-fruit.backup.gz (chỉ đọc database)
+```
+
+File có tài khoản (mật khẩu đã băm), địa chỉ, đơn hàng. Repo công khai nên `db-snapshot/` đã được gitignore: **gửi file riêng** cho thành viên, không commit.
+
+**Máy nhận** (đã cài đặt như trên, MongoDB chạy replica set):
+
+1. Đặt file vào `db-snapshot/fresh-fruit.backup.gz` trong thư mục project.
+2. `npm run dev`: nếu database trong `MONGODB_URI` **còn trống**, backend tự nạp dữ liệu và ảnh rồi mới khởi động. Database đã có dữ liệu thì bỏ qua, không ghi đè.
+3. Đăng nhập bằng tài khoản có sẵn trong dữ liệu (không cần `create-admin`).
+
+Nạp thủ công: `npm run db:restore` (chỉ nạp vào database trống) hoặc `npm run db:restore -- --force` (xóa các collection có trong file rồi nạp lại). Cả hai lệnh nhận thêm đường dẫn file khác: `npm run db:backup -- <file>`, `npm run db:restore -- <file>`.
 
 ### Sao lưu và khôi phục
 
-Dữ liệu gồm **database** và **thư mục ảnh `be/uploads/`**, cả hai đều không nằm trong Git. Sao lưu cả hai cùng lúc (công cụ [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/)):
+Toàn bộ dữ liệu, kể cả ảnh, nằm trong database. Dùng `npm run db:backup` / `db:restore` ở trên, hoặc [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/):
 
 ```bash
 mongodump --uri "<MONGODB_URI>" --archive=backup/fresh-fruit.archive --gzip
-# và sao chép be/uploads/ sang backup/uploads/
-
 mongorestore --uri "<MONGODB_URI>" --archive=backup/fresh-fruit.archive --gzip --drop   # khôi phục (--drop: thay collection hiện có)
-# rồi chép backup/uploads/ về be/uploads/
 ```
+
+## Deploy
+
+Miễn phí với Vercel (FE), Render (BE) và MongoDB Atlas (DB); merge vào `main` là tự deploy. Hướng dẫn từng bước: [docs/deploy.md](docs/deploy.md).
 
 ### MongoDB replica set
 
