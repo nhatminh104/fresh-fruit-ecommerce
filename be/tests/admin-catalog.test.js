@@ -129,7 +129,7 @@ test('sửa voucher vẫn kiểm tra ngày kết thúc và phần trăm tối đ
   assert.equal((await api.request('PATCH', `/admin/vouchers/${voucher._id}`, { token: adminToken, body: { endDate: pastEnd } })).status, 400);
   assert.equal((await api.request('PATCH', `/admin/vouchers/${voucher._id}`, { token: adminToken, body: { discountValue: 150 } })).status, 400);
 
-  const fixed = await api.request('PATCH', `/admin/vouchers/${voucher._id}`, { token: adminToken, body: { discountType: 'fixed', discountValue: 150000 } });
+  const fixed = await api.request('PATCH', `/admin/vouchers/${voucher._id}`, { token: adminToken, body: { discountType: 'fixed', discountValue: 150000, minOrderValue: 150000 } });
   assert.equal(fixed.status, 200, 'giảm cố định được phép lớn hơn 100');
 });
 
@@ -149,7 +149,7 @@ test('điều chỉnh tồn kho là cộng/trừ, không ghi đè phần đơn h
   await Product.updateOne({ _id: product._id }, { $inc: { stock: -3 } });
   const res = await api.request('PATCH', `/admin/inventory/${product._id}`, { token: adminToken, body: { adjustment: 5 } });
   assert.equal(res.status, 200);
-  assert.equal(res.body.data.quantity, 12, '10 - 3 (đơn hàng) + 5 (nhập)');
+  assert.equal(res.body.data.stock, 12, '10 - 3 (đơn hàng) + 5 (nhập)');
 });
 
 test('xuất kho quá số đang tồn bị từ chối, tồn kho không âm', async () => {
@@ -159,7 +159,7 @@ test('xuất kho quá số đang tồn bị từ chối, tồn kho không âm', 
   assert.equal((await Product.findById(product._id).lean()).stock, 10);
 
   const ok = await api.request('PATCH', `/admin/inventory/${product._id}`, { token: adminToken, body: { adjustment: -10 } });
-  assert.equal(ok.body.data.quantity, 0);
+  assert.equal(ok.body.data.stock, 0);
 });
 
 test('điều chỉnh tồn kho: dữ liệu không hợp lệ trả 400', async () => {
@@ -185,7 +185,7 @@ test('dashboard và màn hình Tồn kho dùng chung ngưỡng sắp hết hàng
 
   const dashboard = await api.request('GET', '/admin/dashboard', { token: adminToken });
   const inventory = await api.request('GET', '/admin/inventory', { token: adminToken });
-  const lowInList = inventory.body.data.filter((item) => item.product.isActive && item.quantity <= item.lowStockAt);
+  const lowInList = inventory.body.data.filter((item) => item.product.isActive && item.stock <= item.lowStockAt);
   assert.equal(dashboard.body.data.lowStockCount, 2);
   assert.equal(lowInList.length, 2);
 });

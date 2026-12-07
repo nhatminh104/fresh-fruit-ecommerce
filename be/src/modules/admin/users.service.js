@@ -1,35 +1,40 @@
 import crypto from 'node:crypto';
 import User from '../users/user.model.js';
-import AuthSession from '../auth/auth.model.js';
+import { revokeSessions } from '../auth/auth.service.js';
+import { inTransaction } from '../../utils/transaction.js';
+import { lockUsers } from '../users/user.lock.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { hashPassword } from '../../utils/password.js';
-import { assertObjectId, pick } from './admin.helpers.js';
+import { assertObjectId, pickFilledFields, buildFieldUpdate } from './admin.helpers.js';
 
 export const listUsers = () => User.find().sort({ createdAt: -1 }).lean();
 export async function getUser(userId) { const user = await User.findById(assertObjectId(userId, 'Mã người dùng')).lean(); if (!user) throw new ApiError(404, 'Không tìm thấy người dùng'); return user; }
+const USER_FIELDS = ['fullName', 'phone', 'role', 'status'];
 export async function updateUser(userId, payload, actorId) {
-  const set = pick(payload, ['fullName', 'phone', 'role', 'status']);
+  const set = pickFilledFields(payload, USER_FIELDS);
   if (actorId && String(userId) === String(actorId) && (set.role !== undefined || set.status !== undefined)) {
     throw new ApiError(400, 'Không thể tự thay đổi vai trò hoặc trạng thái tài khoản của chính mình');
   }
-  const target = await User.findById(assertObjectId(userId, 'Mã người dùng')).lean();
-  if (!target) throw new ApiError(404, 'Không tìm thấy người dùng');
+  assertObjectId(userId, 'Mã người dùng');
   const demotesAdmin =
     (set.role !== undefined && set.role !== 'admin') ||
     (set.status !== undefined && set.status !== 'active');
-  if (target.role === 'admin' && demotesAdmin) {
-    const otherActiveAdmins = await User.countDocuments({
-      _id: { $ne: target._id },
-      role: 'admin',
-      status: 'active'
-    });
-    if (otherActiveAdmins === 0) {
-      throw new ApiError(400, 'Không thể hạ quyền hoặc vô hiệu hóa quản trị viên đang hoạt động cuối cùng');
+
+  // Đếm-rồi-ghi trong transaction và khóa mọi admin còn lại: hai admin hạ quyền nhau cùng lúc
+  // xung đột ghi, một transaction chạy lại và thấy không còn admin nào khác.
+  return inTransaction(async (session) => {
+    const target = await User.findById(userId).session(session).lean();
+    if (!target) throw new ApiError(404, 'Không tìm thấy người dùng');
+    if (target.role === 'admin' && demotesAdmin) {
+      const otherAdmins = { _id: { $ne: target._id }, role: 'admin', status: 'active' };
+      const otherActiveAdmins = await User.countDocuments(otherAdmins).session(session);
+      if (otherActiveAdmins === 0) {
+        throw new ApiError(400, 'Không thể hạ quyền hoặc vô hiệu hóa quản trị viên đang hoạt động cuối cùng');
+      }
+      await lockUsers(otherAdmins, session);
     }
-  }
-  const user = await User.findByIdAndUpdate(assertObjectId(userId, 'Mã người dùng'), { $set: set }, { new: true, runValidators: true });
-  if (!user) throw new ApiError(404, 'Không tìm thấy người dùng');
-  return user;
+    return User.findByIdAndUpdate(userId, buildFieldUpdate(payload, USER_FIELDS), { new: true, runValidators: true, session });
+  });
 }
 
 // Mật khẩu tạm 10 ký tự, luôn có chữ và số để qua quy tắc mật khẩu khi khách đổi lại.
@@ -57,10 +62,14 @@ export async function setTemporaryPassword(userId, actorId) {
   if (target.role !== 'customer') throw new ApiError(400, 'Chỉ đặt mật khẩu tạm cho tài khoản khách hàng');
 
   const temporaryPassword = generateTemporaryPassword();
-  await User.updateOne(
-    { _id: target._id },
-    { $set: { password: await hashPassword(temporaryPassword) }, $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } }
-  );
-  await AuthSession.updateMany({ user: target._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  const passwordHash = await hashPassword(temporaryPassword);
+  await inTransaction(async (session) => {
+    await User.updateOne(
+      { _id: target._id },
+      { $set: { password: passwordHash }, $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } },
+      { session }
+    );
+    await revokeSessions(target._id, session);
+  });
   return { temporaryPassword };
 }

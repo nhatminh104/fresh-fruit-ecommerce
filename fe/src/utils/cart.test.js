@@ -8,9 +8,9 @@ import {
   cartSubtotal,
   checkoutTotals,
   isRemoval,
+  isUnsellable,
+  lineSubtotal,
 } from './cart';
-import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE, shippingFeeFor } from '../constants/shipping';
-import * as backendPricing from '../../../be/src/modules/orders/pricing.js';
 
 describe('cartItemsFromServer', () => {
   it('maps populated cart lines and drops lines whose product was deleted', () => {
@@ -28,6 +28,14 @@ describe('cartItemsFromServer', () => {
   it('treats a missing cart as empty', () => {
     expect(cartItemsFromServer(undefined)).toEqual([]);
     expect(cartItemsFromServer({})).toEqual([]);
+  });
+});
+
+describe('isUnsellable', () => {
+  it('chỉ đánh dấu dòng backend báo sellable=false', () => {
+    expect(isUnsellable({ sellable: false })).toBe(true);
+    expect(isUnsellable({ sellable: true })).toBe(false);
+    expect(isUnsellable({})).toBe(false);
   });
 });
 
@@ -57,13 +65,12 @@ describe('checkoutTotals', () => {
   });
 });
 
-describe('shipping rules', () => {
-  it('match the backend order pricing', () => {
-    expect(SHIPPING_FEE).toBe(backendPricing.SHIPPING_FEE);
-    expect(FREE_SHIPPING_THRESHOLD).toBe(backendPricing.FREE_SHIPPING_THRESHOLD);
-    for (const subtotal of [0, 499999, 500000, 1200000]) {
-      expect(shippingFeeFor(subtotal)).toBe(backendPricing.shippingFeeFor(subtotal));
-    }
+describe('lineSubtotal', () => {
+  it('multiplies price by quantity and treats missing numbers as 0', () => {
+    expect(lineSubtotal({ price: 90000, quantity: 2 })).toBe(180000);
+    expect(lineSubtotal({ price: '90000', quantity: '3' })).toBe(270000);
+    expect(lineSubtotal({ price: 90000 })).toBe(0);
+    expect(lineSubtotal(undefined)).toBe(0);
   });
 });
 

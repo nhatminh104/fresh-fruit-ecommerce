@@ -3,11 +3,13 @@ import ProductImage from '../common/ProductImage';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useToast } from '../../contexts/ToastContext';
 import { voucherAmount } from '../../utils/discount';
+import LoginForCode from '../voucher/LoginForCode';
 
 const voucherExpiry = (voucher) => (voucher.endDate ? `HSD ${new Date(voucher.endDate).toLocaleDateString('vi-VN')}` : '');
 
 function CopyCode({ code, light = false }) {
   const toast = useToast();
+  if (!code) return <LoginForCode light={light} />;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code);

@@ -1,10 +1,8 @@
 import { ApiError } from '../../utils/ApiError.js';
+import { shippingFeeFor } from '../../config/businessRules.js';
 
 // Luật giá dùng chung cho Checkout (tạo đơn) và kiểm tra Voucher, để số tiền khách thấy khớp đơn thật.
-export const SHIPPING_FEE = 30000;
-export const FREE_SHIPPING_THRESHOLD = 500000;
-
-export const shippingFeeFor = (subtotal) => (subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE);
+// Phí giao hàng nằm ở config/businessRules.js để frontend dùng đúng cùng một luật.
 
 export function isVoucherUsable(voucher, subtotal, now = new Date()) {
   if (!voucher?.isActive) return false;
@@ -14,10 +12,13 @@ export function isVoucherUsable(voucher, subtotal, now = new Date()) {
   return true;
 }
 
+// Voucher không dùng được thì báo lỗi; chỉ thiếu đơn tối thiểu thì nói rõ số tiền cần đạt.
 export function assertVoucherUsable(voucher, subtotal, now = new Date()) {
-  if (!isVoucherUsable(voucher, subtotal, now)) {
-    throw new ApiError(400, 'Mã giảm giá không hợp lệ hoặc không còn khả dụng');
+  if (isVoucherUsable(voucher, subtotal, now)) return;
+  if (isVoucherUsable(voucher, Infinity, now)) {
+    throw new ApiError(400, `Đơn tối thiểu để dùng mã này là ${voucher.minOrderValue.toLocaleString('vi-VN')}đ`);
   }
+  throw new ApiError(400, 'Mã giảm giá không hợp lệ hoặc không còn khả dụng');
 }
 
 // Tiền giảm làm tròn về đồng (VND không có phần lẻ), không vượt giảm tối đa và tạm tính.

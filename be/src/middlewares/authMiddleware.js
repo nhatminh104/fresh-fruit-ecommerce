@@ -48,3 +48,17 @@ export function requireRole(...roles) {
 
 export const requireAdmin = requireRole('admin');
 export const requireCustomer = requireRole('customer');
+
+// Route công khai có thêm dữ liệu cho người đăng nhập (vd: mã voucher).
+// Không gửi token: khách vãng lai (req.user để trống). Token hết hạn/sai: 401 như requireAuth, để client
+// làm mới phiên rồi gọi lại. Tài khoản bị khóa/chưa kích hoạt (403): vẫn xem trang như khách vãng lai.
+export const optionalAuth = (req, res, next) => {
+  if (!req.headers.authorization) return next();
+  return requireAuth(req, res, (error) => {
+    if (error?.status === 403) {
+      req.user = undefined;
+      return next();
+    }
+    return next(error);
+  });
+};

@@ -2,6 +2,10 @@ import User from '../../src/modules/users/user.model.js';
 import AuthSession from '../../src/modules/auth/auth.model.js';
 import { signToken } from '../../src/utils/token.js';
 
+// Chuỗi duy nhất cho email, slug, mã voucher... trong cùng một lần chạy test.
+let sequence = 0;
+export const uniqueId = () => `${Date.now().toString(36)}${(sequence += 1)}${Math.random().toString(36).slice(2, 6)}`;
+
 // Mở app trên cổng ngẫu nhiên; trả về hàm gọi API và hàm đóng server.
 export async function startTestServer(app) {
   const server = app.listen(0, '127.0.0.1');
@@ -24,7 +28,7 @@ export async function startTestServer(app) {
 
 // Tạo user đang hoạt động kèm phiên đăng nhập và access token hợp lệ.
 export async function createUserWithToken(role = 'customer') {
-  const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const unique = uniqueId();
   const user = await User.create({
     fullName: `Test ${role}`,
     email: `${role}-${unique}@example.com`,

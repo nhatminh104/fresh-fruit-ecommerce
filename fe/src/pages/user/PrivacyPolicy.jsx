@@ -1,5 +1,6 @@
 import { Cookie, Database, Lock, Mail, RefreshCw, Share2, ShieldCheck, UserCheck } from 'lucide-react';
 import InfoLayout from '../../layouts/InfoLayout';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../../constants/contact';
 
 const sections = [
   {
@@ -25,7 +26,7 @@ const sections = [
   {
     icon: UserCheck,
     title: '5. Quyền của bạn',
-    text: 'Bạn có thể xem, cập nhật thông tin cá nhân và địa chỉ trong mục Tài khoản. Bạn cũng có thể yêu cầu xóa tài khoản hoặc dữ liệu liên quan bằng cách liên hệ support@freshfruit.local.'
+    text: `Bạn có thể xem, cập nhật thông tin cá nhân và địa chỉ trong mục Tài khoản. Bạn cũng có thể yêu cầu xóa tài khoản hoặc dữ liệu liên quan bằng cách liên hệ ${SUPPORT_EMAIL}.`
   },
   {
     icon: Cookie,
@@ -73,8 +74,8 @@ export default function PrivacyPolicy() {
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-muted">
           Mọi câu hỏi về quyền riêng tư vui lòng gửi về{' '}
-          <a href="mailto:support@freshfruit.local" className="font-bold text-brand-700 hover:underline">
-            support@freshfruit.local
+          <a href={SUPPORT_MAILTO} className="font-bold text-brand-700 hover:underline">
+            {SUPPORT_EMAIL}
           </a>
           .
         </p>

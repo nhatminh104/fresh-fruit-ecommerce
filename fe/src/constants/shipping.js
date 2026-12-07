@@ -1,8 +1,5 @@
-// Phí giao hàng: khớp be/src/modules/orders/pricing.js. Số tiền cuối cùng luôn do backend xác nhận.
-export const SHIPPING_FEE = 30000;
-export const FREE_SHIPPING_THRESHOLD = 500000;
-
-export const shippingFeeFor = (subtotal) => (subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE);
+// Chữ về phí giao hàng. Số tiền nằm ở businessRules.js (khớp backend); số cuối cùng luôn do backend xác nhận.
+import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE } from './businessRules';
 
 // Chữ hiển thị (vd. "500.000đ") cho banner, chính sách, FAQ — đổi số ở trên là chữ đổi theo.
 const vnd = (amount) => `${amount.toLocaleString('vi-VN')}đ`;

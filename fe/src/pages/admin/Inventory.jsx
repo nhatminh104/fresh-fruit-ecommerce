@@ -10,6 +10,7 @@ import ProductImage from '../../components/common/ProductImage';
 import { listAdmin, updateAdmin } from '../../services/adminService';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
+import { DEFAULT_LOW_STOCK_AT } from '../../constants/businessRules';
 
 export default function Inventory() {
   const toast = useToast();
@@ -41,7 +42,7 @@ export default function Inventory() {
 
   const openEdit = (item) => {
     setEditing(item);
-    setForm({ adjustment: '', lowStockAt: String(item.lowStockAt ?? 5) });
+    setForm({ adjustment: '', lowStockAt: String(item.lowStockAt ?? DEFAULT_LOW_STOCK_AT) });
   };
 
   const save = async (event) => {
@@ -63,22 +64,23 @@ export default function Inventory() {
   };
 
   // Cùng quy tắc với dashboard: chỉ sản phẩm đang bán mới bị coi là sắp hết hàng.
-  const isLow = (item) => item.product?.isActive !== false && item.quantity <= (item.lowStockAt ?? 5);
-  const isOut = (item) => item.product?.isActive !== false && item.quantity <= 0;
+  const isLow = (item) => item.product?.isActive !== false && item.stock <= (item.lowStockAt ?? DEFAULT_LOW_STOCK_AT);
+  const isOut = (item) => item.product?.isActive !== false && item.stock <= 0;
   const adjustment = Number(form.adjustment) || 0;
-  const nextQuantity = editing ? editing.quantity + adjustment : 0;
+  const nextQuantity = editing ? editing.stock + adjustment : 0;
 
   const lowCount = items.filter((item) => isLow(item) && !isOut(item)).length;
   const outCount = items.filter(isOut).length;
-  const okCount = items.filter((item) => !isLow(item)).length;
-  const activeOkCount = items.filter((item) => item.product?.isActive !== false && !isLow(item)).length;
+  // "Đủ hàng" chỉ tính sản phẩm đang bán, khớp điều kiện sắp hết hàng của backend (sản phẩm ngừng bán không thuộc nhóm nào).
+  const isOk = (item) => item.product?.isActive !== false && !isLow(item);
+  const okCount = items.filter(isOk).length;
 
   const filtered = items.filter((item) => {
     const q = search.trim().toLowerCase();
     if (q && !(item.product?.name || '').toLowerCase().includes(q)) return false;
     const low = isLow(item);
     if (stockFilter === 'low' && !low) return false;
-    if (stockFilter === 'ok' && low) return false;
+    if (stockFilter === 'ok' && !isOk(item)) return false;
     return true;
   });
 
@@ -109,7 +111,7 @@ export default function Inventory() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile icon={Package} label="Tổng sản phẩm" value={items.length} />
-        <StatTile icon={CheckCircle2} label="Đủ hàng" value={activeOkCount} tone="info" />
+        <StatTile icon={CheckCircle2} label="Đủ hàng" value={okCount} tone="info" />
         <StatTile icon={AlertTriangle} label="Sắp hết" value={lowCount} tone="warning" />
         <StatTile icon={PackageX} label="Hết hàng" value={outCount} tone="danger" />
       </div>
@@ -180,11 +182,11 @@ export default function Inventory() {
                           <span
                             className={`font-display text-base font-bold ${status.tone === 'danger' ? 'text-sale' : status.tone === 'warning' ? 'text-amber-700' : 'text-ink'}`}
                           >
-                            {item.quantity}
+                            {item.stock}
                           </span>
                           {item.product?.unit && <span className="ml-1 text-xs text-ink-muted">{item.product.unit}</span>}
                         </td>
-                        <td className={`${table.td} text-right text-ink-muted`}>{item.lowStockAt ?? 5}</td>
+                        <td className={`${table.td} text-right text-ink-muted`}>{item.lowStockAt ?? DEFAULT_LOW_STOCK_AT}</td>
                         <td className={table.td}>
                           <Badge tone={status.tone} dot>
                             {status.label}
@@ -217,7 +219,7 @@ export default function Inventory() {
             <div className="flex items-center justify-between gap-3 rounded-lg border border-surface-border bg-surface-subtle px-4 py-3">
               <p className="min-w-0 truncate text-sm font-semibold text-ink">{editing.product?.name}</p>
               <p className="shrink-0 text-sm text-ink-muted">
-                Đang tồn: <strong className="text-ink">{editing.quantity}</strong> {editing.product?.unit}
+                Đang tồn: <strong className="text-ink">{editing.stock}</strong> {editing.product?.unit}
               </p>
             </div>
             <div className="space-y-1.5">
@@ -228,7 +230,7 @@ export default function Inventory() {
                 id="inventory-adjustment"
                 type="number"
                 step="1"
-                min={-editing.quantity}
+                min={-editing.stock}
                 placeholder="VD: 20 hoặc -3"
                 value={form.adjustment}
                 onChange={(e) => setForm((c) => ({ ...c, adjustment: e.target.value }))}

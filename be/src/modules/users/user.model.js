@@ -9,7 +9,9 @@ const userSchema = new mongoose.Schema({
   role: { type: String, enum: ['customer', 'admin'], default: 'customer', index: true },
   status: { type: String, enum: ['active', 'inactive', 'blocked'], default: 'active', index: true },
   passwordResetTokenHash: { type: String, select: false },
-  passwordResetExpiresAt: { type: Date, select: false }
+  passwordResetExpiresAt: { type: Date, select: false },
+  // Dấu ghi nội bộ để tuần tự hóa transaction đụng tới cùng người dùng (xem users/user.lock.js).
+  concurrencyGuardAt: { type: Date, select: false }
 }, { timestamps: true, collection: 'users' });
 
 userSchema.virtual('name').get(function () { return this.fullName; });

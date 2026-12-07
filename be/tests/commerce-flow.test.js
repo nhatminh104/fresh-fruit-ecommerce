@@ -348,11 +348,10 @@ test('payment pending same method returns existing (idempotent), different metho
   );
 });
 
-// Admin product category guard
-test('createProduct/updateProduct reject missing or invalid category', async () => {
+// Admin product category guard (id sai định dạng do admin.validator.js chặn trước khi vào service)
+test('createProduct/updateProduct reject a category that does not exist', async () => {
   const fakeId = new mongoose.Types.ObjectId();
   await assert.rejects(() => createProduct({ name: 'X', slug: `x-${Date.now()}`, category: fakeId, price: 1000, stock: 1, unit: 'kg', origin: 'Test' }), (e) => e.status === 400);
-  await assert.rejects(() => createProduct({ name: 'X', slug: `x2-${Date.now()}`, category: 'not-an-id', price: 1000, stock: 1, unit: 'kg', origin: 'Test' }), (e) => e.status === 400);
   const { category, product } = await setupCatalog(5);
   const created = await createProduct({ name: 'Bưởi', slug: `buoi-${Date.now()}`, category: category._id, price: 20000, stock: 3, unit: 'kg', origin: 'Test' });
   assert.equal(String(created.category), String(category._id));
@@ -455,7 +454,7 @@ test('dashboard returns customers, pending orders, top product image and latest 
   await Product.updateOne({ _id: product._id }, { $set: { images: ['https://img/a.jpg', 'https://img/b.jpg'] } });
   await makeOrder(user, product, 1); // pending
   const delivered = await makeOrder(user, product, 3);
-  await Order.updateOne({ _id: delivered._id }, { $set: { status: 'delivered' } });
+  await Order.updateOne({ _id: delivered._id }, { $set: { status: 'delivered', paymentStatus: 'paid' } });
   await Review.create({ user: user._id, product: product._id, order: delivered._id, rating: 5, comment: 'Ngọt', isApproved: false });
 
   const stats = await dashboard();

@@ -1,32 +1,51 @@
 import Voucher from '../vouchers/voucher.model.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { assertObjectId, findOr404, isEmpty, pick, toUpdate } from './admin.helpers.js';
+import { assertObjectId, deactivate, findOr404, isEmpty, pickFilledFields, buildFieldUpdate } from './admin.helpers.js';
+
+const WRITABLE = ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'perUserLimit', 'isPublic', 'isActive'];
 
 export const listVouchers = () => Voucher.find().sort({ createdAt: -1 }).lean();
 export const getVoucher = (voucherId) => findOr404(Voucher, voucherId, 'voucher');
-export async function createVoucher(payload) { return Voucher.create(pick(payload, ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'isActive'])); }
-// Validator của schema dựa vào this.startDate / this.discountType nên không chạy đúng khi update;
-// kiểm tra lại trên dữ liệu sau khi gộp.
-function assertVoucherRules(voucher) {
+
+// Luật nghiệp vụ nhiều trường của Voucher (kiểu dữ liệu từng field đã qua admin.validator.js),
+// áp cho cả tạo mới và sửa (sửa: trên giá trị sau khi gộp với bản hiện có).
+// checkDiscount=false khi sửa mà không đụng tới mức giảm: voucher cũ chưa đạt luật mới vẫn chỉnh được ngày/lượt.
+function assertVoucherRules(voucher, { creating = false, checkDiscount = true } = {}) {
+  const value = Number(voucher.discountValue);
+  if (voucher.discountType === 'percent' && value > 100) throw new ApiError(400, 'Giảm theo phần trăm không được vượt quá 100%');
+  if (checkDiscount) {
+    if (!Number.isFinite(value) || value <= 0) throw new ApiError(400, 'Mức giảm phải lớn hơn 0');
+    if (voucher.discountType === 'fixed' && !Number.isInteger(value)) throw new ApiError(400, 'Mức giảm số tiền cố định phải là số nguyên VND');
+    if (voucher.discountType === 'fixed' && Number(voucher.minOrderValue || 0) < value) {
+      throw new ApiError(400, 'Voucher giảm số tiền cố định cần đơn tối thiểu không nhỏ hơn mức giảm');
+    }
+  }
   if (voucher.startDate && voucher.endDate && new Date(voucher.endDate) < new Date(voucher.startDate)) {
     throw new ApiError(400, 'Ngày kết thúc phải sau ngày bắt đầu');
   }
-  if (voucher.discountType === 'percent' && Number(voucher.discountValue) > 100) {
-    throw new ApiError(400, 'Giảm theo phần trăm không được vượt quá 100%');
-  }
+  if (creating && voucher.endDate && new Date(voucher.endDate) < new Date()) throw new ApiError(400, 'Ngày kết thúc đã qua');
+}
+
+const DISCOUNT_FIELDS = ['discountType', 'discountValue', 'minOrderValue'];
+const DISCOUNT_DEFAULTS = { minOrderValue: 0 };
+
+export async function createVoucher(payload) {
+  const data = pickFilledFields(payload, WRITABLE);
+  assertVoucherRules(data, { creating: true });
+  return Voucher.create(data);
 }
 
 export async function updateVoucher(voucherId, payload) {
   const existing = await Voucher.findById(assertObjectId(voucherId, 'Mã voucher')).lean();
   if (!existing) throw new ApiError(404, 'Không tìm thấy voucher');
-  assertVoucherRules({ ...existing, ...pick(payload, ['discountType', 'discountValue', 'startDate', 'endDate']) });
-  if (payload.usageLimit !== undefined && !isEmpty(payload.usageLimit)) {
-    const limit = Number(payload.usageLimit);
-    if (!Number.isInteger(limit) || limit < 1) throw new ApiError(400, 'Giới hạn lượt dùng phải là số nguyên >= 1');
-    if (limit < (existing.usedCount || 0)) throw new ApiError(400, `Không thể giảm giới hạn xuống dưới số lượt đã dùng (${existing.usedCount})`);
+  // Form sửa luôn gửi lại các field mức giảm: chỉ kiểm tra luật mức giảm khi giá trị thật sự đổi.
+  const discountChanged = DISCOUNT_FIELDS.some((field) => payload[field] !== undefined && String(payload[field]) !== String(existing[field] ?? DISCOUNT_DEFAULTS[field] ?? ''));
+  assertVoucherRules({ ...existing, ...pickFilledFields(payload, [...DISCOUNT_FIELDS, 'startDate', 'endDate']) }, { checkDiscount: discountChanged });
+  if (payload.usageLimit !== undefined && !isEmpty(payload.usageLimit) && Number(payload.usageLimit) < (existing.usedCount || 0)) {
+    throw new ApiError(400, `Không thể giảm giới hạn xuống dưới số lượt đã dùng (${existing.usedCount})`);
   }
-  const voucher = await Voucher.findByIdAndUpdate(assertObjectId(voucherId, 'Mã voucher'), toUpdate(payload, ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'isActive']), { new: true, runValidators: true });
+  const voucher = await Voucher.findByIdAndUpdate(existing._id, buildFieldUpdate(payload, WRITABLE), { new: true, runValidators: true });
   if (!voucher) throw new ApiError(404, 'Không tìm thấy voucher');
   return voucher;
 }
-export async function archiveVoucher(voucherId) { return updateVoucher(voucherId, { isActive: false }); }
+export const archiveVoucher = (voucherId) => deactivate(Voucher, voucherId, 'voucher');

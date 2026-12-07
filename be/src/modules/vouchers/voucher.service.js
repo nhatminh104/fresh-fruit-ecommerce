@@ -1,14 +1,20 @@
+import mongoose from 'mongoose';
 import Voucher from './voucher.model.js';
 import Cart from '../carts/cart.model.js';
-import { ApiError } from '../../utils/ApiError.js';
-import { assertVoucherUsable, priceOrder } from '../orders/pricing.js';
+import Order from '../orders/order.model.js';
+import { priceOrder } from '../orders/pricing.js';
+import { buildOrderLines, resolveVoucher } from '../orders/checkout.rules.js';
 
-const PUBLIC_FIELDS = 'code description discountType discountValue minOrderValue maxDiscount startDate endDate usageLimit usedCount';
+// Không trả usageLimit/usedCount: số lượt còn lại là số liệu nội bộ của cửa hàng.
+const PUBLIC_FIELDS = 'code description discountType discountValue minOrderValue maxDiscount startDate endDate perUserLimit';
 
-// Trang voucher công khai chỉ hiện voucher đang dùng được: đang bật, trong thời hạn, còn lượt.
-export function listVouchers(now = new Date()) {
-  return Voucher.find({
+// Trang voucher chỉ hiện voucher công khai đang dùng được: đang bật, trong thời hạn, còn lượt.
+// Mã (code) chỉ trả cho người đã đăng nhập (userId); khách vãng lai chỉ thấy ưu đãi, phải đăng nhập để lấy mã.
+// Người đã đăng nhập không thấy mã mình đã dùng hết số lần cho phép (perUserLimit, đếm đơn chưa hủy như lúc đặt đơn).
+export async function listVouchers({ userId = null, now = new Date() } = {}) {
+  const vouchers = await Voucher.find({
     isActive: true,
+    isPublic: { $ne: false },
     startDate: { $lte: now },
     endDate: { $gte: now },
     $or: [{ usageLimit: { $exists: false } }, { usageLimit: null }, { $expr: { $lt: ['$usedCount', '$usageLimit'] } }]
@@ -16,23 +22,24 @@ export function listVouchers(now = new Date()) {
     .select(PUBLIC_FIELDS)
     .sort({ endDate: 1 })
     .lean();
+  if (!userId) return vouchers.map(({ code, ...rest }) => rest);
+
+  const limited = vouchers.filter((voucher) => voucher.perUserLimit).map((voucher) => voucher._id);
+  if (!limited.length) return vouchers;
+  const usage = await Order.aggregate([
+    { $match: { user: new mongoose.Types.ObjectId(String(userId)), voucher: { $in: limited }, status: { $ne: 'cancelled' } } },
+    { $group: { _id: '$voucher', count: { $sum: 1 } } }
+  ]);
+  const usedBy = new Map(usage.map(({ _id, count }) => [String(_id), count]));
+  return vouchers.filter((voucher) => !voucher.perUserLimit || (usedBy.get(String(voucher._id)) || 0) < voucher.perUserLimit);
 }
 
-// Kiểm tra voucher cho giỏ hiện tại bằng đúng luật tạo đơn, trả số tiền dự kiến.
+// Kiểm tra voucher cho giỏ hiện tại bằng đúng luật tạo đơn (cùng hàm), trả số tiền dự kiến.
 export async function quoteVoucher(userId, code) {
-  const normalized = typeof code === 'string' ? code.trim().toUpperCase() : '';
-  if (!normalized) throw new ApiError(400, 'Vui lòng nhập mã giảm giá');
-
-  const cart = await Cart.findOne({ user: userId }).populate({ path: 'items.product', select: 'price isActive' }).lean();
-  const lines = (cart?.items || []).filter((item) => item.product?.isActive);
-  if (!lines.length) throw new ApiError(400, 'Giỏ hàng không có sản phẩm');
-  const subtotal = lines.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-
-  const voucher = await Voucher.findOne({ code: normalized, isActive: true }).lean();
-  if (voucher && subtotal < (voucher.minOrderValue || 0)) {
-    throw new ApiError(400, `Đơn tối thiểu để dùng mã này là ${voucher.minOrderValue.toLocaleString('vi-VN')}đ`);
-  }
-  assertVoucherUsable(voucher, subtotal);
+  const cart = await Cart.findOne({ user: userId }).lean();
+  const lines = await buildOrderLines(cart?.items);
+  const subtotal = lines.reduce((sum, item) => sum + item.subtotal, 0);
+  const voucher = await resolveVoucher(code, userId, subtotal);
 
   return {
     voucher: { code: voucher.code, description: voucher.description, discountType: voucher.discountType, discountValue: voucher.discountValue, minOrderValue: voucher.minOrderValue, maxDiscount: voucher.maxDiscount },

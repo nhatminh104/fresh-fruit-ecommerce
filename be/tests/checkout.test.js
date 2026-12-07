@@ -201,11 +201,19 @@ test('trang voucher công khai chỉ hiện voucher đang dùng được', async
     voucherData({ code: 'HETHAN', startDate: new Date(Date.now() - 3 * day), endDate: new Date(Date.now() - day) }),
     voucherData({ code: 'CHUABATDAU', startDate: new Date(Date.now() + day), endDate: new Date(Date.now() + 2 * day) }),
     voucherData({ code: 'HETLUOT', usageLimit: 5, usedCount: 5 }),
-    voucherData({ code: 'DATAT', isActive: false })
+    voucherData({ code: 'DATAT', isActive: false }),
+    voucherData({ code: 'MARIENG', isPublic: false })
   ]);
-  const res = await api.request('GET', '/vouchers');
+  const res = await as(customer).get('/vouchers');
   assert.equal(res.status, 200);
   assert.deepEqual(res.body.data.map((voucher) => voucher.code).sort(), ['DANGDUNG', 'KHONGGIOIHAN']);
+  assert.ok(res.body.data.every((voucher) => !('usedCount' in voucher) && !('usageLimit' in voucher)), 'không lộ số lượt nội bộ');
+
+  // Khách vãng lai thấy ưu đãi nhưng không thấy mã.
+  const guest = await api.request('GET', '/vouchers');
+  assert.equal(guest.status, 200);
+  assert.equal(guest.body.data.length, 2);
+  assert.ok(guest.body.data.every((voucher) => !voucher.code));
 });
 
 test('kiểm tra voucher cho giỏ dùng đúng luật tạo đơn và làm tròn tiền giảm', async () => {

@@ -87,7 +87,7 @@ export default function Orders() {
 
 
   const requestStatusChange = (order, status) => {
-    const label = nextOrderActions(order.status).find((action) => action.status === status)?.label || status;
+    const label = nextOrderActions(order).find((action) => action.status === status)?.label || status;
     setPendingStatus({ order, status, label });
   };
 
@@ -243,7 +243,7 @@ export default function Orders() {
                           >
                             <Eye size={15} aria-hidden="true" />
                           </Link>
-                          {nextOrderActions(order.status).map(({ status, label, style }) => (
+                          {nextOrderActions(order).map(({ status, label, style }) => (
                             <Button
                               key={status}
                               type="button"

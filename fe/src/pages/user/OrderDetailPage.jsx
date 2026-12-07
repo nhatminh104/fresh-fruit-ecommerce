@@ -17,10 +17,11 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
 import { ORDER_STATUS_OPTIONS, PAYMENT_METHOD, paymentStatusLabel } from '../../constants/orderStatus';
+import { awaitingPrepayment } from '../../constants/businessRules';
+import { CANCELLABLE_STATUSES, UNPAID_ORDER_TTL_MINUTES } from '../../constants/businessRules';
 import { formatDateTime } from '../../utils/formatDate';
 
-const CANCELLABLE = ['pending', 'confirmed'];
-// Các bước của luồng đơn bình thường (không gồm "Đã hủy"), theo thứ tự Order.allowedTransitions.
+// Các bước của luồng đơn bình thường (không gồm "Đã hủy"), theo thứ tự ORDER_STATUS_TRANSITIONS.
 const STEPS = ORDER_STATUS_OPTIONS.filter(({ value }) => value !== 'cancelled');
 
 function StatusProgress({ status }) {
@@ -147,11 +148,9 @@ export default function OrderDetailPage() {
     );
 
   const address = order.shippingAddress || {};
-  const canCancel = CANCELLABLE.includes(order.status) && order.paymentStatus !== 'paid';
-  const canPay =
-    order.paymentMethod === 'mock' &&
-    ['pending', 'failed'].includes(order.paymentStatus) &&
-    !['cancelled', 'delivered'].includes(order.status);
+  const canCancel = CANCELLABLE_STATUSES.includes(order.status) && order.paymentStatus !== 'paid';
+  // Thanh toán online (demo) chỉ khi đơn còn chờ xác nhận (backend chặn các trạng thái khác).
+  const canPay = awaitingPrepayment(order) && order.status === 'pending';
 
   const actions = (canPay || canCancel) && (
     <div className="flex flex-wrap items-center gap-2">
@@ -161,6 +160,7 @@ export default function OrderDetailPage() {
           {order.paymentStatus === 'failed' || searchParams.get('payment') === 'failed' ? 'Thanh toán lại' : 'Thanh toán ngay'}
         </Button>
       )}
+      {canPay && <span className="text-xs text-ink-muted">Đơn tự hủy sau {UNPAID_ORDER_TTL_MINUTES} phút nếu chưa thanh toán.</span>}
       {canCancel && (
         <Button variant="danger" size="sm" onClick={() => setConfirmCancel(true)} loading={cancelling}>
           <Ban size={14} aria-hidden="true" /> Hủy đơn

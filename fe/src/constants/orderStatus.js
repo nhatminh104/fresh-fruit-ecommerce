@@ -1,14 +1,6 @@
 // Nhãn và quy tắc của Đơn hàng / Thanh toán: nguồn duy nhất cho trang khách, trang admin và biểu đồ.
 // Chữ theo GLOSSARY.md.
-
-// Phải khớp Order.allowedTransitions trong be/src/modules/orders/order.model.js
-export const ORDER_STATUS_TRANSITIONS = {
-  pending: ['confirmed', 'cancelled'],
-  confirmed: ['shipping', 'cancelled'],
-  shipping: ['delivered'],
-  delivered: [],
-  cancelled: [],
-};
+import { ORDER_STATUS_TRANSITIONS, awaitingPrepayment } from './businessRules';
 
 export const ORDER_STATUS_OPTIONS = [
   { value: 'pending', label: 'Chờ xác nhận' },
@@ -26,8 +18,11 @@ const ORDER_ACTIONS = {
   delivered: { label: 'Đã giao', style: 'secondary' },
   cancelled: { label: 'Hủy đơn', style: 'danger' },
 };
-export const nextOrderActions = (status) =>
-  (ORDER_STATUS_TRANSITIONS[status] || []).map((to) => ({ status: to, ...ORDER_ACTIONS[to] }));
+// Đơn trả trước chưa trả tiền (awaitingPrepayment, luật dùng chung với backend): cửa hàng chỉ được hủy.
+export const nextOrderActions = (order) =>
+  (ORDER_STATUS_TRANSITIONS[order?.status] || [])
+    .filter((to) => to === 'cancelled' || !awaitingPrepayment(order))
+    .map((to) => ({ status: to, ...ORDER_ACTIONS[to] }));
 
 export const PAYMENT_STATUS_OPTIONS = [
   { value: 'pending', label: 'Chưa thanh toán', tone: 'warning' },

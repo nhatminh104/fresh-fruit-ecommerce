@@ -26,3 +26,6 @@ e2e-output/
 
 # Bản sao database + ảnh để chuyển sang máy khác (có tài khoản, đơn hàng): gửi riêng, không commit
 db-snapshot/
+
+# Hướng dẫn deploy nội bộ (thông tin hạ tầng), chỉ giữ ở máy
+docs/deploy.md

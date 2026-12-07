@@ -87,7 +87,7 @@ function Field({ field, value, onChange }) {
         value={value ?? ''}
         onChange={update}
         placeholder={field.placeholder}
-        {...(field.type === 'number' ? { min: 0, step: 'any' } : {})}
+        {...(field.type === 'number' ? { min: 0, step: field.step ?? 'any' } : {})}
       />
       <Help text={field.helpText} />
     </div>

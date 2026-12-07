@@ -7,7 +7,12 @@ import Cart from '../carts/cart.model.js';
 import Payment from '../payments/payment.model.js';
 import Address from '../addresses/address.model.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { assertVoucherUsable, priceOrder } from './pricing.js';
+import { priceOrder } from './pricing.js';
+import { buildOrderLines, resolveVoucher } from './checkout.rules.js';
+import { inTransaction } from '../../utils/transaction.js';
+import { CANCELLABLE_STATUSES, PREPAID_METHODS, UNPAID_ORDER_TTL_MINUTES } from '../../config/businessRules.js';
+
+const UNPAID_ORDER_TTL_MS = UNPAID_ORDER_TTL_MINUTES * 60 * 1000;
 
 const addressFields = ['recipientName', 'phone', 'province', 'district', 'ward', 'streetAddress'];
 
@@ -81,14 +86,8 @@ export async function createOrder(input) {
     const existing = await Order.findOne({ user: input.user, idempotencyKey }).lean();
     if (existing) return existing;
   }
-
-  const session = await mongoose.startSession();
   try {
-    let result;
-    await session.withTransaction(async () => {
-      result = await placeOrder(input, idempotencyKey, session);
-    });
-    return result;
+    return await inTransaction((session) => placeOrder(input, idempotencyKey, session));
   } catch (error) {
     // Request trùng idempotency key chạy song song: request thua gặp duplicate key hoặc giỏ đã bị
     // request thắng xóa. Nếu đơn của key này đã tồn tại thì trả đơn đó.
@@ -97,8 +96,6 @@ export async function createOrder(input) {
       if (duplicate) return duplicate;
     }
     throw error;
-  } finally {
-    await session.endSession();
   }
 }
 
@@ -109,38 +106,10 @@ async function placeOrder(input, idempotencyKey, session) {
 
   const shippingAddress = await snapshotAddress(user, addressId, session);
   const cart = await Cart.findOne({ user }).session(session).lean();
-  if (!cart?.items?.length) throw new ApiError(400, 'Giỏ hàng không có sản phẩm');
-  const requested = new Map(cart.items.map((item) => [String(item.product), item.quantity]));
-
-  const products = await Product.find({ _id: { $in: [...requested.keys()] }, isActive: true }).session(session).lean();
-
-  if (products.length !== requested.size) {
-    throw new ApiError(400, 'Một hoặc nhiều sản phẩm không còn kinh doanh');
-  }
-
-  const orderItems = products.map((product) => {
-    const quantity = requested.get(String(product._id));
-    if (quantity > product.stock) {
-      throw new ApiError(409, `Sản phẩm ${product.name} không đủ tồn kho`);
-    }
-    return {
-      product: product._id,
-      productName: product.name,
-      image: product.images?.[0],
-      unit: product.unit,
-      price: product.price,
-      quantity,
-      subtotal: product.price * quantity
-    };
-  });
-
+  const orderItems = await buildOrderLines(cart?.items, session);
   const subtotal = orderItems.reduce((sum, item) => sum + item.subtotal, 0);
 
-  let voucher;
-  if (voucherCode) {
-    voucher = await Voucher.findOne({ code: String(voucherCode).trim().toUpperCase(), isActive: true }).session(session);
-    assertVoucherUsable(voucher, subtotal);
-  }
+  const voucher = voucherCode ? await resolveVoucher(voucherCode, user, subtotal, session) : undefined;
   const { discountAmount, shippingFee, totalAmount } = priceOrder(subtotal, voucher);
 
   await reserveStock(orderItems, session);
@@ -174,63 +143,82 @@ async function placeOrder(input, idempotencyKey, session) {
   return createdOrder;
 }
 
-export async function cancelOrder({ userId, orderId }) {
+// Hủy đơn trong một transaction: đổi trạng thái có điều kiện (compare-and-swap), hoàn Tồn kho và lượt Voucher
+// đúng một lần, hoàn tiền giả lập nếu đơn đã thanh toán. requireUnpaid: chỉ hủy đơn chưa thanh toán.
+async function cancelInTransaction({ orderId, userId, requireUnpaid }) {
   if (!mongoose.isValidObjectId(orderId)) throw new ApiError(400, 'Mã đơn hàng không hợp lệ');
+  return inTransaction(async (session) => {
+    const existing = await Order.findById(orderId).session(session);
+    if (!existing) throw new ApiError(404, 'Không tìm thấy đơn hàng');
+    if (userId && String(existing.user) !== String(userId)) {
+      throw new ApiError(403, 'Bạn không có quyền hủy đơn hàng này');
+    }
+    if (existing.status === 'cancelled') {
+      throw new ApiError(400, 'Đơn hàng đã được hủy trước đó');
+    }
+    if (!CANCELLABLE_STATUSES.includes(existing.status)) {
+      throw new ApiError(400, 'Đơn hàng ở trạng thái hiện tại không thể hủy');
+    }
+    if (requireUnpaid && existing.paymentStatus === 'paid') {
+      throw new ApiError(400, 'Đơn hàng đã thanh toán, vui lòng liên hệ cửa hàng để hủy');
+    }
 
-  const session = await mongoose.startSession();
-  try {
-    let result;
-    await session.withTransaction(async () => {
-      const existing = await Order.findById(orderId).session(session);
-      if (!existing) throw new ApiError(404, 'Không tìm thấy đơn hàng');
-      if (userId && String(existing.user) !== String(userId)) {
-        throw new ApiError(403, 'Bạn không có quyền hủy đơn hàng này');
-      }
-      if (existing.status === 'cancelled') {
-        throw new ApiError(400, 'Đơn hàng đã được hủy trước đó');
-      }
-      if (!['pending', 'confirmed'].includes(existing.status)) {
-        throw new ApiError(400, 'Đơn hàng ở trạng thái hiện tại không thể hủy');
-      }
-      // Khách chỉ hủy được đơn chưa thanh toán; đơn đã thanh toán chỉ admin hủy (GLOSSARY: Hủy đơn).
-      const byCustomer = Boolean(userId);
-      if (byCustomer && existing.paymentStatus === 'paid') {
-        throw new ApiError(400, 'Đơn hàng đã thanh toán, vui lòng liên hệ cửa hàng để hủy');
-      }
+    const order = await Order.findOneAndUpdate(
+      { _id: orderId, status: { $in: CANCELLABLE_STATUSES }, ...(requireUnpaid ? { paymentStatus: { $ne: 'paid' } } : {}) },
+      {
+        $set: {
+          status: 'cancelled',
+          cancelledAt: new Date(),
+          // Đơn chưa thanh toán giữ nguyên trạng thái thanh toán: hủy không phải là thanh toán thất bại.
+          ...(existing.paymentStatus === 'paid' ? { paymentStatus: 'refunded' } : {})
+        }
+      },
+      { session, new: true }
+    );
+    if (!order) {
+      throw new ApiError(409, 'Đơn hàng vừa thay đổi trạng thái, vui lòng tải lại');
+    }
 
-      const order = await Order.findOneAndUpdate(
-        { _id: orderId, status: { $in: ['pending', 'confirmed'] }, ...(byCustomer ? { paymentStatus: { $ne: 'paid' } } : {}) },
-        {
-          $set: {
-            status: 'cancelled',
-            cancelledAt: new Date(),
-            stockRestoredAt: new Date(),
-            // Đơn chưa thanh toán giữ nguyên trạng thái thanh toán: hủy không phải là thanh toán thất bại.
-            ...(existing.paymentStatus === 'paid' ? { paymentStatus: 'refunded' } : {})
-          }
-        },
-        { session, new: true }
+    await releaseStock(order.items, session);
+    if (order.voucher) {
+      await Voucher.updateOne({ _id: order.voucher, usedCount: { $gt: 0 } }, { $inc: { usedCount: -1 } }, { session });
+    }
+    if (order.paymentStatus === 'refunded') {
+      // Hoàn tiền giả lập (mock): hoàn đủ số đã trả, ghi lại thời điểm.
+      await Payment.updateOne(
+        { order: order._id },
+        [{ $set: { status: 'refunded', refundedAt: order.cancelledAt, refundedAmount: '$amount' } }],
+        { session }
       );
-      if (!order) {
-        throw new ApiError(409, 'Đơn hàng vừa thay đổi trạng thái, vui lòng tải lại');
-      }
+    }
+    return order;
+  });
+}
 
-      await releaseStock(order.items, session);
-      if (order.voucher) {
-        await Voucher.updateOne({ _id: order.voucher, usedCount: { $gt: 0 } }, { $inc: { usedCount: -1 } }, { session });
-      }
-      if (order.paymentStatus === 'refunded') {
-        // Hoàn tiền giả lập (mock): hoàn đủ số đã trả, ghi lại thời điểm.
-        await Payment.updateOne(
-          { order: order._id },
-          [{ $set: { status: 'refunded', refundedAt: order.cancelledAt, refundedAmount: '$amount' } }],
-          { session }
-        );
-      }
-      result = order;
-    });
-    return result;
-  } finally {
-    await session.endSession();
+// Khách hủy đơn của mình (chỉ đơn chưa thanh toán) hoặc Admin hủy bất kỳ đơn còn hủy được
+// (đơn đã thanh toán chuyển sang hoàn tiền). GLOSSARY: Hủy đơn.
+export function cancelOrder({ userId, orderId }) {
+  return cancelInTransaction({ orderId, userId, requireUnpaid: Boolean(userId) });
+}
+
+// Hủy các đơn trả trước (Thanh toán mock) quá hạn mà chưa thanh toán, ở mọi trạng thái còn hủy được
+// (kể cả đơn cũ đã lỡ được xác nhận khi chưa trả tiền). server.js gọi định kỳ; trả số đơn đã hủy.
+export async function expireUnpaidOrders(now = new Date()) {
+  const stale = await Order.find({
+    paymentMethod: { $in: PREPAID_METHODS },
+    paymentStatus: { $ne: 'paid' },
+    status: { $in: CANCELLABLE_STATUSES },
+    createdAt: { $lt: new Date(now.getTime() - UNPAID_ORDER_TTL_MS) }
+  }).select('_id').lean();
+  let cancelled = 0;
+  for (const { _id } of stale) {
+    try {
+      await cancelInTransaction({ orderId: String(_id), requireUnpaid: true });
+      cancelled += 1;
+    } catch (error) {
+      // Lỗi nghiệp vụ (đơn vừa được thanh toán/đổi trạng thái giữa chừng) là bình thường; lỗi khác thì ghi log.
+      if (!(error instanceof ApiError)) console.error(`Tự hủy đơn ${_id} thất bại:`, error);
+    }
   }
+  return cancelled;
 }

@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { voucherAmount } from '../../utils/discount';
 import { useToast } from '../../contexts/ToastContext';
+import LoginForCode from './LoginForCode';
 
 // Thẻ voucher kiểu phiếu giảm giá: khối màu bên trái ghi mức Giảm giá voucher,
 // bên phải là mã, điều kiện, hạn dùng và nút sao chép; ngăn cách bằng đường cắt nét đứt.
+// Khách vãng lai không có mã (API ẩn): hiện nút đăng nhập để lấy mã.
 export default function VoucherCard({ voucher }) {
   const [copied, setCopied] = useState(false);
   const toast = useToast();
@@ -36,7 +38,7 @@ export default function VoucherCard({ voucher }) {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col p-4">
-        <p className="truncate font-display text-lg font-bold tracking-wider text-brand-700">{voucher.code}</p>
+        <p className="truncate font-display text-lg font-bold tracking-wider text-brand-700">{voucher.code || '••••••'}</p>
         <p className="mt-1 line-clamp-2 text-sm text-ink-muted">{voucher.description || `${amount} cho đơn hàng`}</p>
         <p className="mt-2 text-xs text-ink">
           Đơn từ <strong>{formatCurrency(voucher.minOrderValue || 0)}</strong>
@@ -48,6 +50,9 @@ export default function VoucherCard({ voucher }) {
               HSD {new Date(voucher.endDate).toLocaleDateString('vi-VN')}
             </span>
           )}
+          {!voucher.code ? (
+            <LoginForCode className="ml-auto" />
+          ) : (
           <button
             type="button"
             onClick={copyCode}
@@ -61,6 +66,7 @@ export default function VoucherCard({ voucher }) {
             {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
             {copied ? 'Đã chép' : 'Sao chép'}
           </button>
+          )}
         </div>
       </div>
     </article>

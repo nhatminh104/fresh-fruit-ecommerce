@@ -11,19 +11,20 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 - Đăng ký, đăng nhập, đăng xuất; khôi phục mật khẩu; phiên lưu trong `sessionStorage` (đóng tab là hết phiên, tự logout sau 30 phút không thao tác).
 - Duyệt danh mục, tìm kiếm, lọc giá/danh mục, sắp xếp, phân trang sản phẩm.
 - Chi tiết sản phẩm: ảnh, giá, tồn kho, đánh giá, sản phẩm tương tự, yêu thích.
-- Giỏ hàng đồng bộ server: thêm/sửa số lượng/xóa/tải lại đúng tồn kho.
-- Checkout: chọn địa chỉ có sẵn hoặc thêm mới, áp dụng/gỡ voucher (kiểm tra hạn dùng, đơn tối thiểu, lượt sử dụng), ghi chú, idempotency key chống tạo đơn trùng.
-- Thanh toán: **COD** (trả khi nhận hàng) và **mock online** (demo, tự xác nhận đơn). Nếu bước thanh toán mock bị gián đoạn (mất kết nối), đơn vẫn được tạo và trang chi tiết đơn có nút **Thanh toán lại**. Hủy đơn chưa thanh toán giữ trạng thái "chưa thanh toán", không ghi "thất bại".
+- Giỏ hàng đồng bộ server: thêm/sửa số lượng/xóa/tải lại đúng tồn kho; tối đa 50 mỗi sản phẩm trong một đơn; dòng có sản phẩm ngừng bán (kể cả do danh mục bị ẩn) được đánh dấu và chặn thanh toán.
+- Checkout: chọn địa chỉ có sẵn hoặc thêm mới, áp dụng/gỡ voucher (kiểm tra hạn dùng, đơn tối thiểu, lượt sử dụng chung và số lần mỗi khách nếu voucher có đặt), ghi chú, idempotency key chống tạo đơn trùng.
+- Voucher: trang voucher hiện ưu đãi công khai; chỉ người đã đăng nhập mới thấy mã (khách vãng lai có nút "Đăng nhập để lấy mã"), mã đã dùng hết số lần cho phép không còn hiện.
+- Thanh toán: **COD** (trả khi nhận hàng) và **mock online** (demo, tự xác nhận đơn; chỉ trả được khi đơn còn chờ xác nhận, quá 30 phút chưa trả thì đơn tự hủy và hoàn kho, trả lượt voucher). Nếu bước thanh toán mock bị gián đoạn (mất kết nối), đơn vẫn được tạo và trang chi tiết đơn có nút **Thanh toán lại**. Hủy đơn chưa thanh toán giữ trạng thái "chưa thanh toán", không ghi "thất bại".
 - Đơn hàng: danh sách, chi tiết, tiến trình trạng thái, hủy đơn khi còn `pending`/`confirmed` và chưa thanh toán.
 - Wishlist, đánh giá sản phẩm (chỉ sau khi nhận hàng, chờ admin duyệt), quản lý địa chỉ và hồ sơ.
 
 ## Chức năng Admin
 
 - Dashboard: KPI doanh thu/đơn/khách hàng/sản phẩm đang bán, biểu đồ doanh thu 6 tháng, đơn theo trạng thái, cơ cấu thanh toán, top sản phẩm bán chạy, đánh giá mới nhất (duyệt nhanh), đơn gần đây, số đơn chờ xác nhận và sản phẩm sắp hết hàng — tất cả aggregate từ MongoDB.
-- Sản phẩm & danh mục: tìm kiếm, lọc, phân trang, thêm/sửa/ẩn-hiện.
-- Đơn hàng: tìm kiếm, lọc trạng thái/thanh toán, chuyển trạng thái theo quy tắc (`pending→confirmed→shipping→delivered`, hủy hoàn stock + voucher).
+- Sản phẩm & danh mục: tìm kiếm, lọc, phân trang, thêm/sửa/ẩn-hiện. Giá là số nguyên VND, giá gốc không thấp hơn giá bán; ẩn danh mục là ngừng bán mọi sản phẩm trong đó.
+- Đơn hàng: tìm kiếm, lọc trạng thái/thanh toán, chuyển trạng thái theo quy tắc (`pending→confirmed→shipping→delivered`, hủy hoàn stock + voucher); đơn Thanh toán mock chưa trả tiền chỉ được hủy, chưa xác nhận/giao được. Doanh thu chỉ tính đơn đã thanh toán, chưa hủy.
 - Người dùng: tìm kiếm, lọc vai trò/trạng thái, khóa-mở khóa, đổi vai trò, đặt mật khẩu tạm cho khách quên mật khẩu (chưa có email); backend chặn tự hạ quyền và bảo vệ admin cuối cùng.
-- Voucher: CRUD, bật/tắt, theo dõi `usedCount`; admin vẫn xem được voucher hết hạn/đã tắt.
+- Voucher: CRUD, bật/tắt, theo dõi `usedCount`; giới hạn lượt chung và số lần mỗi khách (tùy chọn, để trống = không giới hạn); mã riêng (không hiện ở trang voucher, ai biết mã vẫn dùng được); admin vẫn xem được voucher hết hạn/đã tắt.
 - Đánh giá: kiểm duyệt, xóa; Tồn kho: xem, nhập/xuất (cộng/trừ, không ghi đè) và ngưỡng sắp hết hàng.
 
 ## Công nghệ
@@ -52,7 +53,6 @@ Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập 
 │   └── src/{pages,components,services,contexts,hooks,routes,layouts,constants,utils}
 ├── scripts/e2e-browser.mjs # kiểm thử e2e trên Chrome headless (DB fresh-fruit-e2e-test)
 ├── docs/adr/              # quyết định kiến trúc (tồn kho, replica set)
-├── docs/deploy.md         # deploy miễn phí: Vercel + Render + MongoDB Atlas
 ├── render.yaml            # Render Blueprint cho backend
 ├── GLOSSARY.md            # thuật ngữ nghiệp vụ
 ├── .github/workflows/ci.yml
@@ -87,6 +87,8 @@ Sau đó đăng nhập `/admin-login` để nhập danh mục, sản phẩm (t�
 
 Nâng cấp từ phiên bản lưu ảnh trong `be/uploads/`: chạy một lần `npm run images:to-db` để chuyển ảnh vào database (ảnh đã có thì bỏ qua, không xóa file cũ).
 
+Nâng cấp từ phiên bản cho phép giá lẻ: `npm run migrate:prices` liệt kê sản phẩm có giá không nguyên (chỉ đọc); `npm run migrate:prices -- --apply` làm tròn các giá đó về số nguyên. Script chỉ làm tròn, không xóa dữ liệu; sản phẩm có giá gốc thấp hơn giá bán được liệt kê để admin tự sửa. Chưa chạy thì form sửa sản phẩm có giá lẻ sẽ báo lỗi giá phải là số nguyên.
+
 ### Chuyển dữ liệu sang máy khác
 
 Không cần MongoDB Database Tools. Một file chứa toàn bộ database, gồm cả ảnh, trừ phiên đăng nhập.
@@ -118,7 +120,7 @@ mongorestore --uri "<MONGODB_URI>" --archive=backup/fresh-fruit.archive --gzip -
 
 ## Deploy
 
-Miễn phí với Vercel (FE), Render (BE) và MongoDB Atlas (DB); merge vào `main` là tự deploy. Hướng dẫn từng bước: [docs/deploy.md](docs/deploy.md).
+Miễn phí với Vercel (FE), Render (BE) và MongoDB Atlas (DB); merge vào `main` là tự deploy. Hướng dẫn từng bước nằm trong `docs/deploy.md`, chỉ giữ ở máy (không đưa lên git), hỏi thành viên phụ trách deploy.
 
 ### MongoDB replica set
 
@@ -151,9 +153,9 @@ npm --prefix be run migrate:inventory -- --apply   # chuyển ngưỡng sang Pro
 ## Kiểm thử
 
 ```bash
-npm --prefix be test        # backend: node:test (~110 test — auth, giỏ hàng, checkout, đơn, voucher, payment, admin, phân quyền, bảo mật HTTP)
+npm --prefix be test        # backend: node:test (~195 test — auth, giỏ hàng, checkout, đơn, voucher, payment, admin, phân quyền, bảo mật HTTP)
 npm --prefix be run check   # syntax check toàn bộ backend
-npm --prefix fe test        # frontend: vitest (giỏ hàng, giảm giá, biểu đồ, lọc/phân trang, nhãn trạng thái)
+npm --prefix fe test        # frontend: vitest (giỏ hàng, giảm giá, biểu đồ, lọc/phân trang, nhãn trạng thái, luật dùng chung với backend, component giỏ hàng/voucher, form sản phẩm và nút trạng thái đơn admin)
 npm --prefix fe run lint    # eslint
 npm --prefix fe run build   # production build
 ```
@@ -175,7 +177,7 @@ npm run test:e2e
 ## Thanh toán
 
 - **COD**: đơn ở `pending`, admin chuyển `confirmed → shipping → delivered`; khi giao admin đánh dấu đã thanh toán (tự tạo/cập nhật bản ghi Payment).
-- **Mock**: mô phỏng cổng online — `POST /api/payments` với `method: 'mock'` trả `paid` ngay và xác nhận đơn. **Không phải tích hợp cổng thật.**
+- **Mock**: mô phỏng cổng online — `POST /api/payments` với `method: 'mock'` trả `paid` ngay và xác nhận đơn, chỉ khi đơn còn `pending`. Đơn mock chưa trả tiền: admin chỉ hủy được, không xác nhận/giao; quá 30 phút thì backend tự hủy (quét mỗi 5 phút). **Không phải tích hợp cổng thật.**
 
 ## Tài khoản & phân quyền
 

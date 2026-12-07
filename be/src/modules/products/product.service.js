@@ -3,6 +3,7 @@ import Category from '../categories/category.model.js';
 import Review from '../reviews/review.model.js';
 import mongoose from 'mongoose';
 import { ApiError } from '../../utils/ApiError.js';
+import { sellableFilter } from './sellable.js';
 // Query lặp key (?a=1&a=2) thành mảng; chỉ nhận giá trị chuỗi.
 const text = (value) => (typeof value === 'string' ? value.trim() : undefined);
 
@@ -40,7 +41,9 @@ export async function listProducts(query = {}) {
   if (min !== undefined || max !== undefined) { filter.price = {}; if (min !== undefined) filter.price.$gte = min; if (max !== undefined) filter.price.$lte = max; }
   if (featured === 'true') filter.isFeatured = true;
   const sortMap = { newest: { createdAt: -1 }, price_asc: { price: 1, createdAt: -1 }, price_desc: { price: -1, createdAt: -1 }, popular: { soldCount: -1, createdAt: -1 } };
+  // Không lọc theo một danh mục cụ thể: chỉ lấy sản phẩm thuộc danh mục đang bật.
+  if (!filter.category) Object.assign(filter, await sellableFilter());
   const [items, total] = await Promise.all([Product.find(filter).populate('category', 'name slug').sort(sortMap[sort] || sortMap.newest).skip((page - 1) * limit).limit(limit).lean(), Product.countDocuments(filter)]);
   return { items: await withRatings(items), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 }
-export async function findProduct(identifier) { const filter = { isActive: true }; if (mongoose.isValidObjectId(identifier)) filter._id = identifier; else filter.slug = String(identifier).toLowerCase(); const product = await Product.findOne(filter).populate('category', 'name slug').lean(); return product ? (await withRatings([product]))[0] : null; }
+export async function findProduct(identifier) { const filter = await sellableFilter(); if (mongoose.isValidObjectId(identifier)) filter._id = identifier; else filter.slug = String(identifier).toLowerCase(); const product = await Product.findOne(filter).populate('category', 'name slug').lean(); return product ? (await withRatings([product]))[0] : null; }

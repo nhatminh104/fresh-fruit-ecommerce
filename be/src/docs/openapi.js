@@ -22,7 +22,7 @@ const productBody = {
   type: 'object',
   properties: {
     name: { type: 'string' }, slug: { type: 'string', example: 'tao-envy' }, description: { type: 'string' },
-    category: { type: 'string', description: 'ObjectId danh mục' }, price: { type: 'number' }, originalPrice: { type: 'number', nullable: true },
+    category: { type: 'string', description: 'ObjectId danh mục' }, price: { type: 'integer', description: 'VND, số nguyên' }, originalPrice: { type: 'integer', nullable: true, description: 'Giá trước giảm, không thấp hơn price' },
     unit: { type: 'string', example: 'kg' }, origin: { type: 'string', example: 'New Zealand' }, images: { type: 'array', items: { type: 'string' } },
     stock: { type: 'integer', description: 'Chỉ nhận khi tạo; sau đó dùng /admin/inventory' }, lowStockAt: { type: 'integer', example: 5 },
     isFeatured: { type: 'boolean' }, isActive: { type: 'boolean' }
@@ -33,8 +33,8 @@ const voucherBody = {
   type: 'object',
   properties: {
     code: { type: 'string', example: 'TET2026' }, description: { type: 'string' }, discountType: { type: 'string', enum: ['percent', 'fixed'] },
-    discountValue: { type: 'number' }, minOrderValue: { type: 'number' }, maxDiscount: { type: 'number', nullable: true },
-    startDate: { type: 'string', format: 'date-time' }, endDate: { type: 'string', format: 'date-time' }, usageLimit: { type: 'integer', nullable: true }, isActive: { type: 'boolean' }
+    discountValue: { type: 'number', description: 'percent: 0–100; fixed: số nguyên VND, không lớn hơn minOrderValue' }, minOrderValue: { type: 'integer' }, maxDiscount: { type: 'integer', nullable: true },
+    startDate: { type: 'string', format: 'date-time' }, endDate: { type: 'string', format: 'date-time' }, usageLimit: { type: 'integer', nullable: true, description: 'Tổng lượt cho cả cửa hàng; trống = không giới hạn' }, perUserLimit: { type: 'integer', nullable: true, description: 'Số đơn chưa hủy tối đa mỗi khách dùng mã; trống = không giới hạn theo khách' }, isPublic: { type: 'boolean', description: 'false = mã riêng, không hiện ở trang voucher' }, isActive: { type: 'boolean' }
   }
 };
 const addressBody = {
@@ -137,12 +137,12 @@ export const openapiSpec = {
     '/categories': { get: op('Sản phẩm & Danh mục', 'Danh sách danh mục') },
 
     '/carts': {
-      get: op('Giỏ hàng', 'Xem giỏ hàng', { secured: true }),
+      get: op('Giỏ hàng', 'Xem giỏ hàng', { secured: true, description: 'items[].product.sellable = false khi sản phẩm đã tắt hoặc thuộc danh mục đã ẩn (không đặt được).' }),
       delete: op('Giỏ hàng', 'Xóa toàn bộ giỏ', { secured: true })
     },
     '/carts/items': {
-      post: op('Giỏ hàng', 'Thêm sản phẩm vào giỏ', { secured: true, status: 201, codes: [400, 404, 409], body: cartItemBody }),
-      patch: op('Giỏ hàng', 'Đổi số lượng', { secured: true, codes: [400, 404, 409], body: cartItemBody })
+      post: op('Giỏ hàng', 'Thêm sản phẩm vào giỏ', { secured: true, status: 201, codes: [400, 404, 409], description: 'Cộng dồn nếu đã có dòng; tổng mỗi sản phẩm không quá Tồn kho và không quá 50.', body: cartItemBody }),
+      patch: op('Giỏ hàng', 'Đổi số lượng', { secured: true, codes: [400, 404, 409], description: 'Số lượng không quá Tồn kho và không quá 50.', body: cartItemBody })
     },
     '/carts/items/{productId}': { delete: op('Giỏ hàng', 'Bỏ sản phẩm khỏi giỏ', { secured: true, params: [idParam('productId')] }) },
 
@@ -159,14 +159,15 @@ export const openapiSpec = {
     '/payments': {
       post: op('Đơn hàng & Thanh toán', 'Thanh toán đơn (mock = giả lập online, cod = khi nhận hàng)', {
         secured: true, status: 201, codes: [400, 404, 409, 429],
-        body: json({ type: 'object', required: ['orderId', 'method'], properties: { orderId: { type: 'string' }, method: { type: 'string', enum: ['cod', 'mock'] }, amount: { type: 'number' } } })
+        description: 'mock: chỉ khi đơn còn pending; trả paid ngay và chuyển đơn sang confirmed. Đơn mock chưa trả tiền quá 30 phút bị tự hủy.',
+        body: json({ type: 'object', required: ['orderId', 'method'], properties: { orderId: { type: 'string' }, method: { type: 'string', enum: ['cod', 'mock'] }, amount: { type: 'integer' } } })
       })
     },
 
-    '/vouchers': { get: op('Voucher', 'Voucher đang dùng được') },
-    '/vouchers/quote': { post: op('Voucher', 'Kiểm tra voucher cho giỏ hiện tại', { secured: true, codes: [400], body: json({ type: 'object', required: ['code'], properties: { code: { type: 'string' } } }, { code: 'GIAM50K' }) }) },
+    '/vouchers': { get: op('Voucher', 'Voucher công khai đang dùng được', { description: 'Không cần đăng nhập. Chỉ người đã đăng nhập mới nhận trường code (và không thấy mã đã dùng hết số lần perUserLimit); khách vãng lai chỉ thấy ưu đãi.' }) },
+    '/vouchers/quote': { post: op('Voucher', 'Kiểm tra voucher cho giỏ hiện tại', { secured: true, codes: [400, 409], description: 'Cùng luật với tạo đơn. 409 khi sản phẩm trong giỏ không đủ tồn kho.', body: json({ type: 'object', required: ['code'], properties: { code: { type: 'string' } } }, { code: 'GIAM50K' }) }) },
 
-    '/wishlists': { get: op('Wishlist', 'Danh sách yêu thích', { secured: true }) },
+    '/wishlists': { get: op('Wishlist', 'Danh sách yêu thích', { secured: true, description: 'Chỉ gồm sản phẩm đang bán (ẩn sản phẩm đã tắt hoặc thuộc danh mục đã ẩn).' }) },
     '/wishlists/items': { post: op('Wishlist', 'Thêm vào yêu thích', { secured: true, status: 201, codes: [400, 404], body: json({ type: 'object', required: ['product'], properties: { product: { type: 'string' } } }) }) },
     '/wishlists/items/{productId}': { delete: op('Wishlist', 'Bỏ yêu thích', { secured: true, params: [idParam('productId')] }) },
 
@@ -181,7 +182,7 @@ export const openapiSpec = {
       })
     },
 
-    '/admin/dashboard': { get: op('Admin', 'Số liệu tổng quan', { secured: true, description: 'Trả về: users, customers, products (đang bán), orders, pendingOrders, revenue (đơn đã giao hoặc đã thanh toán, trừ hủy/hoàn tiền), ordersByStatus, ordersByPayment, monthlyRevenue (6 tháng, theo giờ Việt Nam), dailyRevenue (từng ngày của tháng này), topProducts (5 sản phẩm, kèm image, price, unit, slug), totalSold (tổng số lượng đã bán của mọi sản phẩm — mẫu số cho % bán chạy), lowStockCount, lowStockProducts (tối đa 5 sản phẩm tồn thấp nhất: name, stock, lowStockAt, images), recentOrders, latestReviews (4 đánh giá mới nhất).' }) },
+    '/admin/dashboard': { get: op('Admin', 'Số liệu tổng quan', { secured: true, description: 'Trả về: users, customers, products (đang bán), orders, pendingOrders, revenue (đơn đã thanh toán, chưa hủy), ordersByStatus, ordersByPayment, monthlyRevenue (6 tháng, theo giờ Việt Nam), dailyRevenue (từng ngày của tháng này), topProducts (5 sản phẩm, kèm image, price, unit, slug), totalSold (tổng số lượng đã bán của mọi sản phẩm — mẫu số cho % bán chạy), lowStockCount, lowStockProducts (tối đa 5 sản phẩm tồn thấp nhất: name, stock, lowStockAt, images), recentOrders, latestReviews (4 đánh giá mới nhất).' }) },
     '/admin/counters': { get: op('Admin', 'Số đếm cho badge topbar/sidebar', { secured: true, description: 'Trả về: pendingOrders (đơn chờ xác nhận), lowStockCount (sản phẩm đang bán sắp hết hàng). Nhẹ hơn /admin/dashboard, gọi mỗi lần đổi trang.' }) },
     '/admin/products': {
       get: op('Admin', 'Danh sách sản phẩm (gồm cả ngừng bán)', { secured: true }),
@@ -239,7 +240,7 @@ export const openapiSpec = {
         body: { required: true, content: { 'image/jpeg': { schema: { type: 'string', format: 'binary' } }, 'image/png': { schema: { type: 'string', format: 'binary' } }, 'image/webp': { schema: { type: 'string', format: 'binary' } } } }
       })
     },
-    '/admin/inventory': { get: op('Admin', 'Tồn kho theo sản phẩm', { secured: true, description: 'Mỗi phần tử: product { _id, name, unit, isActive, images (ảnh đầu tiên) }, quantity, lowStockAt.' }) },
+    '/admin/inventory': { get: op('Admin', 'Tồn kho theo sản phẩm', { secured: true, description: 'Mỗi phần tử: product { _id, name, unit, isActive, images (ảnh đầu tiên) }, stock, lowStockAt.' }) },
     '/admin/inventory/{productId}': {
       patch: op('Admin', 'Điều chỉnh tồn kho (cộng/trừ)', {
         secured: true, params: [idParam('productId')], codes: [400, 404, 409],
