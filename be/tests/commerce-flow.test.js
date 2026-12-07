@@ -349,7 +349,7 @@ test('payment pending same method returns existing (idempotent), different metho
 });
 
 // Admin product category guard (id sai định dạng do admin.validator.js chặn trước khi vào service)
-test('createProduct/updateProduct reject missing or invalid category', async () => {
+test('createProduct/updateProduct reject a category that does not exist', async () => {
   const fakeId = new mongoose.Types.ObjectId();
   await assert.rejects(() => createProduct({ name: 'X', slug: `x-${Date.now()}`, category: fakeId, price: 1000, stock: 1, unit: 'kg', origin: 'Test' }), (e) => e.status === 400);
   const { category, product } = await setupCatalog(5);

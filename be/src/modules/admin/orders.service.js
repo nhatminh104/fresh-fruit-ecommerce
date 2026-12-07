@@ -23,11 +23,9 @@ export async function updateOrder(orderId, status) {
     if (Order.awaitingPrepayment(current)) {
       throw new ApiError(400, 'Đơn Thanh toán mock chưa được khách trả tiền, chưa thể xác nhận hoặc giao');
     }
-    const prepaid = Order.prepaidMethods.includes(current.paymentMethod);
-
     const codDelivered = status === 'delivered' && current.paymentMethod === 'cod';
     const updated = await Order.findOneAndUpdate(
-      { _id: orderId, status: current.status, ...(prepaid ? { paymentStatus: 'paid' } : {}) },
+      { _id: orderId, status: current.status },
       { $set: { status, ...(codDelivered ? { paymentStatus: 'paid' } : {}) } },
       { new: true, session }
     );

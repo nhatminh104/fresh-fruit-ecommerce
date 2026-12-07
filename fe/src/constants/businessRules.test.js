@@ -2,17 +2,27 @@ import { describe, expect, it } from 'vitest';
 import * as backend from '../../../be/src/config/businessRules.js';
 import * as frontend from './businessRules';
 
-const SAMPLE_STOCKS = [undefined, null, 0, 3, 49, 50, 51, 500, '7'];
+// Đầu vào mẫu để so kết quả từng hàm dùng chung; thêm hàm mới vào businessRules thì phải thêm mẫu ở đây.
+const FUNCTION_SAMPLES = {
+  maxQuantityFor: [[undefined], [null], [0], [3], [49], [50], [51], [500], ['7']],
+};
 
 describe('luật nghiệp vụ', () => {
-  it('khớp với backend (hằng số bằng giá trị, hàm bằng kết quả)', () => {
+  it('frontend và backend có cùng danh sách luật', () => {
     expect(Object.keys(frontend).sort()).toEqual(Object.keys(backend).sort());
-    for (const key of Object.keys(backend)) {
-      if (typeof backend[key] === 'function') {
-        for (const stock of SAMPLE_STOCKS) expect(frontend[key](stock), `${key}(${stock})`).toBe(backend[key](stock));
-      } else {
-        expect(frontend[key], key).toEqual(backend[key]);
-      }
+  });
+
+  it('hằng số khớp giá trị với backend', () => {
+    for (const [key, value] of Object.entries(backend)) {
+      if (typeof value !== 'function') expect(frontend[key], key).toEqual(value);
+    }
+  });
+
+  it('hàm cho cùng kết quả với backend trên mọi đầu vào mẫu', () => {
+    for (const [key, value] of Object.entries(backend)) {
+      if (typeof value !== 'function') continue;
+      expect(FUNCTION_SAMPLES[key], `thiếu đầu vào mẫu cho ${key}`).toBeDefined();
+      for (const args of FUNCTION_SAMPLES[key]) expect(frontend[key](...args), `${key}(${args})`).toBe(value(...args));
     }
   });
 
