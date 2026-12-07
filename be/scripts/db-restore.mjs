@@ -1,4 +1,4 @@
-// Nạp file snapshot vào database (MONGODB_URI) + ảnh vào UPLOAD_DIR.
+// Nạp file snapshot vào database (MONGODB_URI), gồm cả ảnh.
 //   npm run db:restore                      -> db-snapshot/fresh-fruit.backup.gz
 //   npm run db:restore -- <đường dẫn>
 //   npm run db:restore -- --force           -> xóa các collection trong snapshot rồi nạp lại
@@ -9,7 +9,6 @@ import { loadEnv } from './load-env.mjs';
 
 loadEnv();
 const { connectDatabase } = await import('../src/config/database.js');
-const { uploadDir } = await import('../src/config/uploads.js');
 const { readSnapshotFile, restoreSnapshot, DEFAULT_SNAPSHOT_FILE } = await import('../src/modules/snapshot/snapshot.service.js');
 
 const args = process.argv.slice(2);
@@ -20,7 +19,7 @@ const file = fileArg ? path.resolve(process.env.INIT_CWD || process.cwd(), fileA
 try {
   const snapshot = await readSnapshotFile(file);
   const db = await connectDatabase();
-  const result = await restoreSnapshot(mongoose.connection.db, snapshot, uploadDir(), { force });
+  const result = await restoreSnapshot(mongoose.connection.db, snapshot, { force });
   const counts = Object.entries(result.collections).map(([name, count]) => `${name} ${count}`).join(', ');
   console.log(`Đã nạp vào database ${db.name}: ${counts}; ${result.images} ảnh.`);
 } catch (error) {

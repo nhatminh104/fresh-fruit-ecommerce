@@ -1,8 +1,16 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import mongoose from 'mongoose';
 import { ApiError } from '../../utils/ApiError.js';
-import { IMAGE_SUBDIR, UPLOAD_URL_PREFIX, uploadDir } from '../../config/uploads.js';
+import { IMAGE_SUBDIR, UPLOAD_URL_PREFIX } from '../../config/uploads.js';
+
+// Ảnh lưu trong MongoDB (GridFS, bucket "images"), không ghi ra ổ đĩa: host miễn phí (Render, Vercel)
+// không giữ file qua mỗi lần khởi động lại, và ảnh đi cùng database khi sao lưu/chuyển máy.
+const BUCKET = 'images';
+const CONTENT_TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+// Tên file do server đặt: <uuid>.<jpg|png|webp>.
+export const IMAGE_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/;
+
+const imageBucket = (db = mongoose.connection.db) => new mongoose.mongo.GridFSBucket(db, { bucketName: BUCKET });
 
 // Nhận diện ảnh theo vài byte đầu của file, không tin Content-Type hay đuôi file do client gửi.
 export function detectImageType(buffer) {
@@ -13,13 +21,40 @@ export function detectImageType(buffer) {
   return null;
 }
 
+export function findImage(name, db) {
+  if (!IMAGE_FILE.test(String(name))) return Promise.resolve(null);
+  return imageBucket(db).find({ filename: name }).limit(1).next();
+}
+
+// Ghi ảnh với tên cho trước (dùng khi lưu ảnh mới và khi chuyển ảnh cũ từ ổ đĩa vào database).
+export function storeImage(name, buffer, db) {
+  return new Promise((resolve, reject) => {
+    imageBucket(db).openUploadStream(name).on('error', reject).on('finish', resolve).end(buffer);
+  });
+}
+
 // Lưu ảnh với tên ngẫu nhiên, trả về đường dẫn công khai để gán vào Product.images / Category.image.
 export async function saveImage(buffer) {
   const ext = detectImageType(buffer);
   if (!ext) throw new ApiError(400, 'Chỉ nhận ảnh JPG, PNG hoặc WebP');
-  const dir = path.join(uploadDir(), IMAGE_SUBDIR);
-  await fs.mkdir(dir, { recursive: true });
   const name = `${crypto.randomUUID()}.${ext}`;
-  await fs.writeFile(path.join(dir, name), buffer, { flag: 'wx' });
+  await storeImage(name, buffer);
   return { url: `${UPLOAD_URL_PREFIX}/${IMAGE_SUBDIR}/${name}` };
+}
+
+// GET /uploads/images/:file. Tên là UUID không bao giờ đổi nội dung nên cho trình duyệt cache lâu.
+// nosniff: trình duyệt không đoán lại kiểu file. Không có ảnh thì chuyển tiếp để trả 404.
+export async function sendImage(req, res, next) {
+  const file = await findImage(req.params.file);
+  if (!file) return next();
+  res.set({
+    'Content-Type': CONTENT_TYPES[file.filename.split('.').pop()],
+    'Content-Length': String(file.length),
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  imageBucket()
+    .openDownloadStream(file._id)
+    .on('error', (error) => (res.headersSent ? res.destroy(error) : next(error)))
+    .pipe(res);
 }
