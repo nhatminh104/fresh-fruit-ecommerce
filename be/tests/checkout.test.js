@@ -22,7 +22,7 @@ let customer;
 let product;
 let other;
 
-const addressBody = { recipientName: 'Nguyễn Văn A', phone: '0901234567', province: 'Hồ Chí Minh', district: 'Quận 1', ward: 'Bến Nghé', streetAddress: '1 Nguyễn Huệ' };
+const addressBody = { recipientName: 'Nguyễn Văn A', phone: '0901234567', province: 'Thành phố Hồ Chí Minh', ward: 'Phường Sài Gòn', streetAddress: '1 Nguyễn Huệ' };
 
 before(async () => {
   await mongoose.connect(testDatabaseUri('fresh-fruit-test-checkout'));
@@ -179,16 +179,62 @@ test('khách hủy và admin xác nhận cùng lúc: không hồi sinh đơn đ�
   }
 });
 
-test('admin chuyển trạng thái sai thứ tự bị từ chối; giao COD đánh dấu đã thanh toán', async () => {
+test('admin chỉ xác nhận và giao; đơn đang giao admin không đổi được nữa, khách xác nhận đã nhận thì COD thành đã thanh toán', async () => {
   const admin = await createUserWithToken('admin');
   const order = await placeOrder(customer);
-  assert.equal((await as(admin).patch(`/admin/orders/${order._id}`, { status: 'delivered' })).status, 400);
-  for (const status of ['confirmed', 'shipping', 'delivered']) {
+  assert.equal((await as(admin).patch(`/admin/orders/${order._id}`, { status: 'shipping' })).status, 400, 'không nhảy cóc');
+  // Khách chưa nhận được đơn chưa giao.
+  assert.equal((await as(customer).post(`/orders/${order._id}/receive`)).status, 400);
+  assert.equal((await as(customer).post(`/orders/${order._id}/return`)).status, 400);
+  for (const status of ['confirmed', 'shipping']) {
     assert.equal((await as(admin).patch(`/admin/orders/${order._id}`, { status })).status, 200, status);
   }
-  const saved = await Order.findById(order._id).lean();
-  assert.equal(saved.paymentStatus, 'paid');
+  // Đơn đang giao chờ khách: admin không giao xong, không hủy được.
+  const adminDelivered = await as(admin).patch(`/admin/orders/${order._id}`, { status: 'delivered' });
+  assert.equal(adminDelivered.status, 400);
+  assert.equal(adminDelivered.body.message, 'Trạng thái đơn hàng không hợp lệ');
   assert.equal((await as(admin).patch(`/admin/orders/${order._id}`, { status: 'cancelled' })).status, 400);
+
+  // Khách khác không xác nhận hộ được.
+  const stranger = await createUserWithToken('customer');
+  assert.equal((await as(stranger).post(`/orders/${order._id}/receive`)).status, 403);
+
+  const received = await as(customer).post(`/orders/${order._id}/receive`);
+  assert.equal(received.status, 200, JSON.stringify(received.body));
+  const saved = await Order.findById(order._id).lean();
+  assert.equal(saved.status, 'delivered');
+  assert.equal(saved.paymentStatus, 'paid');
+  assert.ok(saved.deliveredAt);
+  assert.equal((await as(customer).post(`/orders/${order._id}/receive`)).status, 400, 'không xác nhận hai lần');
+  assert.equal((await as(customer).post(`/orders/${order._id}/return`)).status, 400, 'đã nhận thì không trả qua luồng này');
+});
+
+test('khách trả hàng khi đang giao: đơn đã hủy, ghi nhận trả hàng, hoàn tồn kho; đơn đã trả trước thì hoàn tiền', async () => {
+  const admin = await createUserWithToken('admin');
+  const ship = async (order) => {
+    for (const status of ['confirmed', 'shipping']) {
+      assert.equal((await as(admin).patch(`/admin/orders/${order._id}`, { status })).status, 200, status);
+    }
+  };
+
+  const cod = await placeOrder(customer, { quantity: 2 });
+  await ship(cod);
+  assert.equal((await Product.findById(product._id).lean()).stock, 8);
+  const returned = await as(customer).post(`/orders/${cod._id}/return`);
+  assert.equal(returned.status, 200, JSON.stringify(returned.body));
+  const savedCod = await Order.findById(cod._id).lean();
+  assert.equal(savedCod.status, 'cancelled');
+  assert.ok(savedCod.returnedAt && savedCod.cancelledAt);
+  assert.equal(savedCod.paymentStatus, 'pending', 'COD chưa trả tiền thì không có gì để hoàn');
+  assert.equal((await Product.findById(product._id).lean()).stock, 10, 'hàng trả về kho đúng một lần');
+  assert.equal((await as(customer).post(`/orders/${cod._id}/return`)).status, 400);
+  assert.equal((await Product.findById(product._id).lean()).stock, 10);
+
+  const prepaid = await placeOrder(customer, { paymentMethod: 'mock' });
+  assert.equal((await as(customer).post('/payments', { orderId: prepaid._id, method: 'mock' })).status, 201);
+  assert.equal((await as(admin).patch(`/admin/orders/${prepaid._id}`, { status: 'shipping' })).status, 200);
+  assert.equal((await as(customer).post(`/orders/${prepaid._id}/return`)).status, 200);
+  assert.equal((await Order.findById(prepaid._id).lean()).paymentStatus, 'refunded');
 });
 
 const day = 86400000;

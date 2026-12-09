@@ -1,5 +1,6 @@
 // Kiểm tra dữ liệu gửi lên các route admin trước khi vào service (như *.validator.js của các module khác).
 import { CLEARABLE_FIELDS, assertObjectId, isEmpty } from './admin.helpers.js';
+import { ADMIN_ORDER_TARGETS } from '../../config/businessRules.js';
 const reject = (res, message) => res.status(400).json({ success: false, message });
 
 // Kiểm tra id trên URL trước dữ liệu gửi lên, để id sai luôn trả "<label> không hợp lệ" như khi service tự kiểm tra.
@@ -8,18 +9,17 @@ export const validId = (label, param = 'id') => (req, res, next) => {
   next();
 };
 
-const ORDER_TARGETS = ['confirmed', 'shipping', 'delivered', 'cancelled'];
 export const orderStatusValidator = (req, res, next) => {
-  if (!ORDER_TARGETS.includes(req.body?.status)) return reject(res, 'Trạng thái đơn hàng không hợp lệ');
+  if (!ADMIN_ORDER_TARGETS.includes(req.body?.status)) return reject(res, 'Trạng thái đơn hàng không hợp lệ');
   next();
 };
 
 // Nhận true/false hoặc chuỗi "true"/"false" (form), chuẩn hóa về boolean.
-export const reviewApprovalValidator = (req, res, next) => {
-  const value = req.body?.isApproved;
-  if (value === true || value === 'true') req.body.isApproved = true;
-  else if (value === false || value === 'false') req.body.isApproved = false;
-  else return reject(res, 'Trạng thái duyệt phải là true hoặc false');
+export const reviewVisibilityValidator = (req, res, next) => {
+  const value = req.body?.isHidden;
+  if (value === true || value === 'true') req.body.isHidden = true;
+  else if (value === false || value === 'false') req.body.isHidden = false;
+  else return reject(res, 'Trạng thái ẩn phải là true hoặc false');
   next();
 };
 
@@ -154,9 +154,14 @@ const VOUCHER_SCHEMA = {
 export const voucherCreateValidator = bodyValidator(VOUCHER_SCHEMA);
 export const voucherUpdateValidator = bodyValidator(VOUCHER_SCHEMA, { partial: true });
 
-export const userUpdateValidator = bodyValidator({
+const userFieldsValidator = bodyValidator({
   fullName: text('Họ tên', { required: true, max: 120 }),
   phone: text('Số điện thoại', { max: 20, pattern: /^[0-9+\s-]*$/ }),
-  role: oneOf('Vai trò', ['customer', 'admin']),
-  status: oneOf('Trạng thái tài khoản', ['active', 'inactive', 'blocked'])
+  // Admin chỉ Khóa / Mở khóa; xóa tài khoản đi qua DELETE.
+  status: oneOf('Trạng thái tài khoản', ['active', 'blocked'])
 }, { partial: true });
+// Vai trò không đổi được qua API quản trị: từ chối rõ ràng thay vì lặng lẽ bỏ qua.
+export const userUpdateValidator = (req, res, next) => {
+  if (req.body?.role !== undefined) return reject(res, 'Không thể đổi vai trò tài khoản');
+  return userFieldsValidator(req, res, next);
+};

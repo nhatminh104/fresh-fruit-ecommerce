@@ -9,7 +9,7 @@ import { createUserWithToken, uniqueId } from './http.js';
 
 export { uniqueId };
 export const DAY_MS = 86400000;
-export const ADDRESS = { recipientName: 'Nguyễn Văn A', phone: '0901234567', province: 'HCM', district: 'Q1', ward: 'Bến Nghé', streetAddress: '1 Nguyễn Huệ' };
+export const ADDRESS = { recipientName: 'Nguyễn Văn A', phone: '0901234567', province: 'Thành phố Hồ Chí Minh', ward: 'Phường Sài Gòn', streetAddress: '1 Nguyễn Huệ' };
 
 // Field mặc định của một Sản phẩm / Voucher hợp lệ: dùng cho cả dữ liệu tạo thẳng trong DB lẫn body gửi API admin.
 export const productFields = (categoryId, extra = {}) => ({ name: `Sản phẩm ${uniqueId()}`, slug: `sp-${uniqueId()}`, category: String(categoryId), price: 100000, unit: 'kg', origin: 'VN', stock: 20, ...extra });
@@ -69,10 +69,15 @@ export function flowFixtures(api) {
     return api.request('POST', '/orders', { token: shopper.token, body: { addressId: shopper.addressId, paymentMethod: 'cod', ...body } });
   }
 
-  // Admin chuyển đơn lần lượt qua các trạng thái; trả status HTTP của từng bước.
-  async function advanceOrder(admin, orderId, statuses = ['confirmed', 'shipping', 'delivered']) {
+  // Chuyển đơn lần lượt qua các trạng thái, trả status HTTP của từng bước. Admin xác nhận/giao; bước `delivered` là Khách hàng (shopper) bấm Đã nhận hàng.
+  async function advanceOrder(admin, orderId, statuses = ['confirmed', 'shipping', 'delivered'], shopper = null) {
     const results = [];
-    for (const status of statuses) results.push((await api.request('PATCH', `/admin/orders/${orderId}`, { token: admin.token, body: { status } })).status);
+    for (const status of statuses) {
+      const res = status === 'delivered' && shopper
+        ? await api.request('POST', `/orders/${orderId}/receive`, { token: shopper.token })
+        : await api.request('PATCH', `/admin/orders/${orderId}`, { token: admin.token, body: { status } });
+      results.push(res.status);
+    }
     return results;
   }
 

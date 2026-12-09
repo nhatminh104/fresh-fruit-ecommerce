@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword } from '../../utils/password.js';
 import { signToken, verifyToken } from '../../utils/token.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { inTransaction } from '../../utils/transaction.js';
+import { assertActiveAccount } from '../users/user.status.js';
 
 const ACCESS_TOKEN_TTL = Number(process.env.ACCESS_TOKEN_TTL_SECONDS) || 15 * 60;
 const REFRESH_TOKEN_TTL = Number(process.env.REFRESH_TOKEN_TTL_SECONDS) || 7 * 24 * 60 * 60;
@@ -77,7 +78,7 @@ export async function login(payload = {}, meta = {}) {
   if (!user || !(await verifyPassword(payload.password, user.password))) {
     throw new ApiError(401, 'Email hoặc mật khẩu không đúng');
   }
-  if (user.status !== 'active') throw new ApiError(403, 'Tài khoản chưa được kích hoạt');
+  assertActiveAccount(user);
   if (payload.role && payload.role !== user.role) {
     throw new ApiError(403, 'Tài khoản không có quyền truy cập cổng này');
   }
@@ -104,7 +105,7 @@ export async function refreshSession(refreshToken, meta = {}) {
 
   const user = await User.findById(payload.sub);
   if (!user) throw new ApiError(401, 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn');
-  if (user.status !== 'active') throw new ApiError(403, 'Tài khoản chưa được kích hoạt');
+  assertActiveAccount(user);
 
   const remainingSeconds = Math.floor((session.expiresAt.getTime() - Date.now()) / 1000);
   const nextRefreshToken = signToken(

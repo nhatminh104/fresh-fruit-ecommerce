@@ -133,17 +133,17 @@ test('sắp xếp và phân trang', async () => {
 
 // ---------- Điểm đánh giá ----------
 
-test('danh sách và chi tiết sản phẩm kèm điểm trung bình chỉ từ đánh giá đã duyệt', async () => {
+test('danh sách và chi tiết sản phẩm kèm điểm trung bình chỉ từ đánh giá đang hiển thị', async () => {
   const user = () => new mongoose.Types.ObjectId();
   await Review.create([
-    { user: user(), product: products.tao._id, rating: 5, isApproved: true },
-    { user: user(), product: products.tao._id, rating: 4, isApproved: true },
-    { user: user(), product: products.tao._id, rating: 4, isApproved: true },
-    { user: user(), product: products.tao._id, rating: 1, isApproved: false }
+    { user: user(), product: products.tao._id, rating: 5 },
+    { user: user(), product: products.tao._id, rating: 4 },
+    { user: user(), product: products.tao._id, rating: 4, isHidden: false },
+    { user: user(), product: products.tao._id, rating: 1, isHidden: true }
   ]);
   const list = await api.request('GET', '/products?sort=price_asc');
   const bySlug = Object.fromEntries(list.body.data.items.map((item) => [item.slug, item.rating]));
-  assert.deepEqual(bySlug.tao, { average: 4.3, count: 3 }, 'đánh giá chưa duyệt không được tính; làm tròn 1 chữ số');
+  assert.deepEqual(bySlug.tao, { average: 4.3, count: 3 }, 'đánh giá bị Admin ẩn không được tính; làm tròn 1 chữ số');
   assert.deepEqual(bySlug.cam, { average: null, count: 0 }, 'chưa có đánh giá thì không có điểm');
 
   const detail = await api.request('GET', '/products/tao');

@@ -12,20 +12,21 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 - Duyệt danh mục, tìm kiếm, lọc giá/danh mục, sắp xếp, phân trang sản phẩm.
 - Chi tiết sản phẩm: ảnh, giá, tồn kho, đánh giá, sản phẩm tương tự, yêu thích.
 - Giỏ hàng đồng bộ server: thêm/sửa số lượng/xóa/tải lại đúng tồn kho; tối đa 50 mỗi sản phẩm trong một đơn; dòng có sản phẩm ngừng bán (kể cả do danh mục bị ẩn) được đánh dấu và chặn thanh toán.
-- Checkout: chọn địa chỉ có sẵn hoặc thêm mới, áp dụng/gỡ voucher (kiểm tra hạn dùng, đơn tối thiểu, lượt sử dụng chung và số lần mỗi khách nếu voucher có đặt), ghi chú, idempotency key chống tạo đơn trùng.
+- Checkout: chọn địa chỉ có sẵn hoặc thêm mới (chọn Tỉnh/Thành phố → Phường/Xã theo địa giới 2 cấp từ 07/2025), áp dụng/gỡ voucher (kiểm tra hạn dùng, đơn tối thiểu, lượt sử dụng chung và số lần mỗi khách nếu voucher có đặt), ghi chú, idempotency key chống tạo đơn trùng.
 - Voucher: trang voucher hiện ưu đãi công khai; chỉ người đã đăng nhập mới thấy mã (khách vãng lai có nút "Đăng nhập để lấy mã"), mã đã dùng hết số lần cho phép không còn hiện.
 - Thanh toán: **COD** (trả khi nhận hàng) và **mock online** (demo, tự xác nhận đơn; chỉ trả được khi đơn còn chờ xác nhận, quá 30 phút chưa trả thì đơn tự hủy và hoàn kho, trả lượt voucher). Nếu bước thanh toán mock bị gián đoạn (mất kết nối), đơn vẫn được tạo và trang chi tiết đơn có nút **Thanh toán lại**. Hủy đơn chưa thanh toán giữ trạng thái "chưa thanh toán", không ghi "thất bại".
-- Đơn hàng: danh sách, chi tiết, tiến trình trạng thái, hủy đơn khi còn `pending`/`confirmed` và chưa thanh toán.
-- Wishlist, đánh giá sản phẩm (chỉ sau khi nhận hàng, chờ admin duyệt), quản lý địa chỉ và hồ sơ.
+- Đơn hàng: danh sách, chi tiết, tiến trình trạng thái, hủy đơn khi còn `pending`/`confirmed` và chưa thanh toán; đơn đang giao có nút **Đã nhận hàng** (→ đã giao) và **Trả hàng** (→ đã hủy, hoàn kho/voucher/tiền).
+- Wishlist, đánh giá sản phẩm (sau khi nhận hàng hoặc trả hàng, hiển thị ngay), quản lý địa chỉ và hồ sơ.
+- Liên hệ: khách đã đăng nhập gửi yêu cầu (chủ đề + nội dung) và xem phản hồi của cửa hàng ngay trên trang Liên hệ.
 
 ## Chức năng Admin
 
-- Dashboard: KPI doanh thu/đơn/khách hàng/sản phẩm đang bán, biểu đồ doanh thu 6 tháng, đơn theo trạng thái, cơ cấu thanh toán, top sản phẩm bán chạy, đánh giá mới nhất (duyệt nhanh), đơn gần đây, số đơn chờ xác nhận và sản phẩm sắp hết hàng — tất cả aggregate từ MongoDB.
+- Dashboard: KPI doanh thu/đơn/khách hàng/sản phẩm đang bán, biểu đồ doanh thu 6 tháng, đơn theo trạng thái, cơ cấu thanh toán, top sản phẩm bán chạy, đánh giá mới nhất, đơn gần đây, số đơn chờ xác nhận và sản phẩm sắp hết hàng — tất cả aggregate từ MongoDB.
 - Sản phẩm & danh mục: tìm kiếm, lọc, phân trang, thêm/sửa/ẩn-hiện. Giá là số nguyên VND, giá gốc không thấp hơn giá bán; ẩn danh mục là ngừng bán mọi sản phẩm trong đó.
-- Đơn hàng: tìm kiếm, lọc trạng thái/thanh toán, chuyển trạng thái theo quy tắc (`pending→confirmed→shipping→delivered`, hủy hoàn stock + voucher); đơn Thanh toán mock chưa trả tiền chỉ được hủy, chưa xác nhận/giao được. Doanh thu chỉ tính đơn đã thanh toán, chưa hủy.
-- Người dùng: tìm kiếm, lọc vai trò/trạng thái, khóa-mở khóa, đổi vai trò, đặt mật khẩu tạm cho khách quên mật khẩu (chưa có email); backend chặn tự hạ quyền và bảo vệ admin cuối cùng.
+- Đơn hàng: tìm kiếm, lọc trạng thái/thanh toán, chuyển trạng thái theo quy tắc (`pending→confirmed→shipping`, hủy hoàn stock + voucher; đơn đang giao chờ khách xác nhận nhận hàng/trả hàng, admin không còn thao tác); đơn Thanh toán mock chưa trả tiền chỉ được hủy, chưa xác nhận/giao được. Doanh thu chỉ tính đơn đã thanh toán, chưa hủy.
+- Người dùng: tìm kiếm, lọc vai trò/trạng thái; chỉ quản lý tài khoản khách: khóa, mở khóa, xóa (xóa mềm, giữ đơn hàng), đặt mật khẩu tạm cho khách quên mật khẩu (chưa có email). Không đổi được vai trò; danh sách không hiện chính admin đang đăng nhập.
 - Voucher: CRUD, bật/tắt, theo dõi `usedCount`; giới hạn lượt chung và số lần mỗi khách (tùy chọn, để trống = không giới hạn); mã riêng (không hiện ở trang voucher, ai biết mã vẫn dùng được); admin vẫn xem được voucher hết hạn/đã tắt.
-- Đánh giá: kiểm duyệt, xóa; Tồn kho: xem, nhập/xuất (cộng/trừ, không ghi đè) và ngưỡng sắp hết hàng.
+- Đánh giá & Liên hệ: ẩn/hiện lại, xóa đánh giá; xem và trả lời yêu cầu liên hệ của khách. Tồn kho: xem, nhập/xuất (cộng/trừ, không ghi đè) và ngưỡng sắp hết hàng.
 
 ## Công nghệ
 
@@ -86,6 +87,8 @@ npm run create-admin        # tạo admin; email đã là admin thì không làm
 Sau đó đăng nhập `/admin-login` để nhập danh mục, sản phẩm (tải ảnh .jpg/.png/.webp từ máy, tối đa 5MB) và voucher. Ảnh được lưu trong MongoDB (GridFS), không ghi ra ổ đĩa.
 
 Nâng cấp từ phiên bản lưu ảnh trong `be/uploads/`: chạy một lần `npm run images:to-db` để chuyển ảnh vào database (ảnh đã có thì bỏ qua, không xóa file cũ).
+
+Nâng cấp từ phiên bản đánh giá phải duyệt trước: không cần chạy gì, server tự chuyển lúc khởi động (đánh giá chưa duyệt → ẩn, đã duyệt → hiện; xem `docs/adr/0004-danh-gia-hien-ngay-admin-an-sau.md`).
 
 Nâng cấp từ phiên bản cho phép giá lẻ: `npm run migrate:prices` liệt kê sản phẩm có giá không nguyên (chỉ đọc); `npm run migrate:prices -- --apply` làm tròn các giá đó về số nguyên. Script chỉ làm tròn, không xóa dữ liệu; sản phẩm có giá gốc thấp hơn giá bán được liệt kê để admin tự sửa. Chưa chạy thì form sửa sản phẩm có giá lẻ sẽ báo lỗi giá phải là số nguyên.
 

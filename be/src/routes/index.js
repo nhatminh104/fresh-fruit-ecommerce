@@ -5,6 +5,7 @@ import authRoutes from '../modules/auth/auth.routes.js';
 import userRoutes from '../modules/users/user.routes.js';
 import cartRoutes from '../modules/carts/cart.routes.js';
 import orderRoutes from '../modules/orders/order.routes.js';
+import contactRoutes from '../modules/contacts/contact.routes.js';
 import paymentRoutes from '../modules/payments/payment.routes.js';
 import voucherRoutes from '../modules/vouchers/voucher.routes.js';
 import wishlistRoutes from '../modules/wishlists/wishlist.routes.js';
@@ -15,6 +16,6 @@ import { requireAdmin, requireAuth, requireCustomer } from '../middlewares/authM
 import { databaseHealth } from '../config/database.js';
 const router = Router();
 router.get('/health', (req, res) => { const database = databaseHealth(); const healthy = database.status === 'connected'; res.status(healthy ? 200 : 503).json({ success: healthy, service: 'fresh-fruit-api', status: healthy ? 'ok' : 'degraded', database: { status: database.status }, timestamp: new Date().toISOString() }); });
-router.use('/auth', authRoutes); router.use('/users', userRoutes); router.use('/products', productRoutes); router.use('/categories', categoryRoutes); router.use('/carts', requireAuth, requireCustomer, cartRoutes); router.use('/orders', requireAuth, requireCustomer, orderRoutes); router.use('/payments', requireAuth, requireCustomer, paymentRoutes); router.use('/vouchers', voucherRoutes); router.use('/wishlists', requireAuth, requireCustomer, wishlistRoutes); router.use('/reviews', reviewRoutes); router.use('/addresses', requireAuth, requireCustomer, addressRoutes);
+router.use('/auth', authRoutes); router.use('/users', userRoutes); router.use('/products', productRoutes); router.use('/categories', categoryRoutes); router.use('/carts', requireAuth, requireCustomer, cartRoutes); router.use('/orders', requireAuth, requireCustomer, orderRoutes); router.use('/payments', requireAuth, requireCustomer, paymentRoutes); router.use('/vouchers', voucherRoutes); router.use('/wishlists', requireAuth, requireCustomer, wishlistRoutes); router.use('/reviews', reviewRoutes); router.use('/addresses', requireAuth, requireCustomer, addressRoutes); router.use('/contacts', requireAuth, requireCustomer, contactRoutes);
 router.use('/admin', requireAuth, requireAdmin, adminRoutes);
 export default router;

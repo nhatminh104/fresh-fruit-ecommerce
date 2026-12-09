@@ -25,6 +25,7 @@ import Address from '../src/modules/addresses/address.model.js';
 import Cart from '../src/modules/carts/cart.model.js';
 import Wishlist from '../src/modules/wishlists/wishlist.model.js';
 import AuthSession from '../src/modules/auth/auth.model.js';
+import Contact from '../src/modules/contacts/contact.model.js';
 import { testDatabaseUri } from './helpers/db.js';
 import { startTestServer, createUserWithToken } from './helpers/http.js';
 import { ADDRESS, DAY_MS, flowFixtures, productFields, uniqueId, voucherFields } from './helpers/flow.js';
@@ -49,7 +50,7 @@ after(async () => {
   await mongoose.disconnect();
 });
 beforeEach(async () => {
-  await Promise.all([User, Category, Product, Order, Payment, Voucher, Review, Address, Cart, Wishlist, AuthSession].map((M) => M.deleteMany({})));
+  await Promise.all([User, Category, Product, Order, Payment, Voucher, Review, Address, Cart, Wishlist, AuthSession, Contact].map((M) => M.deleteMany({})));
 });
 
 const asAdmin = () => createUserWithToken('admin');
@@ -299,7 +300,7 @@ test('O2 doanh thu chỉ tính đơn đã thanh toán và chưa hủy', async ()
   const shopper = await fx.customer();
   const admin = await asAdmin();
   const paidCod = (await fx.placeOrder(shopper, product)).body.data;
-  assert.deepEqual(await fx.advanceOrder(admin, paidCod._id), [200, 200, 200]);
+  assert.deepEqual(await fx.advanceOrder(admin, paidCod._id, undefined, shopper), [200, 200, 200]);
   // Dữ liệu cũ: đơn đã giao nhưng chưa ghi nhận tiền; và đơn đã trả tiền rồi bị hủy (hoàn tiền).
   const unpaidDelivered = (await fx.placeOrder(shopper, product)).body.data;
   await Order.updateOne({ _id: unpaidDelivered._id }, { $set: { status: 'delivered' } });
@@ -331,7 +332,7 @@ test('O3 Thanh toán mock chỉ khi đơn còn chờ xác nhận; trả xong đ�
   assert.equal(pay.status, 201, pay.body.message);
   const paid = await Order.findById(id).lean();
   assert.deepEqual([paid.status, paid.paymentStatus], ['confirmed', 'paid']);
-  assert.deepEqual(await fx.advanceOrder(admin, id, ['shipping', 'delivered']), [200, 200]);
+  assert.deepEqual(await fx.advanceOrder(admin, id, ['shipping', 'delivered'], shopper), [200, 200]);
 });
 
 test('O4a đơn mock quá hạn chưa trả tiền tự hủy, hoàn kho và trả lượt voucher đúng một lần; đơn đã trả tiền giữ nguyên', async () => {
@@ -606,7 +607,8 @@ test('C3 validator admin trả 400 tiếng Việt cho dữ liệu sai kiểu (kh
     ['POST', '/admin/vouchers', voucherBody({ code: 'A B' }), 'Mã voucher'],
     ['POST', '/admin/vouchers', voucherBody({ discountType: 'free' }), 'Loại giảm giá'],
     ['POST', '/admin/categories', { name: 'Y' }, 'slug'],
-    ['PATCH', `/admin/users/${admin.user._id}`, { role: 'superadmin' }, 'Vai trò']
+    ['PATCH', `/admin/users/${admin.user._id}`, { role: 'superadmin' }, 'vai trò'],
+    ['PATCH', `/admin/users/${admin.user._id}`, { status: 'inactive' }, 'Trạng thái tài khoản']
   ];
   for (const [method, url, body, hint] of cases) {
     const res = await api.request(method, url, { token: admin.token, body });
@@ -661,15 +663,47 @@ test('A1d tạo nhiều địa chỉ đầu tiên cùng lúc vẫn chỉ có m�
   assert.equal(await Address.countDocuments({ user: user._id, isDefault: true }), 1);
 });
 
-test('A2 hai admin cuối cùng hạ quyền nhau đồng thời: đúng một yêu cầu thành công, còn một admin', async () => {
+test('A2 admin không đổi được vai trò, không khóa/xóa được tài khoản admin khác', async () => {
   const first = await asAdmin();
   const second = await asAdmin();
-  const results = await Promise.all([
-    api.request('PATCH', `/admin/users/${second.user._id}`, { token: first.token, body: { role: 'customer' } }),
-    api.request('PATCH', `/admin/users/${first.user._id}`, { token: second.token, body: { role: 'customer' } })
-  ]);
-  assert.deepEqual(results.map((r) => r.status).sort(), [200, 400]);
-  assert.equal(await User.countDocuments({ role: 'admin', status: 'active' }), 1);
+  const shopper = await createUserWithToken('customer');
+  const promote = await api.request('PATCH', `/admin/users/${shopper.user._id}`, { token: first.token, body: { role: 'admin' } });
+  assert.equal(promote.status, 400);
+  assert.equal(promote.body.message, 'Không thể đổi vai trò tài khoản');
+  assert.equal((await User.findById(shopper.user._id).lean()).role, 'customer');
+
+  for (const res of [
+    await api.request('PATCH', `/admin/users/${second.user._id}`, { token: first.token, body: { status: 'blocked' } }),
+    await api.request('DELETE', `/admin/users/${second.user._id}`, { token: first.token })
+  ]) {
+    assert.equal(res.status, 400);
+    assert.equal(res.body.message, 'Chỉ quản lý được tài khoản khách hàng');
+  }
+  assert.equal(await User.countDocuments({ role: 'admin', status: 'active' }), 2);
+});
+
+test('A2b danh sách người dùng không có chính admin đang đăng nhập và tài khoản đã xóa; xóa mềm chặn đăng nhập, giữ đơn', async () => {
+  const admin = await asAdmin();
+  const { product } = await fx.catalog();
+  const shopper = await fx.customer();
+  const placed = (await fx.placeOrder(shopper, product)).body.data;
+
+  const ids = async () => (await api.request('GET', '/admin/users', { token: admin.token })).body.data.map((u) => String(u._id));
+  assert.ok(!(await ids()).includes(String(admin.user._id)), 'không thấy chính mình');
+  assert.ok((await ids()).includes(String(shopper.user._id)));
+
+  assert.equal((await api.request('DELETE', `/admin/users/${admin.user._id}`, { token: admin.token })).status, 400, 'không tự xóa mình');
+  const removed = await api.request('DELETE', `/admin/users/${shopper.user._id}`, { token: admin.token });
+  assert.equal(removed.status, 200, removed.body.message);
+  assert.ok(!(await ids()).includes(String(shopper.user._id)), 'tài khoản đã xóa biến khỏi danh sách');
+  assert.equal((await api.request('GET', '/carts', { token: shopper.token })).status, 401, 'phiên bị thu hồi');
+  await User.updateOne({ _id: shopper.user._id }, { $set: { password: await hashPassword('Matkhau123') } });
+  const login = await api.request('POST', '/auth/login', { body: { email: shopper.user.email, password: 'Matkhau123' } });
+  assert.equal(login.status, 403);
+  assert.equal(login.body.message, 'Tài khoản đã bị xóa');
+  assert.equal(await Order.countDocuments({ _id: placed._id }), 1, 'đơn hàng vẫn giữ để đối soát');
+  assert.equal((await api.request('DELETE', `/admin/users/${shopper.user._id}`, { token: admin.token })).status, 404);
+  assert.equal((await api.request('PATCH', `/admin/users/${shopper.user._id}`, { token: admin.token, body: { status: 'active' } })).status, 404, 'không mở khóa lại tài khoản đã xóa');
 });
 
 test('A3a một mã đặt lại mật khẩu gửi song song chỉ dùng được một lần', async () => {
@@ -717,7 +751,7 @@ test('A4a Khách hàng đã nhận hàng vẫn đánh giá được sản phẩm
   const shopper = await fx.customer();
   const admin = await asAdmin();
   const placed = await fx.placeOrder(shopper, product);
-  assert.deepEqual(await fx.advanceOrder(admin, placed.body.data._id), [200, 200, 200]);
+  assert.deepEqual(await fx.advanceOrder(admin, placed.body.data._id, undefined, shopper), [200, 200, 200]);
   await Product.updateOne({ _id: product._id }, { isActive: false });
   const review = await api.request('POST', '/reviews', { token: shopper.token, body: { product: String(product._id), rating: 5, comment: 'Ngon' } });
   assert.equal(review.status, 201, review.body.message);
@@ -730,7 +764,7 @@ test('A4b chưa nhận hàng thì không đánh giá được; đã đánh giá 
   const body = { product: String(product._id), rating: 5 };
   const placed = await fx.placeOrder(shopper, product);
   assert.equal((await api.request('POST', '/reviews', { token: shopper.token, body })).status, 403);
-  await fx.advanceOrder(admin, placed.body.data._id);
+  await fx.advanceOrder(admin, placed.body.data._id, undefined, shopper);
   assert.equal((await api.request('POST', '/reviews', { token: shopper.token, body })).status, 201);
   assert.equal((await api.request('POST', '/reviews', { token: shopper.token, body })).status, 409);
   assert.equal(await Review.countDocuments({ user: shopper.user._id }), 1);
@@ -841,9 +875,80 @@ test('X9 tài khoản bị khóa không dùng được token đang có', async (
   assert.equal((await api.request('GET', '/carts', { token: shopper.token })).status, 403);
 });
 
-test('X10 admin bị hạ xuống Khách hàng mất quyền admin ngay', async () => {
+test('X10 khách bị admin khóa mất quyền ngay; mở khóa thì dùng lại được', async () => {
   const actor = await asAdmin();
-  const demoted = await asAdmin();
-  assert.equal((await api.request('PATCH', `/admin/users/${demoted.user._id}`, { token: actor.token, body: { role: 'customer' } })).status, 200);
-  assert.equal((await api.request('GET', '/admin/dashboard', { token: demoted.token })).status, 403);
+  const shopper = await createUserWithToken('customer');
+  assert.equal((await api.request('PATCH', `/admin/users/${shopper.user._id}`, { token: actor.token, body: { status: 'blocked' } })).status, 200);
+  const blocked = await api.request('GET', '/carts', { token: shopper.token });
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.body.message, 'Tài khoản đã bị khóa, vui lòng liên hệ cửa hàng');
+  assert.equal((await api.request('PATCH', `/admin/users/${shopper.user._id}`, { token: actor.token, body: { status: 'active' } })).status, 200);
+  assert.equal((await api.request('GET', '/carts', { token: shopper.token })).status, 200);
+  // Dữ liệu cũ `inactive` vẫn mở lại được.
+  await User.updateOne({ _id: shopper.user._id }, { $set: { status: 'inactive' } });
+  assert.equal((await api.request('PATCH', `/admin/users/${shopper.user._id}`, { token: actor.token, body: { status: 'active' } })).status, 200);
+});
+
+// ───────────── ĐỊA GIỚI 2 CẤP / LIÊN HỆ ─────────────
+test('A6a địa chỉ: tỉnh và phường phải có trong danh mục hành chính, phường thuộc đúng tỉnh; quận/huyện bị bỏ', async () => {
+  const account = await createUserWithToken('customer');
+  const post = (body) => api.request('POST', '/addresses', { token: account.token, body: { ...ADDRESS, ...body } });
+  assert.equal((await post({ province: 'Hồ Chí Minh' })).body.message, 'Tỉnh/thành phố không hợp lệ');
+  assert.equal((await post({ ward: 'Phường Ba Đình' })).body.message, 'Phường/xã không thuộc tỉnh/thành phố đã chọn');
+  const created = await post({ district: 'Quận 1' });
+  assert.equal(created.status, 201, created.body.message);
+  assert.equal(created.body.data.district, undefined);
+
+  const id = created.body.data._id;
+  const onlyProvince = await api.request('PATCH', `/addresses/${id}`, { token: account.token, body: { province: 'Thành phố Hà Nội' } });
+  assert.equal(onlyProvince.status, 400);
+  const moved = await api.request('PATCH', `/addresses/${id}`, { token: account.token, body: { province: 'Thành phố Hà Nội', ward: 'Phường Ba Đình' } });
+  assert.equal(moved.status, 200, moved.body.message);
+});
+
+test('A6b địa chỉ cũ 3 cấp vẫn đặt hàng được (giữ quận/huyện trong bản chụp); chọn lại tỉnh/phường thì bỏ quận/huyện', async () => {
+  const { product } = await fx.catalog();
+  const shopper = await fx.customer();
+  await Address.updateOne({ _id: shopper.addressId }, { $set: { province: 'Hồ Chí Minh', district: 'Quận 1', ward: 'Bến Nghé' } });
+  const placed = await fx.placeOrder(shopper, product);
+  assert.equal(placed.status, 201, placed.body.message);
+  assert.equal(placed.body.data.shippingAddress.district, 'Quận 1');
+
+  const edited = await api.request('PATCH', `/addresses/${shopper.addressId}`, { token: shopper.token, body: { province: ADDRESS.province, ward: ADDRESS.ward } });
+  assert.equal(edited.status, 200, edited.body.message);
+  assert.equal((await Address.findById(shopper.addressId).lean()).district, undefined);
+  const again = await fx.placeOrder(shopper, product);
+  assert.equal(again.body.data.shippingAddress.district, undefined);
+});
+
+test('L1 liên hệ: khách đăng nhập chỉ gửi chủ đề + nội dung; admin xem và trả lời; khách thấy phản hồi', async () => {
+  const shopper = await createUserWithToken('customer');
+  const admin = await asAdmin();
+  assert.equal((await api.request('POST', '/contacts', { body: { subject: 'Hỏi', message: 'Alo' } })).status, 401, 'khách vãng lai phải đăng nhập');
+  assert.equal((await api.request('POST', '/contacts', { token: admin.token, body: { subject: 'Hỏi', message: 'Alo' } })).status, 403);
+  assert.equal((await api.request('POST', '/contacts', { token: shopper.token, body: { subject: '  ', message: 'Alo' } })).status, 400);
+  assert.equal((await api.request('POST', '/contacts', { token: shopper.token, body: { subject: 'Hỏi', message: 'x'.repeat(2001) } })).status, 400);
+
+  const sent = await api.request('POST', '/contacts', { token: shopper.token, body: { subject: ' Đơn FF-1 ', message: 'Bao giờ giao?', user: String(admin.user._id) } });
+  assert.equal(sent.status, 201, sent.body.message);
+  assert.equal(sent.body.data.subject, 'Đơn FF-1');
+  assert.equal(String(sent.body.data.user), String(shopper.user._id), 'người gửi lấy từ phiên đăng nhập');
+
+  const counters = await api.request('GET', '/admin/counters', { token: admin.token });
+  assert.equal(counters.body.data.openContacts, 1);
+  const list = await api.request('GET', '/admin/contacts', { token: admin.token });
+  assert.equal(list.body.data[0].user.email, shopper.user.email, 'admin thấy tên, email từ tài khoản');
+
+  const id = sent.body.data._id;
+  assert.equal((await api.request('PATCH', `/admin/contacts/${id}`, { token: admin.token, body: { reply: '' } })).status, 400);
+  assert.equal((await api.request('PATCH', `/admin/contacts/${new mongoose.Types.ObjectId()}`, { token: admin.token, body: { reply: 'Ok' } })).status, 404);
+  const replied = await api.request('PATCH', `/admin/contacts/${id}`, { token: admin.token, body: { reply: 'Chiều nay giao ạ' } });
+  assert.equal(replied.status, 200, replied.body.message);
+  assert.equal((await api.request('GET', '/admin/counters', { token: admin.token })).body.data.openContacts, 0);
+
+  const mine = await api.request('GET', '/contacts/mine', { token: shopper.token });
+  assert.equal(mine.body.data[0].reply, 'Chiều nay giao ạ');
+  assert.ok(mine.body.data[0].repliedAt);
+  const other = await createUserWithToken('customer');
+  assert.deepEqual((await api.request('GET', '/contacts/mine', { token: other.token })).body.data, []);
 });

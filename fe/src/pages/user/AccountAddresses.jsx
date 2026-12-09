@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MapPin, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
 import AccountLayout from '../../layouts/AccountLayout';
-import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
@@ -11,24 +10,18 @@ import ErrorMessage from '../../components/common/ErrorMessage';
 import * as addressService from '../../services/addressService';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
+import AddressFormFields from '../../components/address/AddressFormFields';
+import { formatAddress } from '../../utils/address';
 
 const empty = {
   recipientName: '',
   phone: '',
   province: '',
-  district: '',
   ward: '',
   streetAddress: '',
   isDefault: false,
 };
-const FIELDS = [
-  ['recipientName', 'Người nhận'],
-  ['phone', 'Số điện thoại'],
-  ['province', 'Tỉnh/Thành phố'],
-  ['district', 'Quận/Huyện'],
-  ['ward', 'Phường/Xã'],
-  ['streetAddress', 'Địa chỉ cụ thể'],
-];
+const PICKED = ['recipientName', 'phone', 'province', 'ward', 'streetAddress', 'isDefault'];
 
 export default function AccountAddresses() {
   const toast = useToast();
@@ -40,6 +33,8 @@ export default function AccountAddresses() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
+  // Địa chỉ đang sửa theo địa giới cũ (còn Quận/Huyện): hiện lại để khách chọn theo đơn vị mới.
+  const [previousLocation, setPreviousLocation] = useState('');
 
   const load = () =>
     addressService
@@ -61,18 +56,21 @@ export default function AccountAddresses() {
   const reset = () => {
     setForm(empty);
     setEditingId(null);
+    setPreviousLocation('');
     setFormOpen(false);
   };
 
   const startCreate = () => {
     setForm(empty);
     setEditingId(null);
+    setPreviousLocation('');
     setFormOpen(true);
   };
 
   const startEdit = (address) => {
     setEditingId(address._id);
-    setForm({ ...empty, ...address });
+    setForm(Object.fromEntries(PICKED.map((field) => [field, address[field] ?? empty[field]])));
+    setPreviousLocation([address.ward, address.district, address.province].filter(Boolean).join(', '));
     setFormOpen(true);
   };
 
@@ -159,7 +157,7 @@ export default function AccountAddresses() {
               <p className="mt-1 flex items-start gap-2 text-sm text-ink-muted">
                 <MapPin size={14} className="mt-0.5 shrink-0 text-ink-light" aria-hidden="true" />
                 <span>
-                  {address.streetAddress}, {address.ward}, {address.district}, {address.province}
+                  {formatAddress(address)}
                 </span>
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-surface-border pt-3">
@@ -189,16 +187,12 @@ export default function AccountAddresses() {
       <Modal open={formOpen} onClose={reset} title={editingId ? 'Chỉnh sửa địa chỉ' : 'Thêm địa chỉ'} maxWidth="max-w-2xl">
         <form className="-mx-1 grid max-h-[75vh] gap-4 overflow-y-auto px-1 pb-1 sm:grid-cols-2" onSubmit={submit}>
           {error && <ErrorMessage className="sm:col-span-2" message={error} />}
-          {FIELDS.map(([field, label]) => (
-            <Input
-              key={field}
-              className={field === 'streetAddress' ? 'sm:col-span-2' : ''}
-              label={label}
-              value={form[field]}
-              onChange={update(field)}
-              required
-            />
-          ))}
+          <AddressFormFields
+            idPrefix="account-address"
+            value={form}
+            previous={previousLocation}
+            onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
+          />
           <label className="flex items-center gap-2 text-sm text-ink sm:col-span-2">
             <input
               type="checkbox"

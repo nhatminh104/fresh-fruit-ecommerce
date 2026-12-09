@@ -6,3 +6,4 @@ export * from './users.service.js';
 export * from './reviews.service.js';
 export * from './vouchers.service.js';
 export * from './inventory.service.js';
+export { listContacts, replyContact } from '../contacts/contact.service.js';

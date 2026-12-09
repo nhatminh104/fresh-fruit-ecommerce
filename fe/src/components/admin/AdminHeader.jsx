@@ -11,7 +11,7 @@ const TITLES = {
   categories: 'Danh mục',
   inventory: 'Tồn kho',
   users: 'Người dùng',
-  reviews: 'Đánh giá',
+  reviews: 'Đánh giá & Liên hệ',
 };
 
 // Tiêu đề + breadcrumb suy ra từ URL: /admin/products/123/edit -> Sản phẩm › Chỉnh sửa
