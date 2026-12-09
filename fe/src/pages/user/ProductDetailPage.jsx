@@ -136,7 +136,11 @@ export default function ProductDetailPage() {
     if (!isCustomer) throw new Error(CUSTOMER_ONLY_MESSAGE);
     await createReview({ product: product._id, rating, comment });
     setReviewPending(true);
-    toast.success('Đã gửi đánh giá. Đánh giá sẽ hiển thị sau khi được duyệt.');
+    // Đánh giá hiển thị ngay: tải lại danh sách để khách thấy đánh giá của mình.
+    getReviews(product._id)
+      .then(({ data }) => setReviews(data.data || []))
+      .catch(() => {});
+    toast.success('Đã gửi đánh giá. Cảm ơn bạn!');
   };
 
 
@@ -375,11 +379,11 @@ export default function ProductDetailPage() {
 
               <div className="rounded-lg bg-surface-subtle p-5">
                 <h3 className="font-display text-lg font-bold text-ink">Viết đánh giá</h3>
-                <p className="mt-1 text-xs text-ink-muted">Dành cho khách đã nhận sản phẩm. Đánh giá hiển thị sau khi được duyệt.</p>
+                <p className="mt-1 text-xs text-ink-muted">Dành cho khách đã nhận sản phẩm. Đánh giá hiển thị ngay sau khi gửi.</p>
                 {reviewPending ? (
                   <div className="mt-4 rounded-md border border-brand-100 bg-brand-50 p-4 text-sm text-brand-700" role="status">
-                    <strong className="block">Đang chờ duyệt</strong>
-                    Cảm ơn bạn! Đánh giá sẽ hiển thị công khai sau khi được quản trị viên duyệt.
+                    <strong className="block">Đã gửi đánh giá</strong>
+                    Cảm ơn bạn! Đánh giá của bạn đã được hiển thị.
                   </div>
                 ) : (
                   <div className="mt-4">

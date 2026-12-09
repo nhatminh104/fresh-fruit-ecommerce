@@ -9,8 +9,11 @@ Người dùng mua hàng; là người duy nhất có **Giỏ hàng**, **Đơn h
 _Avoid_: user (khi ý là người mua), buyer, client
 
 **Admin**:
-Người vận hành cửa hàng, đăng nhập qua cổng riêng; không mua hàng.
+Người vận hành cửa hàng, đăng nhập qua cổng riêng; không mua hàng. Chỉ quản lý tài khoản **Khách hàng** (Khóa, Mở khóa, Xóa); không đổi được vai trò, không thao tác trên tài khoản Admin.
 _Avoid_: quản lý, staff
+
+**Xóa tài khoản** (Account deletion):
+**Admin** xóa mềm tài khoản **Khách hàng** vi phạm: không đăng nhập được, biến khỏi danh sách, email vẫn bị giữ; **Đơn hàng** và **Đánh giá** của khách vẫn còn để đối soát.
 
 **Khách vãng lai** (Guest):
 Người xem cửa hàng chưa đăng nhập (hoặc tài khoản bị khóa); xem được catalog và voucher công khai nhưng không nhận mã voucher, không có **Giỏ hàng**/**Wishlist**.
@@ -51,7 +54,7 @@ Hành động biến toàn bộ **Giỏ hàng** thành một **Đơn hàng**, k�
 _Avoid_: thanh toán (dành cho **Thanh toán**)
 
 **Sổ địa chỉ** (Address book):
-Các địa chỉ đã lưu của một **Khách hàng**, có một địa chỉ mặc định.
+Các địa chỉ đã lưu của một **Khách hàng**, có một địa chỉ mặc định. Địa chỉ theo địa giới 2 cấp: Tỉnh/Thành phố → Phường/Xã chọn từ danh mục hành chính (không còn Quận/Huyện; địa chỉ lưu trước đó có thể còn).
 
 **Địa chỉ giao hàng** (Shipping address):
 Bản chụp một địa chỉ trong **Sổ địa chỉ** tại thời điểm **Checkout**; không đổi theo sổ sau đó.
@@ -74,11 +77,17 @@ Cam kết mua của một **Khách hàng**, chụp lại giá, sản phẩm và 
 _Avoid_: purchase, transaction
 
 **Trạng thái đơn** (Order status):
-Tiến trình xử lý **Đơn hàng**: `chờ xác nhận (pending) → đã xác nhận (confirmed) → đang giao (shipping) → đã giao (delivered)`, hoặc `đã hủy (cancelled)`.
+Tiến trình xử lý **Đơn hàng**: `chờ xác nhận (pending) → đã xác nhận (confirmed) → đang giao (shipping) → đã giao (delivered)`, hoặc `đã hủy (cancelled)`. **Admin** xác nhận và giao; đơn `đang giao` chỉ **Khách hàng** chuyển tiếp: **Đã nhận hàng** (→ `đã giao`) hoặc **Trả hàng** (→ `đã hủy`).
 _Avoid_: processing, shipped, completed
 
+**Đã nhận hàng** (Receipt confirmation):
+**Khách hàng** xác nhận đã nhận đơn `đang giao`, đơn chuyển `đã giao`; đơn **COD** được ghi nhận đã thanh toán lúc này.
+
+**Trả hàng** (Return):
+**Khách hàng** từ chối nhận đơn `đang giao`: đơn chuyển `đã hủy` như **Hủy đơn** (hoàn **Tồn kho**, lượt **Voucher**, hoàn tiền nếu đã thanh toán) và được ghi nhận là đã trả hàng.
+
 **Hủy đơn** (Cancellation):
-Kết thúc **Đơn hàng** trước khi giao, hoàn lại **Tồn kho** và lượt **Voucher** đúng một lần. **Khách hàng** chỉ hủy được đơn chưa **Thanh toán** ở `pending`/`confirmed`; đơn đã thanh toán chỉ **Admin** hủy. Đơn **Thanh toán mock** chưa trả tiền sau 30 phút tự hủy.
+Kết thúc **Đơn hàng** trước khi giao (đơn `đang giao` chỉ kết thúc bằng **Trả hàng**), hoàn lại **Tồn kho** và lượt **Voucher** đúng một lần. **Khách hàng** chỉ hủy được đơn chưa **Thanh toán** ở `pending`/`confirmed`; đơn đã thanh toán chỉ **Admin** hủy. Đơn **Thanh toán mock** chưa trả tiền sau 30 phút tự hủy.
 
 **Thanh toán** (Payment):
 Việc trả tiền cho một **Đơn hàng**; mỗi đơn có tối đa một bản ghi thanh toán.
@@ -96,7 +105,10 @@ _Avoid_: thanh toán online (khi chưa nói rõ là giả lập), VNPay, MoMo
 ## Sau mua
 
 **Đánh giá** (Review):
-Nhận xét và số sao của một **Khách hàng** cho **Sản phẩm** đã nhận trong **Đơn hàng** `đã giao` (kể cả sản phẩm đã ngừng bán); mỗi khách một đánh giá mỗi sản phẩm, chỉ hiển thị công khai sau khi **Admin** duyệt.
+Nhận xét và số sao của một **Khách hàng** cho **Sản phẩm** trong **Đơn hàng** `đã giao` hoặc đã **Trả hàng** (kể cả sản phẩm đã ngừng bán; đơn hủy trước khi giao thì không); mỗi khách một đánh giá mỗi sản phẩm. Hiển thị công khai ngay khi gửi; **Admin** ẩn hoặc xóa đánh giá vi phạm.
+
+**Liên hệ** (Contact request):
+Yêu cầu hỗ trợ **Khách hàng** đã đăng nhập gửi từ trang Liên hệ, chỉ gồm chủ đề và nội dung (tên, email lấy từ tài khoản). **Admin** trả lời ngay trên yêu cầu; khách xem phản hồi ở trang Liên hệ.
 
 **Wishlist**:
 Danh sách **Sản phẩm** yêu thích của một **Khách hàng**; chỉ hiện và chỉ nhận sản phẩm đang bán.

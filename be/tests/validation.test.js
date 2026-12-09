@@ -9,9 +9,8 @@ import { rateLimit } from '../src/middlewares/rateLimit.js';
 const validAddress = {
   recipientName: 'Nguyễn Văn A',
   phone: '0901234567',
-  province: 'Hồ Chí Minh',
-  district: 'Quận 1',
-  ward: 'Bến Nghé',
+  province: 'Thành phố Hồ Chí Minh',
+  ward: 'Phường Sài Gòn',
   streetAddress: '1 Nguyễn Huệ'
 };
 

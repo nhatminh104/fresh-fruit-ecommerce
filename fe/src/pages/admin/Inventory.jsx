@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Package, PackageX, PencilLine, RefreshCw, Search, X } from 'lucide-react';
-import { AdminPage, Badge, EmptyRow, FilterTabs, PageIntro, Panel, StatTile } from '../../components/admin/AdminUI';
+import { AlertTriangle, CheckCircle2, Package, PackageX, PencilLine, RefreshCw } from 'lucide-react';
+import { AdminPage, Badge, EmptyRow, FilterTabs, PageIntro, Panel, StatTile, SearchBox } from '../../components/admin/AdminUI';
 import { inputCls, labelCls, table } from '../../components/admin/adminStyles';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
@@ -120,27 +120,7 @@ export default function Inventory() {
 
       <Panel bodyClassName="">
         <div className="flex flex-col gap-3 border-b border-surface-border p-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative w-full lg:max-w-xs">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-light" aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              aria-label="Tìm sản phẩm"
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm theo tên sản phẩm..."
-              className={`${inputCls} py-2 pl-9 pr-9`}
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-muted hover:bg-surface-muted hover:text-ink"
-                aria-label="Xóa tìm kiếm"
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
+          <SearchBox value={search} onChange={setSearch} label="Tìm sản phẩm" placeholder="Tìm theo tên sản phẩm..." className="w-full lg:max-w-xs" />
           <FilterTabs tabs={tabs} value={stockFilter} onChange={setStockFilter} label="Lọc theo tồn kho" />
         </div>
 

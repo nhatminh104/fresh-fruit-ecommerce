@@ -10,12 +10,18 @@ export const DEFAULT_LOW_STOCK_AT = 5;
 export const ORDER_STATUS_TRANSITIONS = {
   pending: ['confirmed', 'cancelled'],
   confirmed: ['shipping', 'cancelled'],
-  shipping: ['delivered'],
+  shipping: [],
   delivered: [],
   cancelled: [],
 };
 
+// Đơn ở trạng thái này chờ Khách hàng phản hồi: Đã nhận hàng (-> delivered) hoặc Trả hàng (-> cancelled).
+export const CUSTOMER_RESPONSE_STATUS = 'shipping';
+
 export const CANCELLABLE_STATUSES = Object.keys(ORDER_STATUS_TRANSITIONS).filter((from) => ORDER_STATUS_TRANSITIONS[from].includes('cancelled'));
+
+// Trạng thái đích Admin được đặt (mọi bước trong ORDER_STATUS_TRANSITIONS).
+export const ADMIN_ORDER_TARGETS = [...new Set(Object.values(ORDER_STATUS_TRANSITIONS).flat())];
 
 export const PREPAID_METHODS = ['mock'];
 
@@ -30,3 +36,6 @@ export const awaitingPrepayment = (order) => PREPAID_METHODS.includes(order?.pay
 
 // Giới hạn số lượng đến từ Tồn kho (còn ít hơn trần 50) chứ không phải từ trần 50 mỗi sản phẩm.
 export const limitedByStock = (stock) => stock != null && Number(stock) < MAX_QUANTITY_PER_ITEM;
+
+// Đơn cho phép Đánh giá: đã giao, hoặc Khách hàng đã Trả hàng lúc đang giao (đã thấy hàng). Đơn hủy trước khi giao thì không.
+export const isReviewableOrder = (order) => order?.status === 'delivered' || (order?.status === 'cancelled' && Boolean(order?.returnedAt));

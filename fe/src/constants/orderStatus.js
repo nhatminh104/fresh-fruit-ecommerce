@@ -1,6 +1,6 @@
 // Nhãn và quy tắc của Đơn hàng / Thanh toán: nguồn duy nhất cho trang khách, trang admin và biểu đồ.
 // Chữ theo GLOSSARY.md.
-import { ORDER_STATUS_TRANSITIONS, awaitingPrepayment } from './businessRules';
+import { CUSTOMER_RESPONSE_STATUS, ORDER_STATUS_TRANSITIONS, awaitingPrepayment } from './businessRules';
 
 export const ORDER_STATUS_OPTIONS = [
   { value: 'pending', label: 'Chờ xác nhận' },
@@ -11,11 +11,11 @@ export const ORDER_STATUS_OPTIONS = [
 ];
 export const ORDER_STATUS_LABEL = Object.fromEntries(ORDER_STATUS_OPTIONS.map(({ value, label }) => [value, label]));
 
-// Nút admin chuyển đơn sang trạng thái đích.
+// Nút admin chuyển đơn sang trạng thái đích. Không có `delivered`: đơn đang giao chờ Khách hàng
+// bấm Đã nhận hàng / Trả hàng (CUSTOMER_RESPONSE_STATUS).
 const ORDER_ACTIONS = {
   confirmed: { label: 'Xác nhận', style: 'primary' },
   shipping: { label: 'Giao hàng', style: 'primary' },
-  delivered: { label: 'Đã giao', style: 'secondary' },
   cancelled: { label: 'Hủy đơn', style: 'danger' },
 };
 // Đơn trả trước chưa trả tiền (awaitingPrepayment, luật dùng chung với backend): cửa hàng chỉ được hủy.
@@ -23,6 +23,9 @@ export const nextOrderActions = (order) =>
   (ORDER_STATUS_TRANSITIONS[order?.status] || [])
     .filter((to) => to === 'cancelled' || !awaitingPrepayment(order))
     .map((to) => ({ status: to, ...ORDER_ACTIONS[to] }));
+
+// Đơn đang chờ Khách hàng xác nhận nhận hàng hoặc trả hàng: Admin không còn thao tác.
+export const awaitingCustomer = (order) => order?.status === CUSTOMER_RESPONSE_STATUS;
 
 export const PAYMENT_STATUS_OPTIONS = [
   { value: 'pending', label: 'Chưa thanh toán', tone: 'warning' },

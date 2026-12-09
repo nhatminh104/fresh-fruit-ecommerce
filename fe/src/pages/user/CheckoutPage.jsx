@@ -3,7 +3,6 @@ import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Check, CreditCard, MapPin, Plus, ShoppingCart, StickyNote, Tag } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import ProductImage from '../../components/common/ProductImage';
-import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import ErrorMessage from '../../components/common/ErrorMessage';
 import Loading from '../../components/common/Loading';
@@ -18,23 +17,17 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { PAYMENT_METHODS } from '../../constants/orderStatus';
 import { PREPAID_METHODS } from '../../constants/businessRules';
+import AddressFormFields from '../../components/address/AddressFormFields';
+import { formatAddress } from '../../utils/address';
 
 const blankAddress = {
   recipientName: '',
   phone: '',
   province: '',
-  district: '',
   ward: '',
   streetAddress: '',
 };
-const ADDRESS_FIELDS = [
-  ['recipientName', 'Người nhận'],
-  ['phone', 'Số điện thoại'],
-  ['province', 'Tỉnh / thành phố'],
-  ['district', 'Quận / huyện'],
-  ['ward', 'Phường / xã'],
-  ['streetAddress', 'Địa chỉ cụ thể'],
-];
+const REQUIRED_ADDRESS_FIELDS = Object.keys(blankAddress);
 
 const CRUMBS = [{ label: 'Giỏ hàng', to: '/cart' }, { label: 'Thanh toán' }];
 const BOX = 'rounded-lg border border-surface-border bg-white p-4 sm:p-5';
@@ -142,12 +135,10 @@ export default function CheckoutPage() {
 
   const totals = useMemo(() => checkoutTotals(subtotal, quote), [subtotal, quote]);
 
-  const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
-
   // Địa chỉ mới được lưu vào sổ địa chỉ đúng một lần rồi được chọn; đặt hàng lại không tạo địa chỉ trùng.
   async function saveNewAddress() {
     setAddressError('');
-    if (ADDRESS_FIELDS.some(([field]) => !String(form[field] || '').trim())) {
+    if (REQUIRED_ADDRESS_FIELDS.some((field) => !String(form[field] || '').trim())) {
       setAddressError('Vui lòng nhập đầy đủ thông tin địa chỉ.');
       return;
     }
@@ -257,15 +248,11 @@ export default function CheckoutPage() {
               </div>
               {newAddress ? (
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  {ADDRESS_FIELDS.map(([field, label]) => (
-                    <Input
-                      key={field}
-                      label={label}
-                      value={form[field]}
-                      onChange={update(field)}
-                      className={field === 'streetAddress' ? 'sm:col-span-2' : ''}
-                    />
-                  ))}
+                  <AddressFormFields
+                    idPrefix="checkout-address"
+                    value={form}
+                    onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
+                  />
                   {addressError && <p className="text-sm font-semibold text-red-600 sm:col-span-2">{addressError}</p>}
                   <div className="sm:col-span-2">
                     <Button type="button" onClick={saveNewAddress} disabled={savingAddress}>
@@ -295,7 +282,7 @@ export default function CheckoutPage() {
                           )}
                         </span>
                         <span className="mt-1 block text-ink-muted">
-                          {address.streetAddress}, {address.ward}, {address.district}, {address.province}
+                          {formatAddress(address)}
                         </span>
                       </span>
                     </label>

@@ -15,8 +15,8 @@ import Review from '../src/modules/reviews/review.model.js';
 import Address from '../src/modules/addresses/address.model.js';
 import Cart from '../src/modules/carts/cart.model.js';
 import AuthSession from '../src/modules/auth/auth.model.js';
-import { createOrder as createOrderFromCart, cancelOrder } from '../src/modules/orders/order.service.js';
-import { createReview } from '../src/modules/reviews/review.service.js';
+import { createOrder as createOrderFromCart, cancelOrder, receiveOrder } from '../src/modules/orders/order.service.js';
+import { createReview, migrateLegacyApproval } from '../src/modules/reviews/review.service.js';
 import { addItem, getCart, updateItem, removeItem } from '../src/modules/carts/cart.service.js';
 import { listAddresses, createAddress, updateAddress, deleteAddress } from '../src/modules/addresses/address.service.js';
 import { updateOrder, updateUser, createProduct, updateProduct, updateVoucher, dashboard, counters, shopMonthStart } from '../src/modules/admin/admin.service.js';
@@ -43,9 +43,8 @@ async function createOrder({ items, shippingAddress, ...input }) {
 const validAddress = {
   recipientName: 'Nguyễn Văn A',
   phone: '0901234567',
-  province: 'Hồ Chí Minh',
-  district: 'Quận 1',
-  ward: 'Bến Nghé',
+  province: 'Thành phố Hồ Chí Minh',
+  ward: 'Phường Sài Gòn',
   streetAddress: '1 Nguyễn Huệ'
 };
 
@@ -188,7 +187,7 @@ test('review requires a delivered order containing the product', async () => {
   await Order.updateOne({ _id: order._id }, { $set: { status: 'delivered' } });
 
   const review = await createReview({ user: user._id, product: product._id, rating: 5, comment: 'Rất ngon' });
-  assert.equal(review.isApproved, false);
+  assert.equal(review.isHidden, false, 'đánh giá hiển thị ngay, không chờ duyệt');
   assert.equal(review.order.toString(), order._id.toString());
 
   // Duplicate review rejected
@@ -196,6 +195,41 @@ test('review requires a delivered order containing the product', async () => {
     () => createReview({ user: user._id, product: product._id, rating: 4 }),
     (error) => error.status === 409
   );
+});
+
+test('đánh giá cũ chưa duyệt bị ẩn, đã duyệt vẫn hiện; chạy lại không đổi gì', async () => {
+  const user = await createUser();
+  const { product } = await setupCatalog(20);
+  const other = await createUser();
+  const third = await createUser();
+  await Review.collection.insertMany([
+    { user: user._id, product: product._id, rating: 5, isApproved: true },
+    { user: other._id, product: product._id, rating: 1, isApproved: false },
+    { user: third._id, product: product._id, rating: 4 }
+  ]);
+  assert.equal(await migrateLegacyApproval(), 2);
+  const byRating = Object.fromEntries((await Review.collection.find().toArray()).map((r) => [r.rating, r]));
+  assert.equal(byRating[5].isHidden, false);
+  assert.equal(byRating[1].isHidden, true, 'chưa duyệt thì không tự công khai');
+  assert.equal(byRating[4].isHidden, undefined, 'đánh giá mới không đụng tới');
+  assert.ok(Object.values(byRating).every((r) => !('isApproved' in r)));
+  assert.equal(await migrateLegacyApproval(), 0);
+});
+
+test('đơn đã hủy: chỉ đơn khách trả hàng lúc đang giao được đánh giá, đơn hủy trước khi giao thì không', async () => {
+  const user = await createUser();
+  const { product } = await setupCatalog(20);
+  const cancelled = await makeOrder(user, product, 1);
+  await Order.updateOne({ _id: cancelled._id }, { $set: { status: 'cancelled', cancelledAt: new Date() } });
+  await assert.rejects(
+    () => createReview({ user: user._id, product: product._id, order: cancelled._id, rating: 2 }),
+    (error) => error.status === 403
+  );
+
+  const returned = await makeOrder(user, product, 1);
+  await Order.updateOne({ _id: returned._id }, { $set: { status: 'cancelled', cancelledAt: new Date(), returnedAt: new Date() } });
+  const review = await createReview({ user: user._id, product: product._id, order: returned._id, rating: 2, comment: 'Dập nhiều' });
+  assert.equal(review.order.toString(), returned._id.toString());
 });
 
 test('đánh giá từ trang đơn hàng: gắn đúng đơn đã giao, đơn chưa giao bị từ chối', async () => {
@@ -274,9 +308,14 @@ test('admin order transitions follow allowedTransitions and reject invalid jumps
   updated = await updateOrder(order._id, 'shipping');
   assert.equal(updated.status, 'shipping');
 
-  updated = await updateOrder(order._id, 'delivered');
+  // shipping waits for the customer: admin can neither deliver nor cancel
+  await assert.rejects(() => updateOrder(order._id, 'delivered'), (error) => error.status === 400);
+  await assert.rejects(() => updateOrder(order._id, 'cancelled'), (error) => error.status === 400);
+
+  // customer confirms receipt -> delivered, COD -> paid
+  updated = await receiveOrder({ userId: user._id, orderId: String(order._id) });
   assert.equal(updated.status, 'delivered');
-  assert.equal(updated.paymentStatus, 'paid'); // COD delivered -> paid
+  assert.equal(updated.paymentStatus, 'paid');
 
   // delivered is terminal
   await assert.rejects(() => updateOrder(order._id, 'cancelled'), (error) => error.status === 400);
@@ -423,8 +462,8 @@ test('dashboard liệt kê sản phẩm sắp hết hàng; counters khớp dashb
 
   const stats = await dashboard();
   assert.deepEqual(stats.lowStockProducts.map((p) => [p.name, p.stock, p.lowStockAt]), [['Ổi', 0, 5], ['Cam', 1, 5], ['Lê', 3, 5]]);
-  assert.deepEqual(await counters(), { pendingOrders: stats.pendingOrders, lowStockCount: stats.lowStockCount });
-  assert.deepEqual(await counters(), { pendingOrders: 1, lowStockCount: 3 });
+  assert.deepEqual(await counters(), { pendingOrders: stats.pendingOrders, lowStockCount: stats.lowStockCount, openContacts: 0 });
+  assert.deepEqual(await counters(), { pendingOrders: 1, lowStockCount: 3, openContacts: 0 });
 });
 
 // Dashboard revenue rules: pending unpaid excluded, delivered/paid included, cancelled excluded
@@ -455,7 +494,7 @@ test('dashboard returns customers, pending orders, top product image and latest 
   await makeOrder(user, product, 1); // pending
   const delivered = await makeOrder(user, product, 3);
   await Order.updateOne({ _id: delivered._id }, { $set: { status: 'delivered', paymentStatus: 'paid' } });
-  await Review.create({ user: user._id, product: product._id, order: delivered._id, rating: 5, comment: 'Ngọt', isApproved: false });
+  await Review.create({ user: user._id, product: product._id, order: delivered._id, rating: 5, comment: 'Ngọt', isHidden: true });
 
   const stats = await dashboard();
   assert.equal(stats.customers, (await User.countDocuments({ role: 'customer' })));
@@ -466,7 +505,7 @@ test('dashboard returns customers, pending orders, top product image and latest 
   assert.equal(top.image, 'https://img/a.jpg');
   assert.equal(top.price, 100000);
   assert.equal(stats.latestReviews.length, 1);
-  assert.equal(stats.latestReviews[0].isApproved, false);
+  assert.equal(stats.latestReviews[0].isHidden, true);
   assert.equal(stats.latestReviews[0].product.name, product.name);
   assert.equal(stats.latestReviews[0].user.fullName, user.fullName);
 });

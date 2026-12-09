@@ -36,7 +36,7 @@ export default function AdminLayout() {
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onLogout={handleLogout}
-        badges={{ '/admin/orders': stats?.pendingOrders, '/admin/inventory': stats?.lowStockCount }}
+        badges={{ '/admin/orders': stats?.pendingOrders, '/admin/inventory': stats?.lowStockCount, '/admin/reviews': stats?.openContacts }}
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <AdminHeader onMenuClick={() => setSidebarOpen(true)} onLogout={handleLogout} stats={stats} />

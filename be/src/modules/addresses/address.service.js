@@ -2,7 +2,7 @@ import Address from './address.model.js';
 import { lockUsers } from '../users/user.lock.js';
 import { inTransaction } from '../../utils/transaction.js';
 
-const WRITABLE_FIELDS = ['recipientName', 'phone', 'province', 'district', 'ward', 'streetAddress', 'isDefault'];
+const WRITABLE_FIELDS = ['recipientName', 'phone', 'province', 'ward', 'streetAddress', 'isDefault'];
 const pickWritable = (data = {}) => Object.fromEntries(WRITABLE_FIELDS.filter((field) => data[field] !== undefined).map((field) => [field, data[field]]));
 
 // Mọi thay đổi sổ địa chỉ chạy trong transaction và khóa document User của khách trước:
@@ -44,6 +44,8 @@ export async function updateAddress(userId, addressId, data) {
     if (!address) return null;
     if (payload.isDefault) await Address.updateMany({ user: userId, _id: { $ne: addressId } }, { $set: { isDefault: false } }, { session });
     Object.assign(address, payload);
+    // Chọn lại tỉnh/phường theo địa giới 2 cấp: bỏ Quận/Huyện cũ.
+    if (payload.province !== undefined) address.district = undefined;
     await address.save({ session });
     // Bỏ cờ mặc định: chuyển cho địa chỉ khác; nếu đây là địa chỉ duy nhất thì nó vẫn là mặc định.
     await ensureDefault(userId, session, addressId);

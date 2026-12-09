@@ -19,6 +19,10 @@ const UNPAID_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 try {
   const db = await connectDatabase();
   console.log(`MongoDB connected to ${db.name} (replica set ${db.replicaSet})`);
+  // Đánh giá cũ chưa duyệt phải ẩn trước khi API phục vụ (đánh giá giờ hiển thị ngay, Admin ẩn sau).
+  const { migrateLegacyApproval } = await import('./modules/reviews/review.service.js');
+  const migratedReviews = await migrateLegacyApproval();
+  if (migratedReviews) console.log(`Đã chuyển ${migratedReviews} đánh giá cũ sang cơ chế ẩn/hiện`);
   const server = app.listen(port, host, () => console.log(`Fresh Fruit API listening on ${port}`));
   // Định kỳ hủy đơn Thanh toán mock quá hạn chưa trả tiền, trả lại tồn kho và lượt voucher.
   const { expireUnpaidOrders } = await import('./modules/orders/order.service.js');

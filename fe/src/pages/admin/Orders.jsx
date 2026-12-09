@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { RefreshCw, Search, X, Eye } from 'lucide-react';
-import { AdminPage, Badge, EmptyRow, FilterTabs, ListPagination, PageIntro, Panel } from '../../components/admin/AdminUI';
+import { RefreshCw, Eye } from 'lucide-react';
+import { AdminPage, Badge, EmptyRow, FilterTabs, ListPagination, PageIntro, Panel, SearchBox } from '../../components/admin/AdminUI';
 import { useListQuery } from '../../hooks/useListQuery';
-import { inputCls, table, selectCls } from '../../components/admin/adminStyles';
+import { table, selectCls } from '../../components/admin/adminStyles';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
 import Button from '../../components/common/Button';
@@ -13,7 +13,7 @@ import { listAdmin, updateAdmin } from '../../services/adminService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
 import { getErrorMessage } from '../../utils/errorMessage';
-import { nextOrderActions, ORDER_STATUS_OPTIONS, PAYMENT_METHOD, PAYMENT_STATUS, PAYMENT_STATUS_OPTIONS } from '../../constants/orderStatus';
+import { awaitingCustomer, nextOrderActions, ORDER_STATUS_OPTIONS, PAYMENT_METHOD, PAYMENT_STATUS, PAYMENT_STATUS_OPTIONS } from '../../constants/orderStatus';
 
 const SEARCH_FIELDS = ['orderCode', 'user.fullName', 'user.email'];
 const STATUS_VALUES = new Set(ORDER_STATUS_OPTIONS.map((option) => option.value));
@@ -85,7 +85,6 @@ export default function Orders() {
     ];
   }, [orders]);
 
-
   const requestStatusChange = (order, status) => {
     const label = nextOrderActions(order).find((action) => action.status === status)?.label || status;
     setPendingStatus({ order, status, label });
@@ -144,27 +143,7 @@ export default function Orders() {
 
       <Panel bodyClassName="">
         <div className="flex flex-wrap items-center gap-3 border-b border-surface-border p-4">
-          <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-light" aria-hidden="true" />
-            <input
-              type="text"
-              value={search}
-              aria-label="Tìm đơn hàng"
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Mã đơn, tên hoặc email khách..."
-              className={`${inputCls} py-2 pl-9 pr-9`}
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-muted hover:bg-surface-muted hover:text-ink"
-                aria-label="Xóa tìm kiếm"
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
+          <SearchBox value={search} onChange={setSearch} label="Tìm đơn hàng" placeholder="Mã đơn, tên hoặc email khách..." className="min-w-[220px] flex-1 sm:max-w-xs" />
           <select
             value={paymentFilter}
             aria-label="Lọc theo thanh toán"
@@ -231,7 +210,7 @@ export default function Orders() {
                         </div>
                       </td>
                       <td className={`${table.td} whitespace-nowrap`}>
-                        <OrderStatusBadge status={order.status} />
+                        <OrderStatusBadge order={order} />
                       </td>
                       <td className={table.td}>
                         <div className="flex justify-end gap-2 whitespace-nowrap">
@@ -243,6 +222,11 @@ export default function Orders() {
                           >
                             <Eye size={15} aria-hidden="true" />
                           </Link>
+                          {awaitingCustomer(order) && (
+                            <span className="self-center text-xs font-semibold text-indigo-700" title="Đơn đang giao: chờ khách bấm Đã nhận hàng hoặc Trả hàng">
+                              Chờ khách xác nhận
+                            </span>
+                          )}
                           {nextOrderActions(order).map(({ status, label, style }) => (
                             <Button
                               key={status}

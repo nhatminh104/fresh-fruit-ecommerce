@@ -4,6 +4,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { verifyToken } from '../utils/token.js';
 import User from '../modules/users/user.model.js';
 import AuthSession from '../modules/auth/auth.model.js';
+import { assertActiveAccount } from '../modules/users/user.status.js';
 
 export const requireAuth = asyncHandler(async (req, res, next) => {
   const match = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization || ''));
@@ -29,7 +30,7 @@ export const requireAuth = asyncHandler(async (req, res, next) => {
   ]);
 
   if (!user || !session) throw new ApiError(401, 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn');
-  if (user.status !== 'active') throw new ApiError(403, 'Tài khoản chưa được kích hoạt');
+  assertActiveAccount(user);
 
   req.user = user;
   req.auth = { sessionId: String(session._id) };

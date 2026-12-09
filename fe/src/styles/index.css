@@ -36,6 +36,11 @@
   html {
     scroll-behavior: smooth;
   }
+  /* Ô mật khẩu đã có nút ẩn/hiện riêng (components/common/Input.jsx): tắt nút gốc của Edge/IE để không bị hai icon. */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
   body {
     @apply m-0 bg-white font-sans text-ink antialiased selection:bg-brand-50 selection:text-brand-700;
     background-color: #ffffff;

@@ -7,7 +7,9 @@ const userSchema = new mongoose.Schema({
   phone: { type: String, trim: true },
   avatar: String,
   role: { type: String, enum: ['customer', 'admin'], default: 'customer', index: true },
-  status: { type: String, enum: ['active', 'inactive', 'blocked'], default: 'active', index: true },
+  // deleted: Admin xóa mềm (deletedAt); như blocked, không đăng nhập được.
+  status: { type: String, enum: ['active', 'inactive', 'blocked', 'deleted'], default: 'active', index: true },
+  deletedAt: Date,
   passwordResetTokenHash: { type: String, select: false },
   passwordResetExpiresAt: { type: Date, select: false },
   // Dấu ghi nội bộ để tuần tự hóa transaction đụng tới cùng người dùng (xem users/user.lock.js).

@@ -1,7 +1,7 @@
 // Kiểm thử end-to-end trên trình duyệt (Chrome headless qua DevTools Protocol), không cần thư viện ngoài.
 // Chạy trên database riêng `fresh-fruit-e2e-test` (cùng máy chủ MongoDB với MONGODB_URI, khác tên database):
 // xóa sạch, tạo bộ dữ liệu nhỏ của riêng e2e (danh mục, sản phẩm, voucher, đánh giá, admin với mật khẩu ngẫu nhiên),
-// bật API (:5001) + vite preview (:4174) rồi đi qua 27 bước của khách và admin.
+// bật API (:5001) + vite preview (:4174) rồi đi qua các bước của khách và admin.
 //
 //   npm --prefix fe run build     # cần fe/dist (API mặc định http://localhost:5001/api)
 //   npm run test:e2e              # = node scripts/e2e-browser.mjs
@@ -96,7 +96,7 @@ const products = await Product.create([
 await Voucher.create({ code: 'E2E10', description: 'Giảm 10% (dữ liệu e2e)', discountType: 'percent', discountValue: 10, maxDiscount: 50000, startDate: new Date(Date.now() - 86400000), endDate: new Date(Date.now() + 30 * 86400000) });
 await User.create({ fullName: 'Quản trị E2E', email: ADMIN.email, password: await hashPassword(ADMIN.password), role: 'admin' });
 const reviewer = await User.create({ fullName: 'Khách Đánh Giá', email: 'reviewer@e2e.test', password: await hashPassword(crypto.randomBytes(12).toString('hex') + 'a1') });
-await Review.create({ user: reviewer._id, product: products[0]._id, order: new mongoose.Types.ObjectId(), rating: 5, comment: 'Xoài ngọt, giao nhanh', isApproved: true });
+await Review.create({ user: reviewer._id, product: products[0]._id, order: new mongoose.Types.ObjectId(), rating: 5, comment: 'Xoài ngọt, giao nhanh' });
 await mongoose.disconnect();
 console.log('dữ liệu e2e xong');
 
@@ -198,6 +198,17 @@ const fill = async (key, value) => {
   })()`);
   if (!ok) throw new Error(`Không thấy ô "${key}"`);
 };
+// Chọn giá trị của <select> theo nhãn <label> (chờ tới khi có option đó, vd: danh sách phường tải sau khi chọn tỉnh).
+const choose = async (labelText, value) => {
+  const find = `[...document.querySelectorAll('label')].find((l) => l.textContent.trim().replace(/\\s*\\*$/, '').trim() === ${JSON.stringify(labelText)})`;
+  await waitFor(`(() => { const l = ${find}; const el = l && document.getElementById(l.htmlFor); return el && !el.disabled && [...el.options].some((o) => o.value === ${JSON.stringify(value)}); })()`, `lựa chọn "${value}"`);
+  await run(`(() => {
+    const el = document.getElementById(${find}.htmlFor);
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await sleep(200);
+};
 // Bấm phần tử (button/a) có chữ trùng khớp; scope là selector CSS tùy chọn.
 const click = async (text, scope = 'body') => {
   const ok = await run(`(() => {
@@ -276,6 +287,16 @@ try {
     await waitFor(`document.querySelector('[name=fullName]')`, 'form đăng ký');
   });
 
+  await step('Đăng ký: nút con mắt ẩn/hiện mật khẩu', async () => {
+    await fill('password', 'ThuMatKhau1');
+    const typeOf = `document.querySelector('[name=password]').type`;
+    await waitFor(`${typeOf} === 'password'`, 'mật khẩu đang ẩn');
+    await run(`document.querySelector('[name=password]').parentElement.querySelector('button[aria-label="Hiện mật khẩu"]').click()`);
+    await waitFor(`${typeOf} === 'text'`, 'bấm con mắt thì hiện mật khẩu');
+    await run(`document.querySelector('[name=password]').parentElement.querySelector('button[aria-label="Ẩn mật khẩu"]').click()`);
+    await waitFor(`${typeOf} === 'password'`, 'bấm lần nữa thì ẩn lại');
+  });
+
   await step('Đăng ký mật khẩu xác nhận không khớp báo lỗi', async () => {
     await fill('fullName', NEW_USER.name);
     await fill('email', NEW_USER.email);
@@ -327,9 +348,10 @@ try {
     if (!(await run(hasText('Lưu và dùng địa chỉ này')))) await click('Thêm địa chỉ mới');
     await fill('Người nhận', NEW_USER.name);
     await fill('Số điện thoại', '0901234567');
-    await fill('Tỉnh / thành phố', 'Hồ Chí Minh');
-    await fill('Quận / huyện', 'Quận 1');
-    await fill('Phường / xã', 'Bến Nghé');
+    // Tỉnh/Thành phố -> Phường/Xã là dropdown phụ thuộc (địa giới 2 cấp, không còn Quận/Huyện).
+    await waitFor(`!document.body.innerText.includes('Quận/Huyện') && !document.body.innerText.includes('Quận / huyện')`, 'không còn ô Quận/Huyện');
+    await choose('Tỉnh/Thành phố', 'Thành phố Hồ Chí Minh');
+    await choose('Phường/Xã', 'Phường Sài Gòn');
     await fill('Địa chỉ cụ thể', '12 Lê Lợi');
     await click('Lưu và dùng địa chỉ này');
     await waitFor(`document.querySelector('input[name=address]:checked')`, 'địa chỉ đã chọn', 10000);
@@ -343,6 +365,16 @@ try {
     await go('/orders');
     if (!orderCode) throw new Error('Chưa có mã đơn từ bước trước');
     await waitFor(hasText(orderCode), `có ${orderCode}`);
+  });
+
+  await step('Liên hệ: chỉ nhập Chủ đề + Nội dung, gửi được khi đã đăng nhập', async () => {
+    await go('/contact');
+    await waitFor(all(hasText('Gửi tin nhắn'), hasText(NEW_USER.email)), 'form liên hệ ghi rõ tài khoản gửi');
+    await waitFor(`!document.getElementById('contact-name') && !document.getElementById('contact-email')`, 'không còn ô Họ tên / Email');
+    await fill('Chủ đề', `Hỏi đơn ${orderCode}`);
+    await fill('Nội dung', 'Khi nào đơn của tôi được giao?');
+    await click('Gửi yêu cầu', 'form');
+    await waitFor(all(hasText('Yêu cầu của bạn'), hasText('Đang chờ phản hồi')), 'yêu cầu hiện trong danh sách', 10000);
   });
 
   await step('Khách vào /admin bị chặn', async () => {
@@ -415,11 +447,24 @@ try {
     })()`, 'trạng thái đơn = confirmed', 10000);
   });
 
+  await step('Admin giao hàng; đơn đang giao không còn nút thao tác của admin', async () => {
+    await go('/admin/orders');
+    const rowHas = (text) => `[...document.querySelectorAll('tbody tr')].find((tr) => tr.innerText.includes(${JSON.stringify(orderCode)}))?.innerText.includes(${JSON.stringify(text)})`;
+    await waitFor(rowHas('Giao hàng'), 'nút Giao hàng trên dòng đơn');
+    await run(`[...[...document.querySelectorAll('tbody tr')].find((tr) => tr.innerText.includes(${JSON.stringify(orderCode)})).querySelectorAll('button')].find((b) => b.innerText.trim() === 'Giao hàng').click()`);
+    await sleep(500);
+    if (await run(`!!document.querySelector('[role=dialog]')`)) await run(`[...document.querySelectorAll('[role=dialog] button')].pop().click()`);
+    await waitFor(rowHas('Chờ khách xác nhận'), 'dòng đơn hiện Chờ khách xác nhận', 10000);
+    const buttons = await run(`[...[...document.querySelectorAll('tbody tr')].find((tr) => tr.innerText.includes(${JSON.stringify(orderCode)})).querySelectorAll('button')].length`);
+    if (buttons !== 0) throw new Error(`Đơn đang giao vẫn còn ${buttons} nút thao tác`);
+  });
+
   await step('Chi tiết đơn hiển thị sản phẩm và tổng tiền', async () => {
     await go('/admin/orders');
     await run(`[...document.querySelectorAll('a')].find((a) => a.innerText.includes(${JSON.stringify(orderCode)})).click()`);
     await waitFor(`location.pathname.startsWith('/admin/orders/')`, 'trang chi tiết');
     await waitFor(all(hasText('Tổng cộng'), hasText(NEW_USER.name)), 'tổng tiền + khách', 10000);
+    await waitFor(hasText('Đang chờ khách xác nhận'), 'chi tiết đơn đang giao không có nút đổi trạng thái');
   });
 
   await step('Tìm kiếm sản phẩm trong admin', async () => {
@@ -455,16 +500,72 @@ try {
     }
   });
 
-  await step('Người dùng mới có trong danh sách admin', async () => {
+  await step('Người dùng: không có chính mình, không đổi vai trò, chỉ Khóa/Xóa khách', async () => {
     await go('/admin/users');
+    await waitFor(`document.querySelectorAll('tbody tr').length > 0`, 'bảng người dùng');
+    await waitFor(`!document.body.innerText.includes(${JSON.stringify(ADMIN.email)})`, 'không thấy tài khoản admin đang đăng nhập');
+    await waitFor(`!document.body.innerText.includes('Đổi vai trò')`, 'không còn nút Đổi vai trò');
     await run(`(() => { const el = document.querySelector('input[type=search]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(NEW_USER.email)}); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await waitFor(hasText(NEW_USER.email), 'email người dùng mới', 5000);
+    await waitFor(`(() => { const t = [...document.querySelectorAll('tbody tr')].find((tr) => tr.innerText.includes(${JSON.stringify(NEW_USER.email)}))?.innerText || ''; return t.includes('Khóa') && t.includes('Xóa'); })()`, 'nút Khóa và Xóa trên dòng khách');
+  });
+
+  await step('Admin trả lời yêu cầu liên hệ ở tab Liên hệ', async () => {
+    await go('/admin/reviews?tab=contacts');
+    await waitFor(hasText(`Hỏi đơn ${orderCode}`), 'yêu cầu của khách', 10000);
+    await run(`[...[...document.querySelectorAll('tbody tr')].find((tr) => tr.innerText.includes(${JSON.stringify(orderCode)})).querySelectorAll('button')].find((b) => b.innerText.includes('Trả lời')).click()`);
+    await waitFor(`document.getElementById('contact-reply')`, 'ô trả lời');
+    await fill('contact-reply', 'Đơn của bạn đang được giao, dự kiến tới trong hôm nay.').catch(async () => {
+      await run(`(() => { const el = document.getElementById('contact-reply'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'Đơn của bạn đang được giao, dự kiến tới trong hôm nay.'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    });
+    await click('Gửi phản hồi', '[role=dialog]');
+    await waitFor(`[...document.querySelectorAll('tbody tr')].find((tr) => tr.innerText.includes(${JSON.stringify(orderCode)}))?.innerText.includes('Đã trả lời')`, 'trạng thái Đã trả lời', 10000);
   });
 
   await step('Admin đăng xuất về trang đăng nhập admin', async () => {
     await go('/admin');
     await run(`[...document.querySelectorAll('aside button')].find((b) => b.textContent.includes('Đăng xuất')).click()`);
     await waitFor(pathIs('/admin-login'), 'về /admin-login', 10000);
+  });
+
+  // ===== Khách phản hồi đơn đang giao =====
+  await step('Khách đăng nhập lại, thấy phản hồi liên hệ', async () => {
+    await go('/login');
+    await fill('email', NEW_USER.email);
+    await fill('password', NEW_USER.password);
+    await click('Đăng nhập', 'form');
+    await waitFor(pathIs('/'), 'về trang chủ', 15000);
+    await go('/contact');
+    await waitFor(all(hasText('Đã phản hồi'), hasText('dự kiến tới trong hôm nay')), 'phản hồi của cửa hàng', 10000);
+  });
+
+  await step('Khách bấm Đã nhận hàng: đơn chuyển Đã giao', async () => {
+    await go('/orders');
+    await run(`[...document.querySelectorAll('a')].find((a) => a.getAttribute('href')?.startsWith('/orders/') && a.closest('tr')?.innerText.includes(${JSON.stringify(orderCode)})).click()`);
+    await waitFor(all(hasText('Đã nhận hàng'), hasText('Trả hàng')), 'hai nút Đã nhận hàng / Trả hàng', 10000);
+    await click('Đã nhận hàng');
+    await waitFor(`!!document.querySelector('[role=dialog]')`, 'hộp xác nhận');
+    await run(`[...document.querySelectorAll('[role=dialog] button')].pop().click()`);
+    await waitFor(`(async () => {
+      const r = await fetch('${API}/orders', { headers: { Authorization: 'Bearer ' + sessionStorage.getItem('fresh.accessToken') } });
+      return (await r.json()).data.find((o) => o.orderCode === ${JSON.stringify(orderCode)})?.status === 'delivered';
+    })()`, 'trạng thái đơn = delivered', 10000);
+    await waitFor(`!document.body.innerText.includes('Trả hàng')`, 'hết nút Trả hàng');
+  });
+
+  await step('Khách đánh giá sản phẩm: hiển thị ngay, không chờ duyệt', async () => {
+    await click('Đánh giá', 'tbody');
+    await waitFor(`document.getElementById('order-review-comment')`, 'form đánh giá');
+    await run(`(() => { const el = document.getElementById('order-review-comment'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'E2E: trái cây tươi, đóng gói kỹ'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await click('Gửi đánh giá', '[role=dialog]');
+    await waitFor(hasText('Đã đánh giá'), 'sản phẩm đánh dấu đã đánh giá', 10000);
+    const productId = await run(`(async () => {
+      const r = await fetch('${API}/reviews/mine', { headers: { Authorization: 'Bearer ' + sessionStorage.getItem('fresh.accessToken') } });
+      const review = (await r.json()).data[0];
+      return review.product?._id || review.product;
+    })()`);
+    const publicReviews = await run(`fetch('${API}/reviews/product/${productId}').then((r) => r.json()).then((d) => d.data.map((x) => x.comment))`);
+    if (!publicReviews.includes('E2E: trái cây tươi, đóng gói kỹ')) throw new Error('Đánh giá chưa hiển thị công khai');
   });
 
   page.close();

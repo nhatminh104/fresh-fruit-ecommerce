@@ -2,6 +2,8 @@ import Order from '../orders/order.model.js';
 import Product from '../products/product.model.js';
 import { DEFAULT_LOW_STOCK_AT } from '../../config/businessRules.js';
 import Review from '../reviews/review.model.js';
+import Contact from '../contacts/contact.model.js';
+import { NOT_DELETED } from '../users/user.status.js';
 import User from '../users/user.model.js';
 import { LOW_STOCK_FILTER } from './admin.helpers.js';
 
@@ -17,11 +19,12 @@ export function shopMonthStart(monthsBack = 0, now = new Date()) {
 }
 
 export async function counters() {
-  const [pendingOrders, lowStockCount] = await Promise.all([
+  const [pendingOrders, lowStockCount, openContacts] = await Promise.all([
     Order.countDocuments({ status: 'pending' }),
-    Product.countDocuments(LOW_STOCK_FILTER)
+    Product.countDocuments(LOW_STOCK_FILTER),
+    Contact.countDocuments({ repliedAt: { $exists: false } })
   ]);
-  return { pendingOrders, lowStockCount };
+  return { pendingOrders, lowStockCount, openContacts };
 }
 
 export async function dashboard() {
@@ -29,8 +32,8 @@ export async function dashboard() {
   const monthStart = shopMonthStart(0);
 
   const [users, customers, pendingOrders, products, orders, revenue, ordersByStatus, ordersByPayment, monthlyRevenue, dailyRevenue, topProducts, lowStock, lowStockProducts, recentOrders, latestReviews] = await Promise.all([
-    User.countDocuments(),
-    User.countDocuments({ role: 'customer' }),
+    User.countDocuments(NOT_DELETED),
+    User.countDocuments({ role: 'customer', ...NOT_DELETED }),
     Order.countDocuments({ status: 'pending' }),
     Product.countDocuments({ isActive: true }),
     Order.countDocuments(),
@@ -72,7 +75,7 @@ export async function dashboard() {
     Product.countDocuments(LOW_STOCK_FILTER),
     Product.find(LOW_STOCK_FILTER).sort({ stock: 1, name: 1 }).limit(5).select({ name: 1, stock: 1, lowStockAt: 1, images: { $slice: 1 } }).lean(),
     Order.find().sort({ createdAt: -1 }).limit(5).populate('user', 'fullName email').select('orderCode status paymentStatus totalAmount createdAt user').lean(),
-    Review.find().sort({ createdAt: -1 }).limit(4).populate('user', 'fullName').populate('product', 'name images').select('rating comment isApproved createdAt user product').lean()
+    Review.find().sort({ createdAt: -1 }).limit(4).populate('user', 'fullName').populate('product', 'name images').select('rating comment isHidden createdAt user product').lean()
   ]);
 
   return {
