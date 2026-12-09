@@ -49,13 +49,11 @@ export default function ReviewsPage() {
                     </Link>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                        review.isApproved
-                          ? 'bg-brand-50 text-brand-700'
-                          : 'bg-amber-50 text-amber-700'
+                        review.isHidden ? 'bg-surface-subtle text-ink-muted' : 'bg-brand-50 text-brand-700'
                       }`}
-                      title={review.isApproved ? 'Đã hiển thị công khai' : 'Đang chờ quản trị viên duyệt'}
+                      title={review.isHidden ? 'Quản trị viên đã ẩn đánh giá này' : 'Đang hiển thị công khai'}
                     >
-                      {review.isApproved ? 'Đã duyệt' : 'Chờ duyệt'}
+                      {review.isHidden ? 'Đã bị ẩn' : 'Đang hiển thị'}
                     </span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">

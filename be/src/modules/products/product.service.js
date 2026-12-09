@@ -7,12 +7,12 @@ import { sellableFilter } from './sellable.js';
 // Query lặp key (?a=1&a=2) thành mảng; chỉ nhận giá trị chuỗi.
 const text = (value) => (typeof value === 'string' ? value.trim() : undefined);
 
-// Điểm đánh giá tính lúc đọc, chỉ từ Đánh giá đã duyệt: { average (1 chữ số thập phân), count }.
+// Điểm đánh giá tính lúc đọc, chỉ từ Đánh giá đang hiển thị (chưa bị Admin ẩn): { average (1 chữ số thập phân), count }.
 // Sản phẩm chưa có đánh giá nhận { average: null, count: 0 }.
 async function withRatings(products) {
   if (!products.length) return products;
   const stats = await Review.aggregate([
-    { $match: { product: { $in: products.map((item) => item._id) }, isApproved: true } },
+    { $match: { product: { $in: products.map((item) => item._id) }, isHidden: { $ne: true } } },
     { $group: { _id: '$product', average: { $avg: '$rating' }, count: { $sum: 1 } } }
   ]);
   const byProduct = new Map(stats.map((row) => [String(row._id), row]));

@@ -1,5 +1,6 @@
 // Mô tả OpenAPI 3 của Fresh Fruit API, hiển thị bằng Swagger UI tại /api/docs.
 // Đây là tài liệu API duy nhất của dự án: khi thêm/sửa endpoint hoặc trường trả về, cập nhật file này.
+import { ADMIN_ORDER_TARGETS } from '../config/businessRules.js';
 
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 const idParam = (name = 'id', description = 'ObjectId') => ({ name, in: 'path', required: true, schema: { type: 'string' }, description });
@@ -40,10 +41,12 @@ const voucherBody = {
 const addressBody = {
   type: 'object',
   properties: {
-    recipientName: { type: 'string' }, phone: { type: 'string' }, province: { type: 'string' }, district: { type: 'string' },
-    ward: { type: 'string' }, streetAddress: { type: 'string' }, isDefault: { type: 'boolean' }
+    recipientName: { type: 'string' }, phone: { type: 'string' },
+    province: { type: 'string', description: 'Tên Tỉnh/Thành phố theo địa giới 2 cấp (34 tỉnh, từ 01/07/2025).' },
+    ward: { type: 'string', description: 'Tên Phường/Xã, phải thuộc province. Quận/Huyện không còn nhận.' },
+    streetAddress: { type: 'string' }, isDefault: { type: 'boolean' }
   },
-  example: { recipientName: 'Nguyễn Văn A', phone: '0901234567', province: 'TP.HCM', district: 'Quận 1', ward: 'Bến Nghé', streetAddress: '1 Lê Lợi', isDefault: true }
+  example: { recipientName: 'Nguyễn Văn A', phone: '0901234567', province: 'Thành phố Hồ Chí Minh', ward: 'Phường Sài Gòn', streetAddress: '1 Lê Lợi', isDefault: true }
 };
 const cartItemBody = json({ type: 'object', required: ['product', 'quantity'], properties: { product: { type: 'string' }, quantity: { type: 'integer', minimum: 1 } } });
 
@@ -64,7 +67,7 @@ export const openapiSpec = {
   servers: [{ url: '/api' }],
   tags: [
     { name: 'Hệ thống' }, { name: 'Auth' }, { name: 'Hồ sơ & Sổ địa chỉ' }, { name: 'Sản phẩm & Danh mục' },
-    { name: 'Giỏ hàng' }, { name: 'Đơn hàng & Thanh toán' }, { name: 'Voucher' }, { name: 'Wishlist' }, { name: 'Đánh giá' },
+    { name: 'Giỏ hàng' }, { name: 'Đơn hàng & Thanh toán' }, { name: 'Voucher' }, { name: 'Wishlist' }, { name: 'Đánh giá' }, { name: 'Liên hệ' },
     { name: 'Admin' }
   ],
   components: {
@@ -156,6 +159,8 @@ export const openapiSpec = {
     },
     '/orders/{id}': { get: op('Đơn hàng & Thanh toán', 'Chi tiết đơn', { secured: true, description: 'Đơn đã hoàn tiền kèm refund: { amount, refundedAt }.', params: [idParam()], codes: [404] }) },
     '/orders/{id}/cancel': { post: op('Đơn hàng & Thanh toán', 'Hủy đơn chưa thanh toán', { secured: true, params: [idParam()], codes: [400, 404, 409] }) },
+    '/orders/{id}/receive': { post: op('Đơn hàng & Thanh toán', 'Đã nhận hàng: đơn đang giao → đã giao', { secured: true, description: 'Chỉ đơn shipping của chính khách. Đơn COD được ghi nhận đã thanh toán.', params: [idParam()], codes: [400, 403, 404, 409] }) },
+    '/orders/{id}/return': { post: op('Đơn hàng & Thanh toán', 'Trả hàng: đơn đang giao → đã hủy', { secured: true, description: 'Chỉ đơn shipping của chính khách. Hoàn Tồn kho, lượt Voucher, hoàn tiền nếu đã thanh toán; ghi returnedAt.', params: [idParam()], codes: [400, 403, 404, 409] }) },
     '/payments': {
       post: op('Đơn hàng & Thanh toán', 'Thanh toán đơn (mock = giả lập online, cod = khi nhận hàng)', {
         secured: true, status: 201, codes: [400, 404, 409, 429],
@@ -171,19 +176,24 @@ export const openapiSpec = {
     '/wishlists/items': { post: op('Wishlist', 'Thêm vào yêu thích', { secured: true, status: 201, codes: [400, 404], body: json({ type: 'object', required: ['product'], properties: { product: { type: 'string' } } }) }) },
     '/wishlists/items/{productId}': { delete: op('Wishlist', 'Bỏ yêu thích', { secured: true, params: [idParam('productId')] }) },
 
-    '/reviews/product/{productId}': { get: op('Đánh giá', 'Đánh giá đã duyệt của sản phẩm', { params: [idParam('productId')] }) },
-    '/reviews/latest': { get: op('Đánh giá', 'Đánh giá đã duyệt mới nhất', { params: [{ name: 'limit', in: 'query', schema: { type: 'integer', default: 6, maximum: 20 } }] }) },
+    '/contacts': {
+      post: op('Liên hệ', 'Gửi yêu cầu liên hệ', { secured: true, status: 201, codes: [400, 429], description: 'Tên, email lấy từ tài khoản đăng nhập.', body: json({ type: 'object', required: ['subject', 'message'], properties: { subject: { type: 'string', maxLength: 200 }, message: { type: 'string', maxLength: 2000 } } }) })
+    },
+    '/contacts/mine': { get: op('Liên hệ', 'Yêu cầu liên hệ của tôi (kèm phản hồi của cửa hàng)', { secured: true }) },
+
+    '/reviews/product/{productId}': { get: op('Đánh giá', 'Đánh giá đang hiển thị của sản phẩm', { params: [idParam('productId')] }) },
+    '/reviews/latest': { get: op('Đánh giá', 'Đánh giá đang hiển thị mới nhất', { params: [{ name: 'limit', in: 'query', schema: { type: 'integer', default: 6, maximum: 20 } }] }) },
     '/reviews/mine': { get: op('Đánh giá', 'Đánh giá của tôi', { secured: true }) },
     '/reviews': {
-      post: op('Đánh giá', 'Gửi đánh giá (chờ admin duyệt)', {
+      post: op('Đánh giá', 'Gửi đánh giá (hiển thị ngay)', {
         secured: true, status: 201, codes: [400, 404, 409],
-        description: 'Chỉ cho sản phẩm trong đơn đã giao; mỗi khách một đánh giá cho mỗi sản phẩm.',
+        description: 'Chỉ cho sản phẩm trong đơn đã giao hoặc đã trả hàng; mỗi khách một đánh giá cho mỗi sản phẩm.',
         body: json({ type: 'object', required: ['product', 'rating'], properties: { product: { type: 'string' }, rating: { type: 'integer', minimum: 1, maximum: 5 }, comment: { type: 'string', maxLength: 1000 }, order: { type: 'string' } } })
       })
     },
 
     '/admin/dashboard': { get: op('Admin', 'Số liệu tổng quan', { secured: true, description: 'Trả về: users, customers, products (đang bán), orders, pendingOrders, revenue (đơn đã thanh toán, chưa hủy), ordersByStatus, ordersByPayment, monthlyRevenue (6 tháng, theo giờ Việt Nam), dailyRevenue (từng ngày của tháng này), topProducts (5 sản phẩm, kèm image, price, unit, slug), totalSold (tổng số lượng đã bán của mọi sản phẩm — mẫu số cho % bán chạy), lowStockCount, lowStockProducts (tối đa 5 sản phẩm tồn thấp nhất: name, stock, lowStockAt, images), recentOrders, latestReviews (4 đánh giá mới nhất).' }) },
-    '/admin/counters': { get: op('Admin', 'Số đếm cho badge topbar/sidebar', { secured: true, description: 'Trả về: pendingOrders (đơn chờ xác nhận), lowStockCount (sản phẩm đang bán sắp hết hàng). Nhẹ hơn /admin/dashboard, gọi mỗi lần đổi trang.' }) },
+    '/admin/counters': { get: op('Admin', 'Số đếm cho badge topbar/sidebar', { secured: true, description: 'Trả về: pendingOrders (đơn chờ xác nhận), lowStockCount (sản phẩm đang bán sắp hết hàng), openContacts (yêu cầu liên hệ chưa trả lời). Nhẹ hơn /admin/dashboard, gọi mỗi lần đổi trang.' }) },
     '/admin/products': {
       get: op('Admin', 'Danh sách sản phẩm (gồm cả ngừng bán)', { secured: true }),
       post: op('Admin', 'Tạo sản phẩm', { secured: true, status: 201, codes: [400, 409], body: json(productBody) })
@@ -207,22 +217,27 @@ export const openapiSpec = {
       get: op('Admin', 'Chi tiết đơn', { secured: true, description: 'Đơn đã hoàn tiền kèm refund: { amount, refundedAt }.', params: [idParam()], codes: [404] }),
       patch: op('Admin', 'Đổi trạng thái đơn', {
         secured: true, params: [idParam()], codes: [400, 404, 409],
-        description: 'pending → confirmed → shipping → delivered; pending|confirmed → cancelled. 409 nếu trạng thái vừa bị đổi.',
-        body: json({ type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['confirmed', 'shipping', 'delivered', 'cancelled'] } } })
+        description: 'pending → confirmed → shipping; pending|confirmed → cancelled. Đơn shipping chỉ khách chuyển tiếp (receive/return). 409 nếu trạng thái vừa bị đổi.',
+        body: json({ type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ADMIN_ORDER_TARGETS } } })
       })
     },
-    '/admin/users': { get: op('Admin', 'Danh sách người dùng', { secured: true }) },
+    '/admin/users': { get: op('Admin', 'Danh sách người dùng', { secured: true, description: 'Không gồm tài khoản đã xóa và chính admin đang gọi.' }) },
     '/admin/users/{id}/temporary-password': {
       post: op('Admin', 'Đặt mật khẩu tạm cho khách hàng (trả về một lần, thu hồi mọi phiên đăng nhập của khách; không dùng cho chính mình hoặc tài khoản admin)', { secured: true, params: [idParam()], codes: [400, 404] })
     },
     '/admin/users/{id}': {
       get: op('Admin', 'Chi tiết người dùng', { secured: true, params: [idParam()], codes: [404] }),
-      patch: op('Admin', 'Sửa người dùng (không tự đổi role/status của chính mình)', { secured: true, params: [idParam()], codes: [400, 404], body: json({ type: 'object', properties: { fullName: { type: 'string' }, phone: { type: 'string' }, role: { type: 'string', enum: ['customer', 'admin'] }, status: { type: 'string', enum: ['active', 'inactive', 'blocked'] } } }) })
+      patch: op('Admin', 'Sửa / Khóa / Mở khóa khách hàng (không đổi được role, không áp cho tài khoản admin)', { secured: true, params: [idParam()], codes: [400, 404], body: json({ type: 'object', properties: { fullName: { type: 'string' }, phone: { type: 'string' }, status: { type: 'string', enum: ['active', 'blocked'] } } }) }),
+      delete: op('Admin', 'Xóa mềm tài khoản khách hàng (status=deleted, thu hồi phiên; giữ đơn hàng, đánh giá)', { secured: true, params: [idParam()], codes: [400, 404] })
     },
     '/admin/reviews': { get: op('Admin', 'Tất cả đánh giá', { secured: true, description: 'Kèm user { fullName, email } và product { name, images }.' }) },
     '/admin/reviews/{id}': {
-      patch: op('Admin', 'Duyệt / bỏ duyệt đánh giá', { secured: true, params: [idParam()], codes: [400, 404], body: json({ type: 'object', required: ['isApproved'], properties: { isApproved: { type: 'boolean' } } }) }),
+      patch: op('Admin', 'Ẩn / hiện lại đánh giá', { secured: true, params: [idParam()], codes: [400, 404], body: json({ type: 'object', required: ['isHidden'], properties: { isHidden: { type: 'boolean' } } }) }),
       delete: op('Admin', 'Xóa đánh giá', { secured: true, params: [idParam()], codes: [404] })
+    },
+    '/admin/contacts': { get: op('Admin', 'Tất cả yêu cầu liên hệ', { secured: true, description: 'Kèm user { fullName, email, phone }. Chưa trả lời: không có repliedAt.' }) },
+    '/admin/contacts/{id}': {
+      patch: op('Admin', 'Trả lời yêu cầu liên hệ', { secured: true, params: [idParam()], codes: [400, 404], body: json({ type: 'object', required: ['reply'], properties: { reply: { type: 'string', maxLength: 2000 } } }) })
     },
     '/admin/vouchers': {
       get: op('Admin', 'Tất cả voucher', { secured: true }),

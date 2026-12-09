@@ -23,7 +23,7 @@ const GROUPS = [
     label: 'Khách hàng',
     items: [
       ['/admin/users', 'Người dùng', Users],
-      ['/admin/reviews', 'Đánh giá', Star],
+      ['/admin/reviews', 'Đánh giá & Liên hệ', Star],
     ],
   },
 ];

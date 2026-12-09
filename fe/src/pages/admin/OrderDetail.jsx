@@ -13,7 +13,8 @@ import { getAdmin, updateAdmin } from '../../services/adminService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
-import { nextOrderActions, PAYMENT_METHOD, PAYMENT_STATUS } from '../../constants/orderStatus';
+import { awaitingCustomer, nextOrderActions, PAYMENT_METHOD, PAYMENT_STATUS } from '../../constants/orderStatus';
+import { formatAddress } from '../../utils/address';
 import { awaitingPrepayment } from '../../constants/businessRules';
 import { UNPAID_ORDER_TTL_MINUTES } from '../../constants/businessRules';
 import { formatDateTime } from '../../utils/formatDate';
@@ -48,6 +49,9 @@ function InfoRow({ label, children }) {
 // Các nút Admin chuyển trạng thái đơn; đơn Thanh toán mock chưa trả tiền chỉ còn nút Hủy đơn.
 export function OrderActions({ order, busy, onPick }) {
   const actions = nextOrderActions(order);
+  if (awaitingCustomer(order)) {
+    return <p className="text-sm font-semibold text-indigo-700">Đang chờ khách xác nhận đã nhận hàng hoặc trả hàng</p>;
+  }
   if (actions.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-2">
@@ -109,13 +113,15 @@ export default function OrderDetail() {
     );
 
   const address = order.shippingAddress || {};
-  const addressLine = [address.streetAddress, address.ward, address.district, address.province].filter(Boolean).join(', ');
+  const addressLine = formatAddress(address);
   const userId = order.user?._id || (typeof order.user === 'string' ? order.user : null);
 
   // Mốc thời gian: chỉ dùng các trường thật có trong đơn.
   const timeline = [
     order.createdAt && { label: 'Đặt hàng', at: order.createdAt },
-    order.cancelledAt && { label: 'Đã hủy', at: order.cancelledAt, danger: true },
+    order.deliveredAt && { label: 'Khách xác nhận đã nhận', at: order.deliveredAt },
+    order.returnedAt && { label: 'Khách trả hàng', at: order.returnedAt, danger: true },
+    order.cancelledAt && !order.returnedAt && { label: 'Đã hủy', at: order.cancelledAt, danger: true },
     order.refund && { label: `Hoàn ${formatCurrency(order.refund.amount)}`, at: order.refund.refundedAt },
     order.updatedAt && order.updatedAt !== order.createdAt && { label: 'Cập nhật gần nhất', at: order.updatedAt },
   ].filter(Boolean);
@@ -129,7 +135,7 @@ export default function OrderDetail() {
           <h2 className="break-all font-display text-xl font-bold text-ink">{order.orderCode}</h2>
           <p className="mt-1 text-sm text-ink-muted">Đặt ngày {formatDateTime(order.createdAt)}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <OrderStatusBadge status={order.status} />
+            <OrderStatusBadge order={order} />
             <PaymentStatusBadge status={order.paymentStatus} />
           </div>
           {awaitingPrepayment(order) && order.status === 'pending' && (

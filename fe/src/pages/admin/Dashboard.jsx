@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, Check, Package, ShoppingCart, TrendingUp, Users } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Package, ShoppingCart, TrendingUp, Users } from 'lucide-react';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
 import ProductImage from '../../components/common/ProductImage';
@@ -10,8 +10,7 @@ import { AreaChart, DonutChart, RingProgress, Sparkline } from '../../components
 import { formatCurrency } from '../../utils/formatCurrency';
 import { compactCurrency, daysOfMonthSoFar, lastSixMonths, ORDER_STATUS_SERIES, PAYMENT_SERIES } from '../../utils/chart';
 import { getErrorMessage } from '../../utils/errorMessage';
-import { getDashboard, updateAdmin } from '../../services/adminService';
-import { useToast } from '../../contexts/ToastContext';
+import { getDashboard } from '../../services/adminService';
 import { linkCls } from '../../components/admin/adminStyles';
 import { formatDate } from '../../utils/formatDate';
 
@@ -30,7 +29,6 @@ function Card({ title, action, children, className = '' }) {
 }
 
 export default function Dashboard() {
-  const toast = useToast();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
@@ -39,16 +37,6 @@ export default function Dashboard() {
       .then(setData)
       .catch((err) => setError(getErrorMessage(err, 'Không thể tải tổng quan quản trị.')));
   }, []);
-
-  const approve = async (review) => {
-    try {
-      await updateAdmin('reviews', review._id, { isApproved: true });
-      setData((d) => ({ ...d, latestReviews: d.latestReviews.map((r) => (r._id === review._id ? { ...r, isApproved: true } : r)) }));
-      toast.success('Đã duyệt đánh giá');
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Không thể duyệt đánh giá'));
-    }
-  };
 
   if (error) return <ErrorMessage message={error} />;
   if (!data) return <Loading />;
@@ -156,12 +144,8 @@ export default function Dashboard() {
                   <div className="mt-3 flex items-center gap-2 border-t border-surface-border pt-3">
                     <ProductImage src={r.product?.images?.[0]} alt="" className="h-8 w-8 shrink-0 rounded bg-surface-subtle" />
                     <p className="min-w-0 flex-1 truncate text-xs text-ink">{r.product?.name}</p>
-                    {r.isApproved ? (
-                      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700">Đã duyệt</span>
-                    ) : (
-                      <button type="button" onClick={() => approve(r)} className="inline-flex items-center gap-1 rounded-md bg-brand-500 px-2 py-1 text-[11px] font-bold text-white hover:bg-brand-600">
-                        <Check size={12} /> Duyệt
-                      </button>
+                    {r.isHidden && (
+                      <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-bold text-ink-muted">Đã ẩn</span>
                     )}
                   </div>
                 </article>
@@ -195,7 +179,7 @@ export default function Dashboard() {
                     <td className="whitespace-nowrap px-3 py-3 text-ink">{o.user?.fullName || o.user?.email || '—'}</td>
                     <td className="px-3 py-3 text-right font-semibold text-ink">{formatCurrency(o.totalAmount)}</td>
                     <td className="whitespace-nowrap px-5 py-3">
-                      <OrderStatusBadge status={o.status} />
+                      <OrderStatusBadge order={o} />
                     </td>
                   </tr>
                 ))}

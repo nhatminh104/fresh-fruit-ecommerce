@@ -14,6 +14,14 @@ const FUNCTION_SAMPLES = {
     [{ paymentMethod: 'cod', paymentStatus: 'pending' }],
   ],
   limitedByStock: [[undefined], [null], [0], [3], [49], [50], [51], ['7']],
+  isReviewableOrder: [
+    [undefined],
+    [{ status: 'delivered' }],
+    [{ status: 'shipping' }],
+    [{ status: 'cancelled' }],
+    [{ status: 'cancelled', returnedAt: '2026-12-01T00:00:00Z' }],
+    [{ status: 'pending', returnedAt: '2026-12-01T00:00:00Z' }],
+  ],
 };
 
 describe('luật nghiệp vụ', () => {
@@ -43,5 +51,6 @@ describe('luật nghiệp vụ', () => {
 
   it('chỉ đơn chờ xác nhận và đã xác nhận còn hủy được', () => {
     expect(frontend.CANCELLABLE_STATUSES).toEqual(['pending', 'confirmed']);
+    expect(frontend.ADMIN_ORDER_TARGETS, 'admin không đặt được delivered').toEqual(['confirmed', 'cancelled', 'shipping']);
   });
 });

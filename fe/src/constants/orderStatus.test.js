@@ -8,6 +8,8 @@ describe('nextOrderActions', () => {
       ['confirmed', 'Xác nhận', 'primary'],
       ['cancelled', 'Hủy đơn', 'danger'],
     ]);
+    expect(nextOrderActions({ status: 'confirmed' }).map((a) => a.status)).toEqual(['shipping', 'cancelled']);
+    expect(nextOrderActions({ status: 'shipping' }), 'đơn đang giao chờ khách phản hồi').toEqual([]);
     expect(nextOrderActions({ status: 'delivered' })).toEqual([]);
     expect(nextOrderActions({ status: 'khong-ton-tai' })).toEqual([]);
   });

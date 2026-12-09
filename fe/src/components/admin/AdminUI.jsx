@@ -1,7 +1,8 @@
 // Khối dựng dùng chung cho các trang admin: cùng thẻ, bảng, ô nhập, nhãn trạng thái với Dashboard.
 // Tiêu đề trang đã nằm ở topbar (AdminHeader), nên trang chỉ có dòng mô tả ngắn + nút thao tác.
 
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import { inputCls } from './adminStyles';
 
 export function AdminPage({ children, className = '' }) {
   return <div className={`mx-auto w-full max-w-7xl space-y-5 ${className}`}>{children}</div>;
@@ -143,6 +144,33 @@ export function ListPagination({ page, totalPages, from, to, total, noun, onPage
             <ChevronRight size={14} />
           </button>
         </div>
+      )}
+    </div>
+  );
+}
+
+// Ô tìm kiếm của bảng admin: icon kính lúp, nút xóa nhanh khi đang có chữ.
+export function SearchBox({ value, onChange, label = 'Tìm kiếm', placeholder = 'Tìm kiếm...', className = '' }) {
+  return (
+    <div className={`relative ${className}`}>
+      <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-light" aria-hidden="true" />
+      <input
+        type="search"
+        value={value}
+        aria-label={label}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        className={`${inputCls} py-2 pl-9 pr-9`}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-muted hover:bg-surface-muted hover:text-ink"
+          aria-label="Xóa tìm kiếm"
+        >
+          <X size={14} />
+        </button>
       )}
     </div>
   );

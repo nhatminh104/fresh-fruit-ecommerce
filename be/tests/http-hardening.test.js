@@ -77,7 +77,8 @@ test('admin: id sai trên URL báo lỗi id trước khi kiểm tra dữ liệu 
     ['/admin/categories/khong-phai-id', { slug: 'Sai Slug' }, 'Mã danh mục không hợp lệ'],
     ['/admin/orders/khong-phai-id', { status: 'sai' }, 'Mã đơn hàng không hợp lệ'],
     ['/admin/users/khong-phai-id', { role: 'sai' }, 'Mã người dùng không hợp lệ'],
-    ['/admin/reviews/khong-phai-id', { isApproved: 'sai' }, 'Mã đánh giá không hợp lệ'],
+    ['/admin/reviews/khong-phai-id', { isHidden: 'sai' }, 'Mã đánh giá không hợp lệ'],
+    ['/admin/contacts/khong-phai-id', { reply: '' }, 'Mã liên hệ không hợp lệ'],
     ['/admin/vouchers/khong-phai-id', { discountType: 'sai' }, 'Mã voucher không hợp lệ'],
     ['/admin/inventory/khong-phai-id', { adjustment: 'abc' }, 'Mã sản phẩm không hợp lệ']
   ];

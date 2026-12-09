@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Ban, Check, CreditCard, MapPin, Star, Wallet } from 'lucide-react';
+import { Ban, Check, CreditCard, MapPin, PackageCheck, Star, Undo2, Wallet } from 'lucide-react';
 import AccountLayout from '../../layouts/AccountLayout';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
@@ -10,16 +10,17 @@ import Button from '../../components/common/Button';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import Modal from '../../components/common/Modal';
 import ReviewForm from '../../components/product/ReviewForm';
-import { cancelOrder, getOrder } from '../../services/orderService';
+import { cancelOrder, getOrder, receiveOrder, returnOrder } from '../../services/orderService';
 import { createPayment } from '../../services/paymentService';
 import { createReview, getMyReviews } from '../../services/reviewService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
-import { ORDER_STATUS_OPTIONS, PAYMENT_METHOD, paymentStatusLabel } from '../../constants/orderStatus';
+import { awaitingCustomer, ORDER_STATUS_OPTIONS, PAYMENT_METHOD, paymentStatusLabel } from '../../constants/orderStatus';
 import { awaitingPrepayment } from '../../constants/businessRules';
-import { CANCELLABLE_STATUSES, UNPAID_ORDER_TTL_MINUTES } from '../../constants/businessRules';
+import { CANCELLABLE_STATUSES, isReviewableOrder, UNPAID_ORDER_TTL_MINUTES } from '../../constants/businessRules';
 import { formatDateTime } from '../../utils/formatDate';
+import { formatAddress } from '../../utils/address';
 
 // Các bước của luồng đơn bình thường (không gồm "Đã hủy"), theo thứ tự ORDER_STATUS_TRANSITIONS.
 const STEPS = ORDER_STATUS_OPTIONS.filter(({ value }) => value !== 'cancelled');
@@ -73,6 +74,9 @@ export default function OrderDetailPage() {
   const [cancelling, setCancelling] = useState(false);
   const [paying, setPaying] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  // Phản hồi của khách cho đơn đang giao: 'receive' (Đã nhận hàng) hoặc 'return' (Trả hàng).
+  const [pendingResponse, setPendingResponse] = useState(null);
+  const [responding, setResponding] = useState(false);
   const [error, setError] = useState('');
   // Sản phẩm khách đã đánh giá (mỗi sản phẩm chỉ đánh giá một lần) và sản phẩm đang mở form đánh giá.
   const [reviewedIds, setReviewedIds] = useState(() => new Set());
@@ -92,19 +96,19 @@ export default function OrderDetailPage() {
       .finally(() => setLoading(false));
   }, [id]);
 
-  const delivered = order?.status === 'delivered';
+  const reviewable = isReviewableOrder(order);
   useEffect(() => {
-    if (!delivered) return;
+    if (!reviewable) return;
     getMyReviews()
       .then(({ data }) => setReviewedIds(new Set(data.data.map((r) => String(r.product?._id || r.product)))))
       .catch(() => {});
-  }, [delivered]);
+  }, [reviewable]);
 
   const submitReview = async ({ rating, comment }) => {
     await createReview({ product: reviewing.productId, order: order._id, rating, comment });
     setReviewedIds((ids) => new Set(ids).add(reviewing.productId));
     setReviewing(null);
-    toast.success('Đã gửi đánh giá. Đánh giá sẽ hiển thị sau khi được duyệt.');
+    toast.success('Đã gửi đánh giá. Cảm ơn bạn!');
   };
 
   const handleCancel = async () => {
@@ -118,6 +122,21 @@ export default function OrderDetailPage() {
     } finally {
       setCancelling(false);
       setConfirmCancel(false);
+    }
+  };
+
+  const handleResponse = async () => {
+    const receiving = pendingResponse === 'receive';
+    setResponding(true);
+    try {
+      const { data } = await (receiving ? receiveOrder(id) : returnOrder(id));
+      setOrder(data.data);
+      toast.success(receiving ? 'Cảm ơn bạn đã xác nhận nhận hàng!' : 'Đã ghi nhận trả hàng, đơn hàng đã được hủy.');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể cập nhật đơn hàng.'));
+    } finally {
+      setResponding(false);
+      setPendingResponse(null);
     }
   };
 
@@ -151,9 +170,20 @@ export default function OrderDetailPage() {
   const canCancel = CANCELLABLE_STATUSES.includes(order.status) && order.paymentStatus !== 'paid';
   // Thanh toán online (demo) chỉ khi đơn còn chờ xác nhận (backend chặn các trạng thái khác).
   const canPay = awaitingPrepayment(order) && order.status === 'pending';
+  const waitingForMe = awaitingCustomer(order);
 
-  const actions = (canPay || canCancel) && (
+  const actions = (canPay || canCancel || waitingForMe) && (
     <div className="flex flex-wrap items-center gap-2">
+      {waitingForMe && (
+        <>
+          <Button size="sm" onClick={() => setPendingResponse('receive')} loading={responding && pendingResponse === 'receive'}>
+            <PackageCheck size={14} aria-hidden="true" /> Đã nhận hàng
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setPendingResponse('return')} loading={responding && pendingResponse === 'return'}>
+            <Undo2 size={14} aria-hidden="true" /> Trả hàng
+          </Button>
+        </>
+      )}
       {canPay && (
         <Button size="sm" onClick={handlePay} loading={paying}>
           <CreditCard size={14} aria-hidden="true" />{' '}
@@ -177,18 +207,23 @@ export default function OrderDetailPage() {
     >
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-muted">
-          <OrderStatusBadge status={order.status} />
+          <OrderStatusBadge order={order} />
           <span>Đặt lúc {formatDateTime(order.createdAt)}</span>
         </div>
 
         {order.status === 'cancelled' ? (
           <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
-            Đơn hàng đã bị hủy
+            {order.returnedAt ? 'Bạn đã trả hàng, đơn hàng đã được hủy' : 'Đơn hàng đã bị hủy'}
             {order.cancelledAt ? ` lúc ${formatDateTime(order.cancelledAt)}` : ''}.
           </p>
         ) : (
           <section className="rounded-lg border border-surface-border p-4">
             <StatusProgress status={order.status} />
+            {waitingForMe && (
+              <p className="mt-4 rounded-md bg-indigo-50 px-3 py-2 text-sm text-indigo-800">
+                Đơn hàng đang được giao. Khi nhận được hàng, hãy bấm <b>Đã nhận hàng</b>; nếu không muốn nhận, bấm <b>Trả hàng</b>.
+              </p>
+            )}
           </section>
         )}
 
@@ -219,7 +254,7 @@ export default function OrderDetailPage() {
                       <span className="block text-xs text-ink-muted sm:hidden">
                         {item.quantity} × {formatCurrency(item.price)}
                       </span>
-                      {delivered &&
+                      {reviewable &&
                         (reviewedIds.has(String(item.product)) ? (
                           <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand-700">
                             <Check size={12} aria-hidden="true" /> Đã đánh giá
@@ -260,7 +295,7 @@ export default function OrderDetailPage() {
               {address.recipientName} · {address.phone}
             </p>
             <p className="mt-1 text-sm leading-6 text-ink-muted">
-              {address.streetAddress}, {address.ward}, {address.district}, {address.province}
+              {formatAddress(address)}
             </p>
           </section>
 
@@ -307,17 +342,31 @@ export default function OrderDetailPage() {
       </div>
       <Modal open={Boolean(reviewing)} onClose={() => setReviewing(null)} title="Đánh giá sản phẩm">
         <p className="mb-4 text-sm text-ink-muted">
-          <span className="font-semibold text-ink">{reviewing?.name}</span> · đánh giá hiển thị sau khi được duyệt.
+          <span className="font-semibold text-ink">{reviewing?.name}</span> · đánh giá được hiển thị ngay sau khi gửi.
         </p>
         {reviewing && <ReviewForm key={reviewing.productId} id="order-review-comment" onSubmit={submitReview} />}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingResponse)}
+        onClose={() => setPendingResponse(null)}
+        onConfirm={handleResponse}
+        title={pendingResponse === 'return' ? 'Trả hàng' : 'Xác nhận đã nhận hàng'}
+        message={
+          pendingResponse === 'return'
+            ? 'Bạn không muốn nhận đơn hàng này? Đơn sẽ chuyển sang Đã hủy, lượt voucher được hoàn lại và tiền được hoàn nếu bạn đã thanh toán.'
+            : 'Xác nhận bạn đã nhận đủ hàng? Đơn hàng sẽ chuyển sang Đã giao.'
+        }
+        confirmLabel={pendingResponse === 'return' ? 'Trả hàng' : 'Đã nhận hàng'}
+        danger={pendingResponse === 'return'}
+      />
 
       <ConfirmDialog
         open={confirmCancel}
         onClose={() => setConfirmCancel(false)}
         onConfirm={handleCancel}
         title="Hủy đơn hàng"
-        message="Bạn có chắc muốn hủy đơn hàng này? Tồn kho và mã giảm giá sẽ được hoàn lại."
+        message="Bạn có chắc muốn hủy đơn hàng này? Tồn kho và lượt voucher sẽ được hoàn lại."
         confirmLabel="Hủy đơn"
         danger
       />

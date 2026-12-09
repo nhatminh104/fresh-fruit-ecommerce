@@ -1,4 +1,4 @@
-import { cancelOrder, createOrder, findOrder, listOrders } from './order.service.js';
+import { cancelOrder, createOrder, findOrder, listOrders, receiveOrder, returnOrder } from './order.service.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 
 export const listController = asyncHandler(async (req, res) => {
@@ -16,4 +16,12 @@ export const createController = asyncHandler(async (req, res) => {
 
 export const cancelController = asyncHandler(async (req, res) => {
   res.json({ success: true, data: await cancelOrder({ userId: req.user.id, orderId: req.params.id }) });
+});
+
+export const receiveController = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await receiveOrder({ userId: req.user.id, orderId: req.params.id }) });
+});
+
+export const returnController = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await returnOrder({ userId: req.user.id, orderId: req.params.id }) });
 });

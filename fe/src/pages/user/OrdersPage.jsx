@@ -8,7 +8,7 @@ import ErrorMessage from '../../components/common/ErrorMessage';
 import OrderStatusBadge from '../../components/order/OrderStatusBadge';
 import { getOrders } from '../../services/orderService';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { ORDER_STATUS_OPTIONS } from '../../constants/orderStatus';
+import { awaitingCustomer, ORDER_STATUS_OPTIONS } from '../../constants/orderStatus';
 import { formatDate } from '../../utils/formatDate';
 
 // Bộ lọc dùng đúng Trạng thái đơn của backend (GLOSSARY: Trạng thái đơn).
@@ -89,7 +89,7 @@ export default function OrdersPage() {
                     <td className="px-4 py-3 text-center text-ink-muted">{order.items.length}</td>
                     <td className="px-4 py-3 text-right font-bold text-brand-600">{formatCurrency(order.totalAmount)}</td>
                     <td className="px-4 py-3">
-                      <OrderStatusBadge status={order.status} />
+                      <OrderStatusBadge order={order} />
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
@@ -97,7 +97,7 @@ export default function OrdersPage() {
                         className="text-sm font-bold text-brand-600 hover:text-brand-700"
                         aria-label={`Xem đơn hàng ${order.orderCode}`}
                       >
-                        Xem
+                        {awaitingCustomer(order) ? 'Xác nhận nhận hàng' : 'Xem'}
                       </Link>
                     </td>
                   </tr>
@@ -121,12 +121,12 @@ export default function OrdersPage() {
                         {formatDate(order.createdAt)} · {order.items.length} sản phẩm
                       </p>
                     </div>
-                    <OrderStatusBadge status={order.status} className="shrink-0" />
+                    <OrderStatusBadge order={order} className="shrink-0" />
                   </div>
                   <div className="mt-3 flex items-center justify-between border-t border-surface-border pt-3">
                     <span className="font-bold text-brand-600">{formatCurrency(order.totalAmount)}</span>
                     <span className="inline-flex items-center gap-0.5 text-sm font-bold text-brand-600">
-                      Xem <ChevronRight size={15} aria-hidden="true" />
+                      {awaitingCustomer(order) ? 'Xác nhận nhận hàng' : 'Xem'} <ChevronRight size={15} aria-hidden="true" />
                     </span>
                   </div>
                 </Link>

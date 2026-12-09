@@ -13,7 +13,7 @@ export default function Users() {
   return (
     <AdminDataPage
       title="Quản lý người dùng"
-      description="Tài khoản khách hàng và quản trị viên"
+      description="Khóa, mở khóa hoặc xóa tài khoản khách hàng vi phạm"
       noun="tài khoản"
       resource="users"
       searchFields={['fullName', 'email', 'phone']}
@@ -53,23 +53,37 @@ export default function Users() {
         },
         { key: 'createdAt', label: 'Ngày tạo', type: 'date', className: 'text-ink-muted' },
       ]}
+      // Chỉ quản lý tài khoản Khách hàng: Khóa / Mở khóa / Xóa. Không đổi vai trò; danh sách không có chính mình.
       actions={[
         {
-          label: 'Khóa / Mở khóa',
-          confirm: (item) => `Đổi trạng thái tài khoản của ${item.fullName || item.email}?`,
-          confirmLabel: 'Đổi trạng thái',
-          run: (item, service) =>
-            service.updateAdmin('users', item._id, {
-              status: item.status === 'blocked' ? 'active' : 'blocked',
-            }),
+          label: 'Khóa',
+          hidden: (item) => item.role !== 'customer' || item.status !== 'active',
+          confirmTitle: 'Khóa tài khoản',
+          confirm: (item) => `Khóa tài khoản của ${item.fullName || item.email}? Khách sẽ không đăng nhập và đặt hàng được cho tới khi mở khóa.`,
+          confirmLabel: 'Khóa',
+          danger: true,
+          run: (item, service) => service.updateAdmin('users', item._id, { status: 'blocked' }),
         },
         {
-          label: 'Đổi vai trò',
+          label: 'Mở khóa',
+          variant: 'primary',
+          // Mở lại mọi tài khoản không hoạt động (bị khóa, hoặc dữ liệu cũ `inactive`).
+          hidden: (item) => item.role !== 'customer' || item.status === 'active',
+          confirmTitle: 'Mở khóa tài khoản',
+          confirm: (item) => `Mở khóa tài khoản của ${item.fullName || item.email}?`,
+          confirmLabel: 'Mở khóa',
+          run: (item, service) => service.updateAdmin('users', item._id, { status: 'active' }),
+        },
+        {
+          label: 'Xóa',
+          variant: 'danger',
+          hidden: (item) => item.role !== 'customer',
+          confirmTitle: 'Xóa tài khoản',
           confirm: (item) =>
-            `Đổi vai trò của ${item.fullName || item.email} sang ${item.role === 'admin' ? 'Khách hàng' : 'Admin'}?`,
-          confirmLabel: 'Đổi vai trò',
-          run: (item, service) =>
-            service.updateAdmin('users', item._id, { role: item.role === 'admin' ? 'customer' : 'admin' }),
+            `Xóa tài khoản của ${item.fullName || item.email}? Tài khoản không đăng nhập được nữa và biến khỏi danh sách; đơn hàng, đánh giá vẫn được giữ lại. Không thể hoàn tác.`,
+          confirmLabel: 'Xóa tài khoản',
+          danger: true,
+          run: (item, service) => service.deleteAdmin('users', item._id),
         },
       ]}
     />

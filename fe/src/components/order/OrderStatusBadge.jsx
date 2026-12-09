@@ -25,7 +25,10 @@ const statusStyle = {
   },
 };
 
-export default function OrderStatusBadge({ status = 'pending', className = '' }) {
+// Truyền cả order (để biết đơn đã hủy do Khách hàng trả hàng) hoặc chỉ status.
+export default function OrderStatusBadge({ order, status: statusProp = 'pending', className = '' }) {
+  const status = order?.status ?? statusProp;
+  const returned = Boolean(order?.returnedAt);
   const config = statusStyle[status] || {
     className: 'bg-surface-subtle text-ink-muted border-surface-border',
     dot: 'bg-ink-light',
@@ -37,6 +40,7 @@ export default function OrderStatusBadge({ status = 'pending', className = '' })
     >
       <span className={`h-1.5 w-1.5 rounded-full ${config.dot}`} aria-hidden="true" />
       {ORDER_STATUS_LABEL[status] || status}
+      {returned && status === 'cancelled' && ' · Trả hàng'}
     </span>
   );
 }

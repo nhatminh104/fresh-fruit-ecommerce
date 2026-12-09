@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
-import { AdminPage, EmptyRow, ListPagination, PageIntro, Panel } from './AdminUI';
+import { Pencil, Plus, RefreshCw } from 'lucide-react';
+import { AdminPage, EmptyRow, ListPagination, PageIntro, Panel, SearchBox } from './AdminUI';
 import { useListQuery } from '../../hooks/useListQuery';
 import { getNested } from '../../utils/listQuery';
-import { inputCls, table, selectCls } from './adminStyles';
+import { table, selectCls } from './adminStyles';
 import Loading from '../common/Loading';
 import ErrorMessage from '../common/ErrorMessage';
 import Button from '../common/Button';
@@ -12,7 +12,6 @@ import ConfirmDialog from '../common/ConfirmDialog';
 import * as adminService from '../../services/adminService';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { formatCurrency } from '../../utils/formatCurrency';
-
 
 const display = (value, column) => {
   if (value === null || value === undefined || value === '') return '-';
@@ -27,7 +26,6 @@ const display = (value, column) => {
     return value.name || value.fullName || value.email || value.code || value.productName || '-';
   return String(value);
 };
-
 
 export default function AdminDataPage({
   title,
@@ -65,7 +63,6 @@ export default function AdminDataPage({
   }, [load]);
 
   const { search, setSearch, filtered, pageItems, page, totalPages, from, to, setPage, hasQuery } = useListQuery(items, { searchFields, filters: filterValues });
-
 
   const executeAction = async (action, item) => {
     setActionLoading(`${item._id || item.id}:${action.label}`);
@@ -132,27 +129,7 @@ export default function AdminDataPage({
         {(searchFields.length > 0 || filters.length > 0) && (
           <div className="flex flex-wrap items-center gap-3 border-b border-surface-border p-4">
             {searchFields.length > 0 && (
-              <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-light" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={search}
-                  aria-label="Tìm kiếm"
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Tìm kiếm..."
-                  className={`${inputCls} py-2 pl-9 pr-9`}
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-muted hover:bg-surface-muted hover:text-ink"
-                    aria-label="Xóa tìm kiếm"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
+              <SearchBox value={search} onChange={setSearch} label="Tìm kiếm" placeholder="Tìm kiếm..." className="min-w-[220px] flex-1 sm:max-w-xs" />
             )}
             {filters.map((filter) => (
               <select

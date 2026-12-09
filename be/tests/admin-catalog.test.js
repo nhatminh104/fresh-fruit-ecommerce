@@ -110,16 +110,18 @@ test('field bắt buộc không bị xóa trống', async () => {
   assert.equal((await Product.findById(product._id).lean()).name, 'Táo Envy');
 });
 
-test('duyệt đánh giá: chuỗi "false" không duyệt nhầm, giá trị lạ bị từ chối', async () => {
+test('ẩn đánh giá: chuỗi "false" không ẩn nhầm, giá trị lạ bị từ chối', async () => {
   const { product } = await seedCatalog();
   const { user } = await createUserWithToken('customer');
-  const review = await Review.create({ user: user._id, product: product._id, order: new mongoose.Types.ObjectId(), rating: 4, comment: 'Ngon', isApproved: true });
+  const review = await Review.create({ user: user._id, product: product._id, order: new mongoose.Types.ObjectId(), rating: 4, comment: 'Ngon', isHidden: true });
 
-  const res = await api.request('PATCH', `/admin/reviews/${review._id}`, { token: adminToken, body: { isApproved: 'false' } });
+  const res = await api.request('PATCH', `/admin/reviews/${review._id}`, { token: adminToken, body: { isHidden: 'false' } });
   assert.equal(res.status, 200);
-  assert.equal((await Review.findById(review._id).lean()).isApproved, false);
+  assert.equal((await Review.findById(review._id).lean()).isHidden, false);
+  assert.equal((await api.request('PATCH', `/admin/reviews/${review._id}`, { token: adminToken, body: { isHidden: true } })).status, 200);
+  assert.equal((await Review.findById(review._id).lean()).isHidden, true);
 
-  assert.equal((await api.request('PATCH', `/admin/reviews/${review._id}`, { token: adminToken, body: { isApproved: 'yes' } })).status, 400);
+  assert.equal((await api.request('PATCH', `/admin/reviews/${review._id}`, { token: adminToken, body: { isHidden: 'yes' } })).status, 400);
   assert.equal((await api.request('PATCH', `/admin/reviews/${review._id}`, { token: adminToken, body: {} })).status, 400);
 });
 
@@ -223,13 +225,13 @@ test('đổi trạng thái đơn: giá trị lạ bị validator từ chối tr�
 test('sửa/xóa đánh giá: id sai trả 400, không tồn tại trả 404, xóa xong thì mất', async () => {
   const { product } = await seedCatalog();
   const { user } = await createUserWithToken('customer');
-  const review = await Review.create({ user: user._id, product: product._id, order: new mongoose.Types.ObjectId(), rating: 5, comment: 'Ngọt', isApproved: false });
+  const review = await Review.create({ user: user._id, product: product._id, order: new mongoose.Types.ObjectId(), rating: 5, comment: 'Ngọt' });
   const ghost = new mongoose.Types.ObjectId();
 
-  const badPatch = await api.request('PATCH', '/admin/reviews/khong-hop-le', { token: adminToken, body: { isApproved: true } });
+  const badPatch = await api.request('PATCH', '/admin/reviews/khong-hop-le', { token: adminToken, body: { isHidden: true } });
   assert.equal(badPatch.status, 400);
   assert.equal(badPatch.body.message, 'Mã đánh giá không hợp lệ');
-  const missingPatch = await api.request('PATCH', `/admin/reviews/${ghost}`, { token: adminToken, body: { isApproved: true } });
+  const missingPatch = await api.request('PATCH', `/admin/reviews/${ghost}`, { token: adminToken, body: { isHidden: true } });
   assert.equal(missingPatch.status, 404);
   assert.equal(missingPatch.body.message, 'Không tìm thấy đánh giá');
 
@@ -283,5 +285,5 @@ test('GET /admin/counters trả số đơn chờ xác nhận và số sản ph�
   await Order.collection.insertMany(['pending', 'pending', 'confirmed', 'cancelled'].map((status, i) => ({ orderCode: `FF-TEST-${i}`, status })));
   const res = await api.request('GET', '/admin/counters', { token: adminToken });
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body.data, { pendingOrders: 2, lowStockCount: 2 }, 'Ổi (2 ≤ 5) và Nho (8 ≤ 10); Lê ngừng bán không tính');
+  assert.deepEqual(res.body.data, { pendingOrders: 2, lowStockCount: 2, openContacts: 0 }, 'Ổi (2 ≤ 5) và Nho (8 ≤ 10); Lê ngừng bán không tính');
 });

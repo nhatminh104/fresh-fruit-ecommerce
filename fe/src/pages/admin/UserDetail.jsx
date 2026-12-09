@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, KeyRound, Lock, Mail, Phone, Shield, Unlock, UserCog } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, CalendarDays, KeyRound, Lock, Mail, Phone, Shield, Trash2, Unlock } from 'lucide-react';
 import { AdminPage, Badge, Panel } from '../../components/admin/AdminUI';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
@@ -8,7 +8,7 @@ import Button from '../../components/common/Button';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../contexts/ToastContext';
-import { getAdmin, setTemporaryPassword, updateAdmin } from '../../services/adminService';
+import { deleteAdmin, getAdmin, setTemporaryPassword, updateAdmin } from '../../services/adminService';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { getErrorMessage } from '../../utils/errorMessage';
 
@@ -16,11 +16,12 @@ const STATUS = {
   active: { label: 'Hoạt động', tone: 'brand' },
   inactive: { label: 'Ngừng hoạt động', tone: 'neutral' },
   blocked: { label: 'Đã khóa', tone: 'danger' },
+  deleted: { label: 'Đã xóa', tone: 'neutral' },
 };
 const ROLE_LABEL = { customer: 'Khách hàng', admin: 'Quản trị viên' };
 const CONFIRM = {
   status: { title: 'Đổi trạng thái tài khoản', label: 'Đổi trạng thái' },
-  role: { title: 'Đổi vai trò', label: 'Đổi vai trò' },
+  delete: { title: 'Xóa tài khoản', label: 'Xóa tài khoản' },
   password: { title: 'Đặt mật khẩu tạm', label: 'Đặt mật khẩu tạm' },
 };
 
@@ -36,6 +37,7 @@ function InfoItem({ label, children }) {
 export default function UserDetail() {
   const { id } = useParams();
   const { user: currentUser } = useAuth();
+  const navigate = useNavigate();
   const toast = useToast();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -61,7 +63,7 @@ export default function UserDetail() {
   const toggleStatus = async () => {
     setBusy(true);
     try {
-      await updateAdmin('users', id, { status: data.status === 'blocked' ? 'active' : 'blocked' });
+      await updateAdmin('users', id, { status: data.status === 'active' ? 'blocked' : 'active' });
       toast.success('Đã cập nhật trạng thái tài khoản.');
       await load();
     } catch (err) {
@@ -72,15 +74,15 @@ export default function UserDetail() {
     }
   };
 
-  const toggleRole = async () => {
+  // Xóa mềm: tài khoản biến khỏi danh sách và không đăng nhập được; đơn hàng, đánh giá vẫn giữ.
+  const removeAccount = async () => {
     setBusy(true);
     try {
-      await updateAdmin('users', id, { role: data.role === 'admin' ? 'customer' : 'admin' });
-      toast.success('Đã cập nhật vai trò.');
-      await load();
+      await deleteAdmin('users', id);
+      toast.success('Đã xóa tài khoản.');
+      navigate('/admin/users', { replace: true });
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Không thể cập nhật vai trò.'));
-    } finally {
+      toast.error(getErrorMessage(err, 'Không thể xóa tài khoản.'));
       setBusy(false);
       setPendingAction(null);
     }
@@ -109,16 +111,19 @@ export default function UserDetail() {
     }
   };
 
-  const ACTIONS = { status: toggleStatus, role: toggleRole, password: resetPassword };
+  const ACTIONS = { status: toggleStatus, delete: removeAccount, password: resetPassword };
   const confirmPending = () => ACTIONS[pendingAction]?.();
   const confirmMessage = {
     status: `Đổi trạng thái tài khoản của ${data?.fullName || data?.email}?`,
-    role: `Đổi vai trò của ${data?.fullName || data?.email} sang ${ROLE_LABEL[data?.role === 'admin' ? 'customer' : 'admin']}?`,
+    delete: `Xóa tài khoản của ${data?.fullName || data?.email}? Tài khoản không đăng nhập được nữa; đơn hàng, đánh giá vẫn được giữ lại. Không thể hoàn tác.`,
     password: `Tạo mật khẩu tạm cho ${data?.fullName || data?.email}? Mật khẩu cũ không dùng được nữa và khách bị đăng xuất khỏi mọi thiết bị.`,
   }[pendingAction];
 
   const status = data ? STATUS[data.status] || { label: data.status, tone: 'neutral' } : null;
-  const blocked = data?.status === 'blocked';
+  // Không hoạt động (bị khóa hoặc dữ liệu cũ `inactive`) thì nút là Mở khóa.
+  const blocked = data ? data.status !== 'active' : false;
+  // Admin chỉ thao tác trên tài khoản Khách hàng còn hoạt động/bị khóa (không đổi vai trò, không đụng tài khoản admin).
+  const manageable = !isSelf && data?.role === 'customer' && data?.status !== 'deleted';
 
   return (
     <AdminPage className="max-w-5xl">
@@ -173,7 +178,7 @@ export default function UserDetail() {
                 </div>
               </div>
 
-              {!isSelf && (
+              {manageable && (
                 <div className="flex flex-col gap-2 sm:flex-row md:shrink-0">
                   <Button
                     type="button"
@@ -189,30 +194,30 @@ export default function UserDetail() {
                     type="button"
                     variant="secondary"
                     size="sm"
-                    icon={UserCog}
+                    icon={KeyRound}
                     disabled={busy}
-                    onClick={() => setPendingAction('role')}
+                    onClick={() => setPendingAction('password')}
                   >
-                    Đổi vai trò → {ROLE_LABEL[data.role === 'admin' ? 'customer' : 'admin']}
+                    Đặt mật khẩu tạm
                   </Button>
-                  {data.role === 'customer' && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      icon={KeyRound}
-                      disabled={busy}
-                      onClick={() => setPendingAction('password')}
-                    >
-                      Đặt mật khẩu tạm
-                    </Button>
-                  )}
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    icon={Trash2}
+                    disabled={busy}
+                    onClick={() => setPendingAction('delete')}
+                  >
+                    Xóa tài khoản
+                  </Button>
                 </div>
               )}
             </div>
-            {isSelf && (
+            {!manageable && (
               <p className="mt-5 rounded-md bg-surface-subtle px-3 py-2 text-xs text-ink-muted">
-                Bạn không thể tự thay đổi vai trò hoặc trạng thái tài khoản của chính mình.
+                {data.status === 'deleted'
+                  ? 'Tài khoản này đã bị xóa.'
+                  : 'Chỉ khóa, mở khóa hoặc xóa được tài khoản khách hàng; không thao tác trên tài khoản quản trị viên.'}
               </p>
             )}
             {issuedPassword && (
@@ -252,7 +257,7 @@ export default function UserDetail() {
         title={CONFIRM[pendingAction]?.title}
         message={confirmMessage}
         confirmLabel={CONFIRM[pendingAction]?.label}
-        danger={pendingAction === 'status' && data?.status !== 'blocked'}
+        danger={pendingAction === 'delete' || (pendingAction === 'status' && !blocked)}
       />
     </AdminPage>
   );
