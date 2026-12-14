@@ -143,7 +143,8 @@ const VOUCHER_SCHEMA = {
   discountType: oneOf('Loại giảm giá', ['percent', 'fixed'], { required: true }),
   discountValue: numeric('Giá trị giảm', { required: true }),
   minOrderValue: integer('Đơn tối thiểu'),
-  maxDiscount: integer('Giảm tối đa'),
+  // Bỏ trống = không giới hạn; 0 không có nghĩa (trước đây bị hiểu nhầm là không giới hạn) nên phải ≥ 1.
+  maxDiscount: integer('Giảm tối đa', { min: 1 }),
   startDate: date('Ngày bắt đầu', { required: true }),
   endDate: date('Ngày kết thúc', { required: true }),
   usageLimit: integer('Giới hạn lượt dùng', { min: 1 }),

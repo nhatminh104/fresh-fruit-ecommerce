@@ -4,6 +4,11 @@ import Order from '../orders/order.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { inTransaction } from '../../utils/transaction.js';
 import { PREPAID_METHODS } from '../../config/businessRules.js';
+import { cancelOrder, isUnpaidOrderExpired } from '../orders/order.service.js';
+
+// Đơn quá hạn thanh toán: recordPayment báo bằng lỗi này để createPayment hủy đơn sau khi transaction kết thúc.
+class PaymentExpiredError extends Error {}
+const EXPIRED_MESSAGE = 'Đơn hàng đã quá hạn thanh toán và đã bị hủy, vui lòng đặt lại';
 
 export async function createPayment({ userId, orderId, method, amount }) {
   if (!mongoose.isValidObjectId(orderId)) throw new ApiError(400, 'Mã đơn hàng không hợp lệ');
@@ -12,6 +17,13 @@ export async function createPayment({ userId, orderId, method, amount }) {
   try {
     return await inTransaction((session) => recordPayment({ userId, orderId, method, amount }, session));
   } catch (error) {
+    if (error instanceof PaymentExpiredError) {
+      // Hủy ngay như job tự hủy (hoàn Tồn kho, lượt Voucher), không chờ tới lần quét kế tiếp.
+      await cancelOrder({ orderId }).catch((cancelError) => {
+        if (!(cancelError instanceof ApiError)) throw cancelError;
+      });
+      throw new ApiError(400, EXPIRED_MESSAGE);
+    }
     if (error?.code === 11000) {
       throw new ApiError(409, 'Giao dịch thanh toán đang được xử lý hoặc đơn hàng đã được thanh toán');
     }
@@ -37,6 +49,8 @@ async function recordPayment({ userId, orderId, method, amount }, session) {
   if (prepaid && order.status !== 'pending') {
     throw new ApiError(400, 'Đơn hàng không còn ở trạng thái chờ xác nhận, không thể thanh toán');
   }
+
+  if (prepaid && isUnpaidOrderExpired(order)) throw new PaymentExpiredError();
 
   if (order.paymentMethod !== method) {
     throw new ApiError(400, 'Phương thức thanh toán không khớp với đơn hàng');
@@ -73,7 +87,7 @@ async function recordPayment({ userId, orderId, method, amount }, session) {
     [payment] = await Payment.create([{ order: order._id, method, status, amount: order.totalAmount }], { session });
   }
 
-  await Order.updateOne({ _id: order._id }, { $set: { paymentStatus: status, ...(prepaid ? { status: 'confirmed' } : {}) } }, { session });
+  await Order.updateOne({ _id: order._id }, { $set: { paymentStatus: status, ...(prepaid ? { status: 'confirmed', paidAt: new Date() } : {}) } }, { session });
 
   return payment;
 }

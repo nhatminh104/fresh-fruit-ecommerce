@@ -84,11 +84,19 @@ export async function addItem(userId, productId, quantity = 1) {
   throw new ApiError(409, 'Giỏ hàng đang được cập nhật, vui lòng thử lại');
 }
 
+// Tăng số lượng phải trong giới hạn; giảm thì luôn được (dòng đang vượt Tồn kho vì kho vừa giảm
+// vẫn phải giảm dần được về mức hợp lệ thay vì kẹt ở số cũ).
 export async function updateItem(userId, productId, quantity) {
   const product = await getAvailableProduct(productId);
   const amount = validateQuantity(quantity);
-  if (amount > maxQuantityFor(product.stock)) throw cartLimitError(product);
-  const result = await Cart.updateOne({ user: userId, 'items.product': product._id }, { $set: { 'items.$.quantity': amount } });
+  const withinLimit = amount <= maxQuantityFor(product.stock);
+  const result = await Cart.updateOne(
+    { user: userId, items: { $elemMatch: { product: product._id, ...(withinLimit ? {} : { quantity: { $gt: amount } }) } } },
+    { $set: { 'items.$.quantity': amount } }
+  );
+  if (!withinLimit && result.matchedCount !== 1 && await Cart.exists({ user: userId, 'items.product': product._id })) {
+    throw cartLimitError(product);
+  }
   if (result.matchedCount !== 1) {
     if (!(await Cart.exists({ user: userId }))) return getCart(userId);
     throw new ApiError(404, 'Sản phẩm không có trong giỏ hàng');

@@ -27,7 +27,9 @@ const MONGODB_URI = testDatabaseUri('fresh-fruit-test');
 async function createOrder({ items, shippingAddress, ...input }) {
   if (items) await Cart.findOneAndUpdate({ user: input.user }, { $set: { items } }, { upsert: true });
   if (shippingAddress && !input.addressId) {
-    const address = await Address.create({ ...shippingAddress, user: input.user });
+    // Gửi lại cùng một đơn thì dùng lại đúng địa chỉ đó (như client thật), không tạo địa chỉ mới.
+    const address = await Address.findOne({ ...shippingAddress, user: input.user }).lean()
+      || await Address.create({ ...shippingAddress, user: input.user });
     input.addressId = String(address._id);
   }
   return createOrderFromCart(input);
@@ -247,19 +249,21 @@ test('4b. Hai request tạo đơn đồng thời với cùng idempotency key: x�
   const user = await createTestUser();
   const { product } = await setupTestCatalog(10);
   const idempotencyKey = 'idem-concurrent-race-key';
+  // Hai request của cùng một lần bấm gửi cùng địa chỉ: tạo địa chỉ trước để helper không tạo hai địa chỉ song song.
+  const addressId = String((await Address.create({ ...validAddress, user: user._id }))._id);
 
   const results = await Promise.allSettled([
     createOrder({
       user: user._id,
       items: [{ product: product._id, quantity: 2 }],
-      shippingAddress: validAddress,
+      addressId,
       paymentMethod: 'cod',
       idempotencyKey
     }),
     createOrder({
       user: user._id,
       items: [{ product: product._id, quantity: 2 }],
-      shippingAddress: validAddress,
+      addressId,
       paymentMethod: 'cod',
       idempotencyKey
     })

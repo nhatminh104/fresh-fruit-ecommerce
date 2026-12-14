@@ -26,7 +26,7 @@ export async function updateOrder(orderId, status) {
     }
     const updated = await Order.findOneAndUpdate(
       { _id: orderId, status: current.status },
-      { $set: { status } },
+      { $set: { status, ...(status === 'shipping' ? { shippedAt: new Date() } : {}) } },
       { new: true, session }
     );
     if (!updated) throw new ApiError(409, 'Đơn hàng vừa thay đổi trạng thái, vui lòng tải lại');
