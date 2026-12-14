@@ -1,4 +1,4 @@
-import { shippingFeeFor } from '../constants/businessRules';
+import { maxQuantityFor, shippingFeeFor } from '../constants/businessRules';
 
 // Giỏ từ server (items[].product đã populate) → danh sách hiển thị.
 // Dòng có sản phẩm đã bị xóa (populate trả null) bị bỏ qua.
@@ -9,6 +9,20 @@ export const cartItemsFromServer = (cart) =>
 
 // Dòng không mua được nữa: backend đánh dấu sellable=false (sản phẩm đã tắt hoặc thuộc danh mục đã ẩn).
 export const isUnsellable = (item) => item?.sellable === false;
+
+// Dòng còn bán nhưng số lượng vượt mức mua được (Tồn kho vừa giảm sau khi khách bỏ vào giỏ).
+export const exceedsStock = (item) => !isUnsellable(item) && Number(item?.quantity) > maxQuantityFor(item?.stock);
+
+// Số lượng sau khi bấm "−": giảm một, nhưng dòng đang vượt Tồn kho thì về thẳng mức tối đa còn mua được
+// (hết hàng thì về 0 = bỏ khỏi giỏ) thay vì giảm từng nấc một qua các mức backend vẫn từ chối.
+export const decreasedQuantity = (item) => Math.max(0, Math.min(Number(item.quantity) - 1, maxQuantityFor(item.stock)));
+
+// Lý do giỏ chưa thanh toán được (dòng ngừng bán hoặc vượt Tồn kho); null nếu thanh toán được.
+export const checkoutBlocker = (items = []) => {
+  if (items.some(isUnsellable)) return 'Giỏ có sản phẩm đã ngừng bán, hãy xóa khỏi giỏ để thanh toán.';
+  if (items.some(exceedsStock)) return 'Giỏ có sản phẩm vượt số lượng còn hàng, hãy giảm số lượng để thanh toán.';
+  return null;
+};
 
 // Thành tiền một dòng giỏ = đơn giá × số lượng.
 export const lineSubtotal = (item) => (Number(item?.price) || 0) * (Number(item?.quantity) || 0);

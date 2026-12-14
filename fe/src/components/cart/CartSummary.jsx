@@ -2,12 +2,12 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, Truck } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { FREE_SHIPPING_THRESHOLD, shippingFeeFor } from '../../constants/businessRules';
-import { cartSubtotal, isUnsellable } from '../../utils/cart';
+import { cartSubtotal, checkoutBlocker, isUnsellable } from '../../utils/cart';
 
 export default function CartSummary({ items = [] }) {
   // Tạm tính chỉ gồm sản phẩm còn bán; dòng ngừng bán phải xóa trước khi thanh toán.
   const buyable = items.filter((item) => !isUnsellable(item));
-  const hasUnsellable = buyable.length < items.length;
+  const blocker = checkoutBlocker(items);
   const subtotal = cartSubtotal(buyable);
   const freeshipThreshold = FREE_SHIPPING_THRESHOLD;
   const shippingFee = shippingFeeFor(subtotal);
@@ -68,10 +68,10 @@ export default function CartSummary({ items = [] }) {
       </div>
 
       <div className="mt-5 space-y-2">
-        {hasUnsellable ? (
+        {blocker ? (
           <>
             <p className="text-xs font-semibold text-red-600" role="alert">
-              Giỏ có sản phẩm đã ngừng bán, hãy xóa khỏi giỏ để thanh toán.
+              {blocker}
             </p>
             <button type="button" className="btn-primary w-full" disabled>
               <span>Tiến hành thanh toán</span>

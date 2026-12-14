@@ -3,7 +3,7 @@ import { Minus, Plus, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import ProductImage from '../common/ProductImage';
 import { MAX_QUANTITY_PER_ITEM, limitedByStock, maxQuantityFor } from '../../constants/businessRules';
-import { isUnsellable, lineSubtotal } from '../../utils/cart';
+import { decreasedQuantity, exceedsStock, isUnsellable, lineSubtotal } from '../../utils/cart';
 
 const quantityLimitText = (item) =>
   isUnsellable(item)
@@ -17,7 +17,7 @@ function QuantityStepper({ item, itemId, atStockLimit, onQuantityChange }) {
     <div className="inline-flex h-9 items-center rounded-md border border-surface-border bg-white">
       <button
         type="button"
-        onClick={() => onQuantityChange(itemId, item.quantity - 1)}
+        onClick={() => onQuantityChange(itemId, decreasedQuantity(item))}
         className="grid h-full w-9 place-items-center text-ink hover:text-brand-600"
         aria-label={`Giảm số lượng ${item.name}`}
       >
@@ -72,6 +72,11 @@ export default function CartItem({ item, onRemove, onQuantityChange, variant = '
       </Link>
       {item.unit && <p className="mt-0.5 text-xs text-ink-muted">Đơn vị: {item.unit}</p>}
       {unsellable && <p className="mt-0.5 text-xs font-semibold text-red-600">Ngừng bán, vui lòng xóa khỏi giỏ</p>}
+      {exceedsStock(item) && (
+        <p className="mt-0.5 text-xs font-semibold text-red-600">
+          {maxQuantity > 0 ? `Chỉ còn ${maxQuantity} ${item.unit || 'sản phẩm'}, vui lòng giảm số lượng` : 'Đã hết hàng, vui lòng xóa khỏi giỏ'}
+        </p>
+      )}
     </div>
   );
 

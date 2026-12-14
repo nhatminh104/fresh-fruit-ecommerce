@@ -16,8 +16,9 @@ const MENU = [
 export default function AccountLayout({ title, crumbs, actions, children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const handleLogout = () => {
-    logout();
+  // Chờ đăng xuất xong (user = null) rồi mới sang /login: chuyển sớm thì trang đăng nhập còn thấy user và đẩy về trang chủ.
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
   const item = ({ isActive }) =>

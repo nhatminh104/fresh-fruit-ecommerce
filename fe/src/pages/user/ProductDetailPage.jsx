@@ -17,6 +17,7 @@ import { addWishlistItem, removeWishlistItem } from '../../services/wishlistServ
 import { useWishlistIds } from '../../hooks/useWishlistIds';
 import { CUSTOMER_ONLY_MESSAGE } from '../../constants/messages';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { getErrorMessage } from '../../utils/errorMessage';
 import { useCart } from '../../hooks/useCart';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../contexts/ToastContext';
@@ -30,6 +31,20 @@ const SERVICES = [
   { icon: Headphones, title: 'Hotline 1900 2025', text: '8:00 – 21:00' },
 ];
 
+const EMPTY_REVIEWS = { items: [], page: 0, totalPages: 0, total: 0, loading: false, error: '' };
+const REVIEWS_PER_PAGE = 10;
+
+// Một trang đánh giá của sản phẩm; lỗi trả về trong kết quả (không ném) để trang sản phẩm vẫn hiển thị.
+async function fetchReviewPage(productId, page) {
+  try {
+    const { data } = await getReviews(productId, { page, limit: REVIEWS_PER_PAGE });
+    const { items = [], pagination = {} } = data.data || {};
+    return { items, page: pagination.page || page, totalPages: pagination.totalPages || 0, total: pagination.total || 0, loading: false, error: '' };
+  } catch (err) {
+    return { ...EMPTY_REVIEWS, error: getErrorMessage(err, 'Không thể tải đánh giá.') };
+  }
+}
+
 export default function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -40,7 +55,8 @@ export default function ProductDetailPage() {
 
   const [product, setProduct] = useState(null);
   const [selectedImage, setSelectedImage] = useState('');
-  const [reviews, setReviews] = useState([]);
+  // Đánh giá theo trang: items đã tải (trang 1..page), total = tổng đánh giá đang hiển thị của sản phẩm.
+  const [reviews, setReviews] = useState(EMPTY_REVIEWS);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [tab, setTab] = useState('description');
   const [reviewPending, setReviewPending] = useState(false);
@@ -59,17 +75,18 @@ export default function ProductDetailPage() {
     setTab('description');
     setReviewPending(false);
 
+    setReviews({ ...EMPTY_REVIEWS, loading: true });
+
     getProduct(id)
-      .then(async (prodRes) => {
-        const prodData = prodRes.data.data;
-        const reviewRes = await getReviews(prodData._id);
-        return [prodData, reviewRes.data.data || []];
-      })
-      .then(([prodData, reviewList]) => {
+      .then((prodRes) => {
         if (!active) return;
+        const prodData = prodRes.data.data;
         setProduct(prodData);
         setSelectedImage(prodData.images?.[0] || '');
-        setReviews(reviewList);
+        // Đánh giá tải riêng: lỗi tải đánh giá chỉ báo trong tab Đánh giá, không làm hỏng cả trang sản phẩm.
+        fetchReviewPage(prodData._id, 1).then((next) => {
+          if (active) setReviews(next);
+        });
         if (prodData.category) {
           getProducts({ category: prodData.category.slug || prodData.category._id, limit: 10 })
             .then(({ data }) => {
@@ -89,6 +106,12 @@ export default function ProductDetailPage() {
       active = false;
     };
   }, [id]);
+
+  const loadMoreReviews = async () => {
+    setReviews((current) => ({ ...current, loading: true }));
+    const next = await fetchReviewPage(product._id, reviews.page + 1);
+    setReviews((current) => (next.error ? { ...current, loading: false, error: next.error } : { ...next, items: [...current.items, ...next.items] }));
+  };
 
   const handleAddToCart = async () => {
     if (!product || !product.stock) return;
@@ -136,10 +159,8 @@ export default function ProductDetailPage() {
     if (!isCustomer) throw new Error(CUSTOMER_ONLY_MESSAGE);
     await createReview({ product: product._id, rating, comment });
     setReviewPending(true);
-    // Đánh giá hiển thị ngay: tải lại danh sách để khách thấy đánh giá của mình.
-    getReviews(product._id)
-      .then(({ data }) => setReviews(data.data || []))
-      .catch(() => {});
+    // Đánh giá hiển thị ngay: tải lại trang đầu để khách thấy đánh giá của mình.
+    fetchReviewPage(product._id, 1).then(setReviews);
     toast.success('Đã gửi đánh giá. Cảm ơn bạn!');
   };
 
@@ -316,7 +337,7 @@ export default function ProductDetailPage() {
           <div className="flex gap-1 border-b border-surface-border" role="tablist">
             {[
               { key: 'description', label: 'Mô tả' },
-              { key: 'reviews', label: `Đánh giá (${reviews.length})` },
+              { key: 'reviews', label: `Đánh giá (${reviews.total})` },
             ].map((item) => (
               <button
                 key={item.key}
@@ -354,8 +375,9 @@ export default function ProductDetailPage() {
           ) : (
             <div className="grid gap-8 rounded-b-lg border border-t-0 border-surface-border p-6 lg:grid-cols-[1.4fr_1fr]" role="tabpanel">
               <div className="space-y-4">
-                {reviews.length > 0 ? (
-                  reviews.map((rev) => (
+                {reviews.error && <ErrorMessage message={reviews.error} />}
+                {reviews.items.length > 0 ? (
+                  reviews.items.map((rev) => (
                     <article key={rev._id} className="border-b border-surface-border pb-4 last:border-0">
                       <div className="flex items-center gap-3">
                         <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">
@@ -371,9 +393,16 @@ export default function ProductDetailPage() {
                     </article>
                   ))
                 ) : (
-                  <p className="rounded-md border border-dashed border-surface-border bg-surface-subtle p-6 text-center text-sm text-ink-muted">
-                    Chưa có đánh giá nào cho sản phẩm này.
-                  </p>
+                  !reviews.error && !reviews.loading && (
+                    <p className="rounded-md border border-dashed border-surface-border bg-surface-subtle p-6 text-center text-sm text-ink-muted">
+                      Chưa có đánh giá nào cho sản phẩm này.
+                    </p>
+                  )
+                )}
+                {reviews.page < reviews.totalPages && (
+                  <Button variant="secondary" size="sm" onClick={loadMoreReviews} loading={reviews.loading}>
+                    Xem thêm đánh giá ({reviews.total - reviews.items.length})
+                  </Button>
                 )}
               </div>
 

@@ -97,8 +97,9 @@ export default function Header() {
     navigate(qs ? `/products?${qs}` : '/products');
   };
 
-  const handleLogout = () => {
-    logout();
+  // Chờ đăng xuất xong (user = null) rồi mới sang /login: chuyển sớm thì trang đăng nhập còn thấy user và đẩy về trang chủ.
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 
