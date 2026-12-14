@@ -23,8 +23,8 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 
 - Dashboard: KPI doanh thu/đơn/khách hàng/sản phẩm đang bán, biểu đồ doanh thu 6 tháng, đơn theo trạng thái, cơ cấu thanh toán, top sản phẩm bán chạy, đánh giá mới nhất, đơn gần đây, số đơn chờ xác nhận và sản phẩm sắp hết hàng — tất cả aggregate từ MongoDB.
 - Sản phẩm & danh mục: tìm kiếm, lọc, phân trang, thêm/sửa/ẩn-hiện. Giá là số nguyên VND, giá gốc không thấp hơn giá bán; ẩn danh mục là ngừng bán mọi sản phẩm trong đó.
-- Đơn hàng: tìm kiếm, lọc trạng thái/thanh toán, chuyển trạng thái theo quy tắc (`pending→confirmed→shipping`, hủy hoàn stock + voucher; đơn đang giao chờ khách xác nhận nhận hàng/trả hàng, admin không còn thao tác); đơn Thanh toán mock chưa trả tiền chỉ được hủy, chưa xác nhận/giao được. Doanh thu chỉ tính đơn đã thanh toán, chưa hủy.
-- Người dùng: tìm kiếm, lọc vai trò/trạng thái; chỉ quản lý tài khoản khách: khóa, mở khóa, xóa (xóa mềm, giữ đơn hàng), đặt mật khẩu tạm cho khách quên mật khẩu (chưa có email). Không đổi được vai trò; danh sách không hiện chính admin đang đăng nhập.
+- Đơn hàng: tìm kiếm, lọc trạng thái/thanh toán, chuyển trạng thái theo quy tắc (`pending→confirmed→shipping`, hủy hoàn stock + voucher; đơn đang giao chờ khách xác nhận nhận hàng/trả hàng, admin không còn thao tác; khách không phản hồi sau 7 ngày thì đơn tự chuyển đã giao); đơn Thanh toán mock chưa trả tiền chỉ được hủy, chưa xác nhận/giao được. Doanh thu chỉ tính đơn đã thanh toán, chưa hủy, vào ngày đơn được thanh toán.
+- Người dùng: tìm kiếm, lọc vai trò/trạng thái; chỉ quản lý tài khoản khách: khóa (đăng xuất khách khỏi mọi thiết bị), mở khóa, xóa (xóa mềm, giữ đơn hàng và đánh giá), đặt mật khẩu tạm cho khách quên mật khẩu (chưa có email). Không sửa hồ sơ khách, không đổi được vai trò; danh sách không hiện chính admin đang đăng nhập.
 - Voucher: CRUD, bật/tắt, theo dõi `usedCount`; giới hạn lượt chung và số lần mỗi khách (tùy chọn, để trống = không giới hạn); mã riêng (không hiện ở trang voucher, ai biết mã vẫn dùng được); admin vẫn xem được voucher hết hạn/đã tắt.
 - Đánh giá & Liên hệ: ẩn/hiện lại, xóa đánh giá; xem và trả lời yêu cầu liên hệ của khách. Tồn kho: xem, nhập/xuất (cộng/trừ, không ghi đè) và ngưỡng sắp hết hàng.
 
@@ -53,7 +53,7 @@ Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập 
 ├── fe/
 │   └── src/{pages,components,services,contexts,hooks,routes,layouts,constants,utils}
 ├── scripts/e2e-browser.mjs # kiểm thử e2e trên Chrome headless (DB fresh-fruit-e2e-test)
-├── docs/adr/              # quyết định kiến trúc (tồn kho, replica set)
+├── docs/adr/              # quyết định kiến trúc (tồn kho, replica set, địa giới 2 cấp, đánh giá ẩn sau)
 ├── render.yaml            # Render Blueprint cho backend
 ├── GLOSSARY.md            # thuật ngữ nghiệp vụ
 ├── .github/workflows/ci.yml
@@ -193,7 +193,7 @@ npm run test:e2e
 - Chữ hiển thị cho người dùng (giao diện, thông báo lỗi trả về từ API) bằng tiếng Việt; thuật ngữ theo [`GLOSSARY.md`](GLOSSARY.md).
 - Màn hình chỉ hiển thị dữ liệu thật từ API, không viết cứng số liệu hay nội dung giả.
 - Test backend chỉ chạy trên database có hậu tố `-test` (`be/tests/helpers/db.js`), không bao giờ đụng database dev.
-- Quyết định kiến trúc ghi ở `docs/adr/`: [tồn kho chỉ nằm ở Product](docs/adr/0001-ton-kho-chi-nam-o-product.md), [bắt buộc replica set](docs/adr/0002-bat-buoc-mongodb-replica-set.md).
+- Quyết định kiến trúc ghi ở `docs/adr/`: [tồn kho chỉ nằm ở Product](docs/adr/0001-ton-kho-chi-nam-o-product.md), [bắt buộc replica set](docs/adr/0002-bat-buoc-mongodb-replica-set.md), [địa giới hành chính 2 cấp](docs/adr/0003-dia-gioi-hanh-chinh-2-cap.md), [đánh giá hiện ngay, Admin ẩn sau](docs/adr/0004-danh-gia-hien-ngay-admin-an-sau.md).
 
 ## Tài liệu liên quan
 

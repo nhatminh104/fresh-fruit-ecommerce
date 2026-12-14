@@ -510,6 +510,57 @@ try {
     await waitFor(`(() => { const t = [...document.querySelectorAll('tbody tr')].find((tr) => tr.innerText.includes(${JSON.stringify(NEW_USER.email)}))?.innerText || ''; return t.includes('Khóa') && t.includes('Xóa'); })()`, 'nút Khóa và Xóa trên dòng khách');
   });
 
+  // Gọi API admin bằng phiên đang đăng nhập trên trình duyệt (kiểm tra dữ liệu thật sau thao tác trên giao diện).
+  const adminApi = (pathname) => run(`fetch('${API}${pathname}', { headers: { Authorization: 'Bearer ' + sessionStorage.getItem('fresh.accessToken') } }).then((r) => r.json()).then((d) => d.data)`);
+  const rowWith = (text) => `[...document.querySelectorAll('tbody tr')].find((tr) => tr.innerText.includes(${JSON.stringify(text)}))`;
+
+  await step('Admin điều chỉnh tồn kho: nhập thêm 5 (cộng dồn, không ghi đè)', async () => {
+    await go('/admin/inventory');
+    await waitFor(rowWith('Bưởi da xanh'), 'dòng Bưởi da xanh', 10000);
+    const before = (await adminApi('/admin/inventory')).find((i) => i.product?.name === 'Bưởi da xanh').stock;
+    await run(`[...${rowWith('Bưởi da xanh')}.querySelectorAll('button')].find((b) => b.innerText.includes('Cập nhật')).click()`);
+    await waitFor(`document.getElementById('inventory-adjustment')`, 'ô điều chỉnh');
+    await run(`(() => { const el = document.getElementById('inventory-adjustment'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '5'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await click('Lưu', '[role=dialog]');
+    await waitFor(`!document.querySelector('[role=dialog]')`, 'đóng hộp cập nhật', 10000);
+    const after = (await adminApi('/admin/inventory')).find((i) => i.product?.name === 'Bưởi da xanh').stock;
+    if (after !== before + 5) throw new Error(`Tồn kho ${before} → ${after}, mong đợi ${before + 5}`);
+  });
+
+  await step('Admin sửa sản phẩm và lưu: dữ liệu mới được ghi', async () => {
+    const product = (await adminApi('/admin/products')).find((p) => p.name === 'Xoài Úc');
+    await go(`/admin/products/${product._id}/edit`);
+    await waitFor(`document.getElementById('field-origin')?.value === 'Úc'`, 'form đã tải dữ liệu', 10000);
+    await fill('Xuất xứ', 'Queensland, Úc');
+    await click('Lưu thay đổi', 'form');
+    await waitFor(`(async () => {
+      const r = await fetch('${API}/admin/products/${product._id}', { headers: { Authorization: 'Bearer ' + sessionStorage.getItem('fresh.accessToken') } });
+      return (await r.json()).data?.origin === 'Queensland, Úc';
+    })()`, 'xuất xứ mới trên server', 10000);
+  });
+
+  await step('Admin ẩn đánh giá: biến khỏi trang sản phẩm công khai', async () => {
+    await go('/admin/reviews');
+    await waitFor(rowWith('Xoài ngọt, giao nhanh'), 'đánh giá của khách', 10000);
+    await run(`[...${rowWith('Xoài ngọt, giao nhanh')}.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Ẩn').click()`);
+    await waitFor(`${rowWith('Xoài ngọt, giao nhanh')}?.innerText.includes('Hiện lại')`, 'nút Hiện lại', 10000);
+    const product = (await adminApi('/admin/products')).find((p) => p.name === 'Xoài cát Hòa Lộc');
+    const comments = await run(`fetch('${API}/reviews/product/${product._id}').then((r) => r.json()).then((d) => d.data.items.map((x) => x.comment))`);
+    if (comments.includes('Xoài ngọt, giao nhanh')) throw new Error('Đánh giá đã ẩn vẫn hiện công khai');
+  });
+
+  await step('Admin khóa tài khoản khách', async () => {
+    await go('/admin/users');
+    await run(`(() => { const el = document.querySelector('input[type=search]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'reviewer@e2e.test'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await waitFor(rowWith('reviewer@e2e.test'), 'dòng khách cần khóa', 10000);
+    await run(`[...${rowWith('reviewer@e2e.test')}.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Khóa').click()`);
+    await waitFor(`!!document.querySelector('[role=dialog]')`, 'hộp xác nhận khóa');
+    await run(`[...document.querySelectorAll('[role=dialog] button')].pop().click()`);
+    await waitFor(`${rowWith('reviewer@e2e.test')}?.innerText.includes('Mở khóa')`, 'nút Mở khóa', 10000);
+    const user = (await adminApi('/admin/users')).find((u) => u.email === 'reviewer@e2e.test');
+    if (user?.status !== 'blocked') throw new Error(`Trạng thái tài khoản là ${user?.status}`);
+  });
+
   await step('Admin trả lời yêu cầu liên hệ ở tab Liên hệ', async () => {
     await go('/admin/reviews?tab=contacts');
     await waitFor(hasText(`Hỏi đơn ${orderCode}`), 'yêu cầu của khách', 10000);
@@ -564,7 +615,7 @@ try {
       const review = (await r.json()).data[0];
       return review.product?._id || review.product;
     })()`);
-    const publicReviews = await run(`fetch('${API}/reviews/product/${productId}').then((r) => r.json()).then((d) => d.data.map((x) => x.comment))`);
+    const publicReviews = await run(`fetch('${API}/reviews/product/${productId}').then((r) => r.json()).then((d) => d.data.items.map((x) => x.comment))`);
     if (!publicReviews.includes('E2E: trái cây tươi, đóng gói kỹ')) throw new Error('Đánh giá chưa hiển thị công khai');
   });
 
