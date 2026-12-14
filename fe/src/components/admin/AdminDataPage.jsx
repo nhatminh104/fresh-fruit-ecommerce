@@ -10,6 +10,7 @@ import ErrorMessage from '../common/ErrorMessage';
 import Button from '../common/Button';
 import ConfirmDialog from '../common/ConfirmDialog';
 import * as adminService from '../../services/adminService';
+import { useAdminCounters } from '../../hooks/useAdminCounters';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { formatCurrency } from '../../utils/formatCurrency';
 
@@ -45,6 +46,7 @@ export default function AdminDataPage({
   const [filterValues, setFilterValues] = useState({});
   const [actionLoading, setActionLoading] = useState(null);
   const [pendingAction, setPendingAction] = useState(null);
+  const { refreshCounters } = useAdminCounters();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,6 +70,8 @@ export default function AdminDataPage({
     setActionLoading(`${item._id || item.id}:${action.label}`);
     try {
       await action.run(item, adminService);
+      // Ẩn/hiện sản phẩm hoặc danh mục đổi số "sắp hết hàng" (chỉ tính sản phẩm đang bán).
+      refreshCounters();
       await load();
     } catch (actionError) {
       setError(getErrorMessage(actionError, 'Thao tác thất bại.'));

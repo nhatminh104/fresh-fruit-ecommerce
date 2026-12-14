@@ -22,12 +22,16 @@ function requirePassword(password, { strict = true } = {}) {
 }
 
 export function registerValidator(req, res, next) {
-  const { fullName, email, password, phone } = bodyOf(req);
+  const { fullName, email, password, confirmPassword, phone } = bodyOf(req);
   if (typeof fullName !== 'string' || fullName.trim().length < 2 || fullName.trim().length > 120) {
     throw new ApiError(400, 'Họ tên phải dài từ 2 đến 120 ký tự');
   }
   requireEmail(email);
   requirePassword(password);
+  // Giống đặt lại mật khẩu: có gửi mật khẩu xác nhận thì phải khớp.
+  if (confirmPassword !== undefined && confirmPassword !== password) {
+    throw new ApiError(400, 'Mật khẩu xác nhận không khớp');
+  }
   if (phone !== undefined && phone !== null && phone !== '' && !PHONE_PATTERN.test(String(phone).trim())) {
     throw new ApiError(400, 'Số điện thoại không hợp lệ');
   }

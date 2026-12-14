@@ -15,7 +15,7 @@ const sections = [
   },
   {
     title: '4. Tồn kho & hủy đơn',
-    text: 'Tồn kho được quản lý theo thời gian thực. Đơn hàng chỉ ở trạng thái chờ xử lý hoặc đã xác nhận mới có thể hủy. Khi hủy, tồn kho và lượt dùng voucher được hoàn lại tự động.'
+    text: 'Tồn kho được quản lý theo thời gian thực. Khách hàng tự hủy được đơn chưa thanh toán ở trạng thái chờ xác nhận hoặc đã xác nhận; đơn đã thanh toán do cửa hàng hủy và hoàn tiền. Đơn đang giao chỉ kết thúc bằng Đã nhận hàng hoặc Trả hàng. Khi hủy hoặc trả hàng, tồn kho và lượt dùng voucher được hoàn lại tự động.'
   },
   {
     title: '5. Voucher & khuyến mãi',

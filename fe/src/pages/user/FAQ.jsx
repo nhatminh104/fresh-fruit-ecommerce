@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import InfoLayout from '../../layouts/InfoLayout';
 import { FREE_SHIPPING_MIN, SHIPPING_FEE_TEXT } from '../../constants/shipping';
 import { SUPPORT_MAILTO } from '../../constants/contact';
+import { AUTO_RECEIVE_DAYS } from '../../constants/businessRules';
 
 const groups = [
   {
@@ -11,14 +12,14 @@ const groups = [
       { q: 'Làm sao để đặt hàng trên Fresh?', a: 'Chọn sản phẩm yêu thích, thêm vào giỏ hàng, kiểm tra lại sản phẩm và địa chỉ giao hàng, sau đó xác nhận đơn. Bạn có thể thanh toán online (mô phỏng) hoặc chọn thanh toán khi nhận hàng (COD).' },
       { q: 'Các phương thức thanh toán gồm những gì?', a: 'Hiện Fresh hỗ trợ COD (thanh toán khi nhận hàng) và thanh toán online mô phỏng phục vụ demo. Thanh toán online chưa kết nối cổng thanh toán thật.' },
       { q: 'Làm sao để dùng mã giảm giá?', a: 'Nhập mã voucher ở bước thanh toán. Mã hợp lệ sẽ được hệ thống kiểm tra điều kiện đơn tối thiểu và áp dụng giảm giá ngay trên tổng tiền.' },
-      { q: 'Tôi có thể hủy đơn hàng không?', a: 'Đơn ở trạng thái chờ xử lý hoặc đã xác nhận có thể hủy trong trang chi tiết đơn hàng. Sau khi hủy, tồn kho và lượt dùng voucher được hoàn lại tự động.' }
+      { q: 'Tôi có thể hủy đơn hàng không?', a: 'Đơn chưa thanh toán ở trạng thái chờ xác nhận hoặc đã xác nhận có thể hủy trong trang chi tiết đơn hàng. Đơn đã thanh toán online, vui lòng liên hệ cửa hàng để được hủy và hoàn tiền. Sau khi hủy, tồn kho và lượt dùng voucher được hoàn lại tự động.' }
     ]
   },
   {
     title: 'Giao hàng & đổi trả',
     items: [
       { q: 'Phí vận chuyển được tính thế nào?', a: `Đơn hàng từ ${FREE_SHIPPING_MIN} được miễn phí giao hàng. Đơn dưới mức này áp dụng phí giao hàng tiêu chuẩn ${SHIPPING_FEE_TEXT} — hiển thị rõ trong bước thanh toán.` },
-      { q: 'Khi nào tôi nhận được hàng?', a: 'Thời gian giao phụ thuộc khu vực và đơn vị vận chuyển. Bạn có thể theo dõi trạng thái đơn (chờ xử lý → đã xác nhận → đang giao → đã giao) trong trang Đơn hàng.' },
+      { q: 'Khi nào tôi nhận được hàng?', a: `Thời gian giao phụ thuộc khu vực và đơn vị vận chuyển. Bạn theo dõi trạng thái đơn (chờ xác nhận → đã xác nhận → đang giao → đã giao) trong trang Đơn hàng. Khi đơn đang giao, bạn bấm Đã nhận hàng khi nhận được, hoặc Trả hàng nếu từ chối nhận; sau ${AUTO_RECEIVE_DAYS} ngày không phản hồi, đơn được tự xác nhận đã nhận.` },
       { q: 'Sản phẩm bị dập nát thì xử lý sao?', a: 'Vui lòng liên hệ trong 24 giờ sau khi nhận hàng kèm ảnh minh họa. Fresh sẽ hỗ trợ đổi sản phẩm hoặc xử lý theo Chính sách đổi trả.' },
       { q: 'Fresh có giao hàng toàn quốc không?', a: 'Có. Bạn nhập địa chỉ giao hàng khi checkout; hệ thống không giới hạn theo tỉnh thành.' }
     ]
@@ -27,9 +28,9 @@ const groups = [
     title: 'Tài khoản & bảo mật',
     items: [
       { q: 'Tôi có thể mua hàng mà không cần tài khoản không?', a: 'Các chức năng giỏ hàng, đặt hàng, voucher và đánh giá yêu cầu đăng nhập để đảm bảo đơn hàng gắn đúng với tài khoản của bạn.' },
-      { q: 'Quên mật khẩu thì làm sao?', a: 'Vào trang Đăng nhập → Quên mật khẩu và làm theo hướng dẫn đặt lại mật khẩu qua email.' },
+      { q: 'Quên mật khẩu thì làm sao?', a: 'Cửa hàng chưa gửi email đặt lại mật khẩu. Vui lòng liên hệ cửa hàng qua email hoặc số điện thoại ở cuối trang để được cấp mật khẩu tạm, đăng nhập bằng mật khẩu đó rồi đổi lại trong Tài khoản.' },
       { q: 'Làm sao để cập nhật địa chỉ giao hàng?', a: 'Vào Tài khoản → Địa chỉ để thêm, sửa hoặc xóa địa chỉ. Bạn có thể đặt một địa chỉ mặc định cho tiện lợi.' },
-      { q: 'Đánh giá sản phẩm khi nào được hiển thị?', a: 'Đánh giá chỉ được gửi sau khi đơn hàng đã giao thành công. Đánh giá mới cần được quản trị viên duyệt trước khi hiển thị công khai.' }
+      { q: 'Đánh giá sản phẩm khi nào được hiển thị?', a: 'Bạn đánh giá được sản phẩm trong đơn đã giao hoặc đơn đã trả hàng (mỗi sản phẩm một lần). Đánh giá hiển thị công khai ngay khi gửi; cửa hàng chỉ ẩn những đánh giá vi phạm.' }
     ]
   }
 ];

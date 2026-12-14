@@ -10,6 +10,7 @@ import ProductImage from '../../components/common/ProductImage';
 import { listAdmin, updateAdmin } from '../../services/adminService';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
+import { useAdminCounters } from '../../hooks/useAdminCounters';
 import { DEFAULT_LOW_STOCK_AT } from '../../constants/businessRules';
 
 export default function Inventory() {
@@ -22,6 +23,7 @@ export default function Inventory() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ adjustment: '', lowStockAt: '' });
   const [saving, setSaving] = useState(false);
+  const { refreshCounters } = useAdminCounters();
 
   const load = async () => {
     setLoading(true);
@@ -55,6 +57,7 @@ export default function Inventory() {
       });
       toast.success('Đã cập nhật tồn kho.');
       setEditing(null);
+      refreshCounters();
       await load();
     } catch (saveError) {
       toast.error(getErrorMessage(saveError, 'Không thể cập nhật tồn kho.'));

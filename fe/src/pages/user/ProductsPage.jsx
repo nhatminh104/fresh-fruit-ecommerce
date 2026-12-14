@@ -84,12 +84,23 @@ export default function ProductsPage() {
   }, []);
 
   useEffect(() => {
+    // Bộ lọc đổi nhanh (bấm danh mục A rồi B): bỏ kết quả của request cũ về muộn để không hiện sản phẩm A dưới tiêu đề B.
+    let active = true;
     setLoading(true);
     setError('');
     getProducts({ search, category, minPrice, maxPrice, sort, page, limit: LIMIT })
-      .then(({ data }) => setResult(data.data || { items: [], pagination: {} }))
-      .catch((err) => setError(err.response?.data?.message || 'Không thể tải danh sách sản phẩm.'))
-      .finally(() => setLoading(false));
+      .then(({ data }) => {
+        if (active) setResult(data.data || { items: [], pagination: {} });
+      })
+      .catch((err) => {
+        if (active) setError(err.response?.data?.message || 'Không thể tải danh sách sản phẩm.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [search, category, minPrice, maxPrice, sort, page]);
 
   // Đổi bộ lọc thì quay về trang 1.

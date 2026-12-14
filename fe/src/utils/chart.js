@@ -88,24 +88,35 @@ export function niceTicks(max, count = 4) {
 // Rút gọn tiền cho trục: 1.250.000 -> "1,3tr", 450.000 -> "450k".
 const pad = (n) => String(n).padStart(2, '0');
 
+// Backend gom doanh thu theo giờ Việt Nam (Asia/Ho_Chi_Minh, UTC+7, không có giờ mùa hè),
+// nên "hôm nay"/"tháng này" cũng phải tính theo giờ VN, không theo múi giờ trình duyệt.
+const SHOP_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
+function shopCalendar(now) {
+  const local = new Date(now.getTime() + SHOP_UTC_OFFSET_MS);
+  return { year: local.getUTCFullYear(), month: local.getUTCMonth(), day: local.getUTCDate() };
+}
+
 // 6 tháng gần nhất (tính cả tháng này), tháng không có doanh thu = 0 để trục không bỏ trống.
-// Khóa `YYYY-MM` khớp monthlyRevenue của API (giờ Việt Nam, trùng giờ trình duyệt của admin).
+// Khóa `YYYY-MM` khớp monthlyRevenue của API.
 export function lastSixMonths(monthlyRevenue = [], today = new Date()) {
   const byMonth = Object.fromEntries(monthlyRevenue.map((m) => [m._id, m]));
+  const { year, month } = shopCalendar(today);
   return Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(today.getFullYear(), today.getMonth() - (5 - i), 1);
-    const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-    return { label: `T${d.getMonth() + 1}/${String(d.getFullYear()).slice(2)}`, value: byMonth[key]?.total || 0, count: byMonth[key]?.count || 0 };
+    // Date.UTC tự chuyển tháng âm sang năm trước.
+    const d = new Date(Date.UTC(year, month - (5 - i), 1));
+    const key = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
+    return { label: `T${d.getUTCMonth() + 1}/${String(d.getUTCFullYear()).slice(2)}`, value: byMonth[key]?.total || 0, count: byMonth[key]?.count || 0 };
   });
 }
 
 // Từng ngày từ mùng 1 đến hôm nay của tháng này, ngày không có doanh thu = 0. Khóa `YYYY-MM-DD` khớp dailyRevenue.
 export function daysOfMonthSoFar(dailyRevenue = [], today = new Date()) {
   const byDay = Object.fromEntries(dailyRevenue.map((d) => [d._id, d]));
-  const month = `${today.getFullYear()}-${pad(today.getMonth() + 1)}`;
-  return Array.from({ length: today.getDate() }, (_, i) => {
-    const key = `${month}-${pad(i + 1)}`;
-    return { label: `${i + 1}/${today.getMonth() + 1}`, value: byDay[key]?.total || 0, count: byDay[key]?.count || 0 };
+  const { year, month, day } = shopCalendar(today);
+  const monthKey = `${year}-${pad(month + 1)}`;
+  return Array.from({ length: day }, (_, i) => {
+    const key = `${monthKey}-${pad(i + 1)}`;
+    return { label: `${i + 1}/${month + 1}`, value: byDay[key]?.total || 0, count: byDay[key]?.count || 0 };
   });
 }
 

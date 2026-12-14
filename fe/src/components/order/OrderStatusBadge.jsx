@@ -25,9 +25,9 @@ const statusStyle = {
   },
 };
 
-// Truyền cả order (để biết đơn đã hủy do Khách hàng trả hàng) hoặc chỉ status.
-export default function OrderStatusBadge({ order, status: statusProp = 'pending', className = '' }) {
-  const status = order?.status ?? statusProp;
+// Nhận cả order (không chỉ status) để biết đơn đã hủy là do Khách hàng trả hàng.
+export default function OrderStatusBadge({ order, className = '' }) {
+  const status = order?.status;
   const returned = Boolean(order?.returnedAt);
   const config = statusStyle[status] || {
     className: 'bg-surface-subtle text-ink-muted border-surface-border',

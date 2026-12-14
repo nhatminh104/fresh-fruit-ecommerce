@@ -18,7 +18,7 @@ import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
 import { awaitingCustomer, ORDER_STATUS_OPTIONS, PAYMENT_METHOD, paymentStatusLabel } from '../../constants/orderStatus';
 import { awaitingPrepayment } from '../../constants/businessRules';
-import { CANCELLABLE_STATUSES, isReviewableOrder, UNPAID_ORDER_TTL_MINUTES } from '../../constants/businessRules';
+import { AUTO_RECEIVE_DAYS, CANCELLABLE_STATUSES, isReviewableOrder, UNPAID_ORDER_TTL_MINUTES } from '../../constants/businessRules';
 import { formatDateTime } from '../../utils/formatDate';
 import { formatAddress } from '../../utils/address';
 
@@ -55,6 +55,26 @@ function StatusProgress({ status }) {
     </ol>
   );
 }
+
+// Hai cách khách phản hồi đơn đang giao (GLOSSARY: Đã nhận hàng, Trả hàng): nội dung hộp xác nhận và lệnh gọi API.
+const RESPONSES = {
+  receive: {
+    title: 'Xác nhận đã nhận hàng',
+    message: 'Xác nhận bạn đã nhận đủ hàng? Đơn hàng sẽ chuyển sang Đã giao.',
+    confirmLabel: 'Đã nhận hàng',
+    danger: false,
+    send: receiveOrder,
+    success: 'Cảm ơn bạn đã xác nhận nhận hàng!',
+  },
+  return: {
+    title: 'Trả hàng',
+    message: 'Bạn không muốn nhận đơn hàng này? Đơn sẽ chuyển sang Đã hủy, lượt voucher được hoàn lại và tiền được hoàn nếu bạn đã thanh toán.',
+    confirmLabel: 'Trả hàng',
+    danger: true,
+    send: returnOrder,
+    success: 'Đã ghi nhận trả hàng, đơn hàng đã được hủy.',
+  },
+};
 
 function Row({ label, children, className = '' }) {
   return (
@@ -111,6 +131,8 @@ export default function OrderDetailPage() {
     toast.success('Đã gửi đánh giá. Cảm ơn bạn!');
   };
 
+  const reloadOrder = () => getOrder(id).then(({ data }) => setOrder(data.data)).catch(() => {});
+
   const handleCancel = async () => {
     setCancelling(true);
     try {
@@ -119,6 +141,7 @@ export default function OrderDetailPage() {
       toast.success('Đã hủy đơn hàng.');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Không thể hủy đơn hàng.'));
+      reloadOrder();
     } finally {
       setCancelling(false);
       setConfirmCancel(false);
@@ -126,14 +149,16 @@ export default function OrderDetailPage() {
   };
 
   const handleResponse = async () => {
-    const receiving = pendingResponse === 'receive';
+    const response = RESPONSES[pendingResponse];
     setResponding(true);
     try {
-      const { data } = await (receiving ? receiveOrder(id) : returnOrder(id));
+      const { data } = await response.send(id);
       setOrder(data.data);
-      toast.success(receiving ? 'Cảm ơn bạn đã xác nhận nhận hàng!' : 'Đã ghi nhận trả hàng, đơn hàng đã được hủy.');
+      toast.success(response.success);
     } catch (err) {
       toast.error(getErrorMessage(err, 'Không thể cập nhật đơn hàng.'));
+      // Đơn có thể vừa đổi trạng thái (ví dụ đã tự xác nhận): tải lại để không còn nút cũ.
+      reloadOrder();
     } finally {
       setResponding(false);
       setPendingResponse(null);
@@ -149,6 +174,8 @@ export default function OrderDetailPage() {
       toast.success('Thanh toán thành công.');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Không thể thanh toán. Vui lòng thử lại.'));
+      // Đơn quá hạn bị hủy ngay khi bấm trả: tải lại để hiện trạng thái Đã hủy, ẩn nút thanh toán.
+      reloadOrder();
     } finally {
       setPaying(false);
     }
@@ -182,6 +209,7 @@ export default function OrderDetailPage() {
           <Button variant="secondary" size="sm" onClick={() => setPendingResponse('return')} loading={responding && pendingResponse === 'return'}>
             <Undo2 size={14} aria-hidden="true" /> Trả hàng
           </Button>
+          <span className="text-xs text-ink-muted">Sau {AUTO_RECEIVE_DAYS} ngày không phản hồi, đơn được tự xác nhận đã nhận.</span>
         </>
       )}
       {canPay && (
@@ -351,14 +379,10 @@ export default function OrderDetailPage() {
         open={Boolean(pendingResponse)}
         onClose={() => setPendingResponse(null)}
         onConfirm={handleResponse}
-        title={pendingResponse === 'return' ? 'Trả hàng' : 'Xác nhận đã nhận hàng'}
-        message={
-          pendingResponse === 'return'
-            ? 'Bạn không muốn nhận đơn hàng này? Đơn sẽ chuyển sang Đã hủy, lượt voucher được hoàn lại và tiền được hoàn nếu bạn đã thanh toán.'
-            : 'Xác nhận bạn đã nhận đủ hàng? Đơn hàng sẽ chuyển sang Đã giao.'
-        }
-        confirmLabel={pendingResponse === 'return' ? 'Trả hàng' : 'Đã nhận hàng'}
-        danger={pendingResponse === 'return'}
+        title={RESPONSES[pendingResponse]?.title}
+        message={RESPONSES[pendingResponse]?.message}
+        confirmLabel={RESPONSES[pendingResponse]?.confirmLabel}
+        danger={RESPONSES[pendingResponse]?.danger}
       />
 
       <ConfirmDialog

@@ -43,10 +43,10 @@ function Toggle({ field, value, onChange }) {
   );
 }
 
-function Field({ field, value, onChange }) {
+function Field({ field, value, onChange, onUploadingChange }) {
   const update = (event) => onChange(field.key, event.target.value);
 
-  if (field.type === 'images') return <ImageUploadField field={field} value={value} onChange={onChange} />;
+  if (field.type === 'images') return <ImageUploadField field={field} value={value} onChange={onChange} onUploadingChange={onUploadingChange} />;
   if (field.type === 'checkbox') return <Toggle field={field} value={value} onChange={onChange} />;
 
   if (field.type === 'textarea') {
@@ -87,7 +87,7 @@ function Field({ field, value, onChange }) {
         value={value ?? ''}
         onChange={update}
         placeholder={field.placeholder}
-        {...(field.type === 'number' ? { min: 0, step: field.step ?? 'any' } : {})}
+        {...(field.type === 'number' ? { min: field.min ?? 0, step: field.step ?? 'any' } : {})}
       />
       <Help text={field.helpText} />
     </div>
@@ -106,7 +106,8 @@ function groupBySection(fields, fallback) {
   return groups;
 }
 
-export default function EntityForm({ title, resource, fields, initial = {}, toPayload, afterSave }) {
+// notice: nội dung trang cha muốn hiện trên form (vd. lỗi tải danh mục kèm nút thử lại).
+export default function EntityForm({ title, resource, fields, initial = {}, toPayload, afterSave, notice = null }) {
   const { id: entityId } = useParams();
   const isEdit = Boolean(entityId);
   const navigate = useNavigate();
@@ -115,6 +116,9 @@ export default function EntityForm({ title, resource, fields, initial = {}, toPa
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
+  // Field ảnh đang tải lên (theo key): chặn Lưu để payload không thiếu ảnh mới và ảnh không bị mồ côi.
+  const [uploadingKeys, setUploadingKeys] = useState({});
+  const uploading = Object.values(uploadingKeys).some(Boolean);
   const backTo = `/admin/${resource}`;
 
   useEffect(() => {
@@ -140,10 +144,13 @@ export default function EntityForm({ title, resource, fields, initial = {}, toPa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entityId, resource]);
 
-  const setField = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  // value có thể là hàm (giá trị hiện tại -> giá trị mới) để field async (tải ảnh) đọc được giá trị mới nhất.
+  const setField = (key, value) => setForm((current) => ({ ...current, [key]: typeof value === 'function' ? value(current[key]) : value }));
+  const setFieldUploading = (key, busy) => setUploadingKeys((current) => ({ ...current, [key]: busy }));
 
   const submit = async (event) => {
     event.preventDefault();
+    if (uploading) return;
     setSaving(true);
     setError('');
     try {
@@ -181,6 +188,7 @@ export default function EntityForm({ title, resource, fields, initial = {}, toPa
         </p>
       </div>
 
+      {notice}
       {error && <ErrorMessage message={error} />}
 
       <form className="space-y-5" onSubmit={submit}>
@@ -188,17 +196,22 @@ export default function EntityForm({ title, resource, fields, initial = {}, toPa
           <Panel key={group.section} title={group.section}>
             <div className="grid gap-4 sm:grid-cols-2">
               {group.items.map((field) => (
-                <Field key={field.key} field={field} value={form[field.key]} onChange={setField} />
+                <Field key={field.key} field={field} value={form[field.key]} onChange={setField} onUploadingChange={setFieldUploading} />
               ))}
             </div>
           </Panel>
         ))}
 
-        <div className="sticky bottom-0 z-10 -mx-4 flex justify-end gap-3 border-t border-surface-border bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:shadow-subtle">
+        <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-end gap-3 border-t border-surface-border bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:shadow-subtle">
+          {uploading && (
+            <p role="status" className="mr-auto text-xs font-semibold text-ink-muted">
+              Đang tải ảnh… vui lòng chờ trước khi lưu
+            </p>
+          )}
           <Button type="button" variant="secondary" onClick={() => navigate(backTo)}>
             Hủy
           </Button>
-          <Button type="submit" icon={Save} loading={saving}>
+          <Button type="submit" icon={Save} loading={saving} disabled={uploading}>
             {saving ? 'Đang lưu...' : isEdit ? 'Lưu thay đổi' : `Tạo ${title.toLowerCase()}`}
           </Button>
         </div>

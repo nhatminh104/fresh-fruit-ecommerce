@@ -33,7 +33,8 @@ const fields = [
     key: 'minOrderValue', section: 'Điều kiện áp dụng', label: 'Đơn tối thiểu (VND)', type: 'number', step: 1,
     helpText: 'Với voucher giảm số tiền cố định, đơn tối thiểu phải lớn hơn hoặc bằng mức giảm.',
   },
-  { key: 'maxDiscount', section: 'Điều kiện áp dụng', label: 'Giảm tối đa (VND)', type: 'number', step: 1 },
+  // Backend chỉ nhận ≥ 1 hoặc bỏ trống (0 sẽ làm voucher không giảm được gì).
+  { key: 'maxDiscount', section: 'Điều kiện áp dụng', label: 'Giảm tối đa (VND)', type: 'number', step: 1, min: 1, helpText: 'Bỏ trống = không giới hạn.' },
   {
     key: 'startDate', section: 'Thời gian & lượt dùng',
     label: 'Ngày bắt đầu',

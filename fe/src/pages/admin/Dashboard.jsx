@@ -107,7 +107,8 @@ export default function Dashboard() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-ink">{p.name}</p>
                       <p className="text-xs text-ink-muted">
-                        {p.price != null ? `${formatCurrency(p.price)}${p.unit ? ` / ${p.unit}` : ''}` : 'Đã ngừng bán'}
+                        {/* sellable=false: sản phẩm ngừng bán, danh mục bị ẩn hoặc đã xóa; không hiện giá như đang bán. */}
+                        {p.sellable !== false && p.price != null ? `${formatCurrency(p.price)}${p.unit ? ` / ${p.unit}` : ''}` : 'Đã ngừng bán'}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">

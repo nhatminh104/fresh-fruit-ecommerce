@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ImagePlus, Star, X } from 'lucide-react';
 import ProductImage from '../common/ProductImage';
 import { uploadImage } from '../../services/adminService';
@@ -8,13 +8,19 @@ import { labelCls } from './adminStyles';
 
 // Chọn ảnh từ máy, tải lên backend rồi giữ đường dẫn "/uploads/..." trong form.
 // value: mảng đường dẫn. field.multiple === false thì chỉ giữ 1 ảnh (ảnh danh mục).
-export default function ImageUploadField({ field, value, onChange }) {
+// onChange nhận cả hàm cập nhật (giá trị hiện tại -> mới); onUploadingChange báo form đang tải để chặn Lưu.
+export default function ImageUploadField({ field, value, onChange, onUploadingChange }) {
   const images = Array.isArray(value) ? value : [];
   const multiple = field.multiple !== false;
   const max = multiple ? field.max || 6 : 1;
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const inputId = `field-${field.key}`;
+
+  useEffect(() => {
+    onUploadingChange?.(field.key, uploading);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uploading, field.key]);
 
   const pick = async (event) => {
     const files = [...(event.target.files || [])];
@@ -36,7 +42,9 @@ export default function ImageUploadField({ field, value, onChange }) {
     try {
       const uploaded = [];
       for (const file of files.slice(0, room)) uploaded.push((await uploadImage(file)).url);
-      onChange(field.key, multiple ? [...images, ...uploaded] : uploaded.slice(0, 1));
+      // Nối vào giá trị mới nhất của form, không dùng `images` lúc bắt đầu tải:
+      // admin có thể đã xóa/đổi thứ tự ảnh trong lúc chờ, dùng bản cũ sẽ làm ảnh đã xóa quay lại.
+      onChange(field.key, multiple ? (current) => [...(Array.isArray(current) ? current : []), ...uploaded].slice(0, max) : uploaded.slice(0, 1));
       if (files.length > room) setError(`Chỉ thêm được ${room} ảnh, tối đa ${max} ảnh`);
     } catch (uploadError) {
       setError(getErrorMessage(uploadError, 'Không tải được ảnh lên.'));

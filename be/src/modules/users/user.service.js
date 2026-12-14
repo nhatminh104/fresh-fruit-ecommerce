@@ -28,7 +28,8 @@ export async function getProfile(userId) {
 export async function updateProfile(userId, payload = {}) {
   const updates = {};
   if (payload.fullName !== undefined) updates.fullName = payload.fullName.trim();
-  if (payload.phone !== undefined) updates.phone = String(payload.phone).trim();
+  // null hoặc chuỗi rỗng = xóa số điện thoại (không ghi thành chuỗi "null").
+  if (payload.phone !== undefined) updates.phone = payload.phone == null ? '' : String(payload.phone).trim();
 
   const user = await User.findByIdAndUpdate(userId, { $set: updates }, { new: true, runValidators: true });
   if (!user) throw new ApiError(404, 'Không tìm thấy người dùng');

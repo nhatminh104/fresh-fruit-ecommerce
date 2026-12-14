@@ -3,6 +3,7 @@
 import mongoose from 'mongoose';
 import { ApiError } from '../../utils/ApiError.js';
 import { DEFAULT_LOW_STOCK_AT } from '../../config/businessRules.js';
+import { sellableFilter } from '../products/sellable.js';
 
 // Id phải là ObjectId hợp lệ, nếu không trả 400 "<label> không hợp lệ".
 export const assertObjectId = (value, label = 'Id') => {
@@ -43,4 +44,5 @@ export const findOr404 = async (Model, value, label) => {
 };
 
 // Sản phẩm đang bán có Tồn kho ≤ Ngưỡng sắp hết hàng. Dashboard và màn hình Tồn kho dùng chung điều kiện này.
-export const LOW_STOCK_FILTER = { isActive: true, $expr: { $lte: ['$stock', { $ifNull: ['$lowStockAt', DEFAULT_LOW_STOCK_AT] }] } };
+// Sản phẩm sắp hết hàng: đang bán (kể cả danh mục đang bật, GLOSSARY: Danh mục) và Tồn kho ≤ ngưỡng.
+export const lowStockFilter = () => sellableFilter({ $expr: { $lte: ['$stock', { $ifNull: ['$lowStockAt', DEFAULT_LOW_STOCK_AT] }] } });

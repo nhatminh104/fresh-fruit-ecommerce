@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { RefreshCw, Eye } from 'lucide-react';
 import { AdminPage, Badge, EmptyRow, FilterTabs, ListPagination, PageIntro, Panel, SearchBox } from '../../components/admin/AdminUI';
 import { useListQuery } from '../../hooks/useListQuery';
+import { useAdminCounters } from '../../hooks/useAdminCounters';
 import { table, selectCls } from '../../components/admin/adminStyles';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
@@ -35,6 +36,7 @@ export default function Orders() {
   const [busyId, setBusyId] = useState(null);
   const [paymentFilter, setPaymentFilter] = useState('');
   const [pendingStatus, setPendingStatus] = useState(null);
+  const { refreshCounters } = useAdminCounters();
 
   // Trạng thái lọc đồng bộ với URL (?status=pending) để link từ topbar mở sẵn bộ lọc.
   const statusParam = searchParams.get('status') || '';
@@ -98,8 +100,12 @@ export default function Orders() {
       await updateAdmin('orders', order._id, { status });
       await load();
     } catch (actionError) {
+      // Lỗi 400/409 thường do đơn đã đổi ở nơi khác (vd. đơn mock tự hủy): tải lại để nút và trạng thái khớp thực tế.
+      // load() xóa lỗi cũ nên đặt thông báo lỗi sau khi tải xong.
+      await load();
       setError(getErrorMessage(actionError, 'Không thể cập nhật trạng thái đơn hàng.'));
     } finally {
+      refreshCounters();
       setBusyId(null);
       setPendingStatus(null);
     }

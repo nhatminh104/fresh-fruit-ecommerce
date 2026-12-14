@@ -33,6 +33,7 @@ import { cancelOrder, expireUnpaidOrders } from '../src/modules/orders/order.ser
 import { MAX_QUANTITY_PER_ITEM, UNPAID_ORDER_TTL_MINUTES } from '../src/config/businessRules.js';
 import { changePassword, requestPasswordReset, resetPassword } from '../src/modules/auth/auth.service.js';
 import { hashPassword } from '../src/utils/password.js';
+import { signToken } from '../src/utils/token.js';
 import { createAddress } from '../src/modules/addresses/address.service.js';
 
 const afterTtl = () => new Date(Date.now() + UNPAID_ORDER_TTL_MINUTES * 60 * 1000 + 1000);
@@ -781,13 +782,17 @@ test('A5 GET /vouchers: tài khoản bị khóa xem như khách vãng lai; token
   assert.equal((await api.request('GET', '/vouchers', { token: 'het-han' })).status, 401);
 });
 
-test('A6 admin xóa trống được số điện thoại khách', async () => {
+test('A6 admin không sửa hồ sơ khách (họ tên, số điện thoại), chỉ Khóa / Mở khóa', async () => {
   const admin = await asAdmin();
   const account = await createUserWithToken('customer');
   await User.updateOne({ _id: account.user._id }, { $set: { phone: '0901234567' } });
-  const res = await api.request('PATCH', `/admin/users/${account.user._id}`, { token: admin.token, body: { phone: '' } });
-  assert.equal(res.status, 200, res.body.message);
-  assert.equal((await User.findById(account.user._id).lean()).phone, undefined);
+  for (const body of [{ phone: '' }, { fullName: 'Tên mới' }, { fullName: 'Tên mới', status: 'blocked' }, {}]) {
+    const res = await api.request('PATCH', `/admin/users/${account.user._id}`, { token: admin.token, body });
+    assert.equal(res.status, 400, JSON.stringify(body));
+  }
+  const after = await User.findById(account.user._id).lean();
+  assert.equal(after.phone, '0901234567');
+  assert.equal(after.status, 'active');
 });
 
 // ───────────── BẢO MẬT, PHÂN QUYỀN, RACE (NGOÀI SPEC) ─────────────
@@ -875,15 +880,18 @@ test('X9 tài khoản bị khóa không dùng được token đang có', async (
   assert.equal((await api.request('GET', '/carts', { token: shopper.token })).status, 403);
 });
 
-test('X10 khách bị admin khóa mất quyền ngay; mở khóa thì dùng lại được', async () => {
+test('X10 khách bị admin khóa mất quyền ngay và bị đăng xuất; mở khóa thì đăng nhập lại được, phiên cũ không sống lại', async () => {
   const actor = await asAdmin();
   const shopper = await createUserWithToken('customer');
   assert.equal((await api.request('PATCH', `/admin/users/${shopper.user._id}`, { token: actor.token, body: { status: 'blocked' } })).status, 200);
-  const blocked = await api.request('GET', '/carts', { token: shopper.token });
-  assert.equal(blocked.status, 403);
-  assert.equal(blocked.body.message, 'Tài khoản đã bị khóa, vui lòng liên hệ cửa hàng');
+  assert.equal(await AuthSession.countDocuments({ user: shopper.user._id, revokedAt: null }), 0, 'khóa phải thu hồi mọi phiên');
+  assert.equal((await api.request('GET', '/carts', { token: shopper.token })).status, 401);
   assert.equal((await api.request('PATCH', `/admin/users/${shopper.user._id}`, { token: actor.token, body: { status: 'active' } })).status, 200);
-  assert.equal((await api.request('GET', '/carts', { token: shopper.token })).status, 200);
+  // Mở khóa không làm sống lại phiên cũ (kể cả của người đã chiếm tài khoản): phải đăng nhập lại.
+  assert.equal((await api.request('GET', '/carts', { token: shopper.token })).status, 401);
+  const session = await AuthSession.create({ user: shopper.user._id, refreshTokenHash: `hash-${uniqueId()}`, expiresAt: new Date(Date.now() + DAY_MS) });
+  const relogin = signToken({ sub: String(shopper.user._id), sid: String(session._id), role: 'customer', type: 'access' }, 3600);
+  assert.equal((await api.request('GET', '/carts', { token: relogin })).status, 200);
   // Dữ liệu cũ `inactive` vẫn mở lại được.
   await User.updateOne({ _id: shopper.user._id }, { $set: { status: 'inactive' } });
   assert.equal((await api.request('PATCH', `/admin/users/${shopper.user._id}`, { token: actor.token, body: { status: 'active' } })).status, 200);
