@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import EntityForm from '../../components/admin/EntityForm';
+import ErrorMessage from '../../components/common/ErrorMessage';
 import { listAdmin } from '../../services/adminService';
 import { DEFAULT_LOW_STOCK_AT } from '../../constants/businessRules';
+import { getErrorMessage } from '../../utils/errorMessage';
 
 const toNumber = (value) =>
   value === '' || value === undefined || value === null ? undefined : Number(value);
@@ -14,12 +16,28 @@ export default function ProductForm() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const [categories, setCategories] = useState([]);
+  const [categoriesError, setCategoriesError] = useState('');
+  // Danh mục hiện tại của sản phẩm đang sửa (lấy khi EntityForm nạp dữ liệu), để giữ lựa chọn nếu danh mục đó đã ẩn.
+  const [currentCategory, setCurrentCategory] = useState(null);
 
-  useEffect(() => {
+  // Không nuốt lỗi: select rỗng mà trường bắt buộc sẽ chặn Lưu không rõ lý do.
+  const loadCategories = useCallback(() => {
+    setCategoriesError('');
     listAdmin('categories')
       .then((data) => setCategories(Array.isArray(data) ? data : []))
-      .catch(() => {});
+      .catch((error) => setCategoriesError(getErrorMessage(error, 'Không tải được danh sách danh mục.')));
   }, []);
+
+  useEffect(() => {
+    loadCategories();
+  }, [loadCategories]);
+
+  // Chỉ cho chọn danh mục đang hiển thị (backend từ chối gán vào danh mục đã ẩn);
+  // riêng danh mục đã ẩn mà sản phẩm đang nằm trong thì vẫn giữ để form hiện đúng giá trị (giữ nguyên thì backend cho lưu).
+  const categoryOptions = categories
+    .filter((c) => c.isActive !== false || String(c._id) === String(currentCategory))
+    .map((c) => ({ value: c._id, label: c.isActive === false ? `${c.name} (đã ẩn)` : c.name }));
+  const inHiddenCategory = categories.some((c) => c.isActive === false && String(c._id) === String(currentCategory));
 
   const fields = [
     { key: 'name', section: 'Thông tin chung', label: 'Tên sản phẩm', required: true },
@@ -37,7 +55,13 @@ export default function ProductForm() {
       label: 'Danh mục',
       type: 'select',
       required: true,
-      options: categories.map((c) => ({ value: c._id, label: c.name })),
+      options: categoryOptions,
+      toForm: (value) => {
+        const categoryId = value?._id || value || '';
+        setCurrentCategory(categoryId);
+        return categoryId;
+      },
+      helpText: inHiddenCategory ? 'Danh mục này đang ẩn nên sản phẩm không hiện ở cửa hàng; chọn danh mục đang hiển thị để bán lại.' : undefined,
     },
     { key: 'unit', section: 'Thông tin chung', label: 'Đơn vị', required: true, placeholder: 'VD: kg, hộp 500g' },
     { key: 'origin', section: 'Thông tin chung', label: 'Xuất xứ', required: true },
@@ -80,6 +104,7 @@ export default function ProductForm() {
       fields={fields}
       initial={{ unit: 'kg', stock: '0', lowStockAt: String(DEFAULT_LOW_STOCK_AT), isActive: true, isFeatured: false }}
       toPayload={toPayload}
+      notice={categoriesError ? <ErrorMessage message={categoriesError} onRetry={loadCategories} /> : null}
     />
   );
 }
