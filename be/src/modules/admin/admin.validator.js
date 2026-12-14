@@ -155,14 +155,13 @@ const VOUCHER_SCHEMA = {
 export const voucherCreateValidator = bodyValidator(VOUCHER_SCHEMA);
 export const voucherUpdateValidator = bodyValidator(VOUCHER_SCHEMA, { partial: true });
 
-const userFieldsValidator = bodyValidator({
-  fullName: text('Họ tên', { required: true, max: 120 }),
-  phone: text('Số điện thoại', { max: 20, pattern: /^[0-9+\s-]*$/ }),
-  // Admin chỉ Khóa / Mở khóa; xóa tài khoản đi qua DELETE.
-  status: oneOf('Trạng thái tài khoản', ['active', 'blocked'])
-}, { partial: true });
-// Vai trò không đổi được qua API quản trị: từ chối rõ ràng thay vì lặng lẽ bỏ qua.
+// Admin chỉ Khóa / Mở khóa qua PATCH; xóa tài khoản đi qua DELETE, mật khẩu tạm qua endpoint riêng.
+const userStatusValidator = bodyValidator({
+  status: oneOf('Trạng thái tài khoản', ['active', 'blocked'], { required: true })
+});
+// Vai trò và hồ sơ khách không sửa được qua API quản trị (GLOSSARY: Admin): từ chối rõ ràng thay vì lặng lẽ bỏ qua.
 export const userUpdateValidator = (req, res, next) => {
   if (req.body?.role !== undefined) return reject(res, 'Không thể đổi vai trò tài khoản');
-  return userFieldsValidator(req, res, next);
+  if (req.body?.fullName !== undefined || req.body?.phone !== undefined) return reject(res, 'Admin không sửa hồ sơ của khách hàng');
+  return userStatusValidator(req, res, next);
 };
