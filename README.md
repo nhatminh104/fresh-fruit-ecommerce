@@ -22,10 +22,10 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 ## Chức năng Admin
 
 - Dashboard: KPI doanh thu/đơn/khách hàng/sản phẩm đang bán, biểu đồ doanh thu 6 tháng, đơn theo trạng thái, cơ cấu thanh toán, top sản phẩm bán chạy, đánh giá mới nhất, đơn gần đây, số đơn chờ xác nhận và sản phẩm sắp hết hàng — tất cả aggregate từ MongoDB.
-- Sản phẩm & danh mục: tìm kiếm, lọc, phân trang, thêm/sửa/ẩn-hiện. Giá là số nguyên VND, giá gốc không thấp hơn giá bán; ẩn danh mục là ngừng bán mọi sản phẩm trong đó.
+- Sản phẩm & danh mục: tìm kiếm, lọc, phân trang, xem chi tiết, thêm/sửa/ẩn-hiện/xóa (chỉ xóa được sản phẩm chưa có đơn hàng, đánh giá và danh mục không còn sản phẩm; còn lại thì ẩn). Giá là số nguyên VND, giá gốc không thấp hơn giá bán; ẩn danh mục là ngừng bán mọi sản phẩm trong đó.
 - Đơn hàng: tìm kiếm, lọc trạng thái/thanh toán, chuyển trạng thái theo quy tắc (`pending→confirmed→shipping`, hủy hoàn stock + voucher; đơn đang giao chờ khách xác nhận nhận hàng/trả hàng, admin không còn thao tác; khách không phản hồi sau 7 ngày thì đơn tự chuyển đã giao); đơn Thanh toán mock chưa trả tiền chỉ được hủy, chưa xác nhận/giao được. Doanh thu chỉ tính đơn đã thanh toán, chưa hủy, vào ngày đơn được thanh toán.
 - Người dùng: tìm kiếm, lọc vai trò/trạng thái; chỉ quản lý tài khoản khách: khóa (đăng xuất khách khỏi mọi thiết bị), mở khóa, xóa (xóa mềm, giữ đơn hàng và đánh giá), đặt mật khẩu tạm cho khách quên mật khẩu (chưa có email). Không sửa hồ sơ khách, không đổi được vai trò; danh sách không hiện chính admin đang đăng nhập.
-- Voucher: CRUD, bật/tắt, theo dõi `usedCount`; giới hạn lượt chung và số lần mỗi khách (tùy chọn, để trống = không giới hạn); mã riêng (không hiện ở trang voucher, ai biết mã vẫn dùng được); admin vẫn xem được voucher hết hạn/đã tắt.
+- Voucher: xem chi tiết kèm các đơn đã dùng, thêm/sửa, bật/tắt, xóa (chỉ voucher chưa dùng trong đơn nào), theo dõi `usedCount`; giới hạn lượt chung và số lần mỗi khách (tùy chọn, để trống = không giới hạn); mã riêng (không hiện ở trang voucher, ai biết mã vẫn dùng được); admin vẫn xem được voucher hết hạn/đã tắt.
 - Đánh giá & Liên hệ: ẩn/hiện lại, xóa đánh giá; xem và trả lời yêu cầu liên hệ của khách. Tồn kho: xem, nhập/xuất (cộng/trừ, không ghi đè) và ngưỡng sắp hết hàng.
 
 ## Công nghệ
@@ -165,7 +165,7 @@ npm --prefix fe run build   # production build
 
 ### Kiểm thử e2e trên trình duyệt
 
-`scripts/e2e-browser.mjs` điều khiển Chrome headless qua DevTools Protocol (không cần thêm thư viện) và đi qua 27 bước: khách đăng ký, đăng nhập, thêm vào giỏ, đặt hàng COD, bị chặn ở `/admin`; admin đăng nhập, xác nhận đơn, xem chi tiết đơn, tìm sản phẩm, tải ảnh sản phẩm từ máy, mở các trang quản trị.
+`scripts/e2e-browser.mjs` điều khiển Chrome headless qua DevTools Protocol (không cần thêm thư viện) và đi qua 42 bước: khách đăng ký, đăng nhập, thêm vào giỏ, đặt hàng COD, bị chặn ở `/admin`; admin đăng nhập, xác nhận đơn, xem chi tiết đơn, tìm sản phẩm, tải ảnh sản phẩm từ máy, xem chi tiết và xóa sản phẩm, mở các trang quản trị.
 
 ```bash
 npm --prefix fe run build   # script dùng fe/dist qua vite preview (:4174)

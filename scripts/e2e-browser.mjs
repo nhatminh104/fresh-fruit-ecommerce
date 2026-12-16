@@ -355,6 +355,12 @@ try {
     await fill('Địa chỉ cụ thể', '12 Lê Lợi');
     await click('Lưu và dùng địa chỉ này');
     await waitFor(`document.querySelector('input[name=address]:checked')`, 'địa chỉ đã chọn', 10000);
+    // Sửa địa chỉ ngay ở trang thanh toán: form có sẵn dữ liệu cũ, lưu xong vẫn chọn địa chỉ đó.
+    await run(`document.querySelector('button[aria-label^="Sửa địa chỉ"]').click()`);
+    await waitFor(`document.getElementById('checkout-address-ward')?.value === 'Phường Sài Gòn' && document.getElementById('checkout-address-street').value === '12 Lê Lợi'`, 'form sửa có dữ liệu cũ', 10000);
+    await fill('Địa chỉ cụ thể', '34 Lê Lợi');
+    await click('Lưu và dùng địa chỉ này');
+    await waitFor(all(hasText('34 Lê Lợi'), `document.querySelectorAll('input[name=address]').length === 1`, `document.querySelector('input[name=address]:checked')`), 'địa chỉ đã sửa', 10000);
     await click('Đặt hàng', 'form');
     await waitFor(`location.pathname === '/payment-result' || location.pathname.startsWith('/orders/')`, 'trang kết quả đặt hàng', 15000);
     await waitFor(`/FF-\\d+/.test(document.body.innerText)`, 'mã đơn hiển thị', 10000);
@@ -365,6 +371,18 @@ try {
     await go('/orders');
     if (!orderCode) throw new Error('Chưa có mã đơn từ bước trước');
     await waitFor(hasText(orderCode), `có ${orderCode}`);
+  });
+
+  await step('Sổ địa chỉ: sửa sang tỉnh, phường, số nhà khác', async () => {
+    await go('/addresses');
+    await waitFor(hasText('34 Lê Lợi'), 'địa chỉ trong sổ', 10000);
+    await click('Sửa', 'article');
+    await waitFor(`document.getElementById('account-address-ward')?.value === 'Phường Sài Gòn'`, 'form sửa có dữ liệu cũ', 10000);
+    await choose('Tỉnh/Thành phố', 'Thành phố Hà Nội');
+    await choose('Phường/Xã', 'Phường Ba Đình');
+    await fill('Địa chỉ cụ thể', '5 Điện Biên Phủ');
+    await click('Lưu thay đổi');
+    await waitFor(`!document.querySelector('[role=dialog]') && ${all(hasText('5 Điện Biên Phủ'), hasText('Phường Ba Đình'))}`, 'địa chỉ mới trong sổ', 10000);
   });
 
   await step('Liên hệ: chỉ nhập Chủ đề + Nội dung, gửi được khi đã đăng nhập', async () => {
@@ -547,6 +565,39 @@ try {
     const product = (await adminApi('/admin/products')).find((p) => p.name === 'Xoài cát Hòa Lộc');
     const comments = await run(`fetch('${API}/reviews/product/${product._id}').then((r) => r.json()).then((d) => d.data.items.map((x) => x.comment))`);
     if (comments.includes('Xoài ngọt, giao nhanh')) throw new Error('Đánh giá đã ẩn vẫn hiện công khai');
+  });
+
+  const deleteInDialog = async () => {
+    await click('Xóa', 'main');
+    await waitFor(`!!document.querySelector('[role=dialog]')`, 'hộp xác nhận xóa');
+    await run(`[...document.querySelectorAll('[role=dialog] button')].pop().click()`);
+  };
+
+  await step('Chi tiết danh mục và voucher', async () => {
+    const category = (await adminApi('/admin/categories')).find((c) => c.slug === 'trai-cay-viet-nam');
+    await go(`/admin/categories/${category._id}`);
+    await waitFor(all(hasText('Sản phẩm trong danh mục (3)'), hasText('Bưởi da xanh')), 'sản phẩm của danh mục', 10000);
+    const voucher = (await adminApi('/admin/vouchers')).find((v) => v.code === 'E2E10');
+    await go(`/admin/vouchers/${voucher._id}`);
+    await waitFor(all(hasText('E2E10'), hasText('Đơn hàng đã dùng')), 'chi tiết voucher', 10000);
+  });
+
+  await step('Xóa sản phẩm đã có đánh giá: bị từ chối, sản phẩm còn nguyên', async () => {
+    const product = (await adminApi('/admin/products')).find((p) => p.name === 'Xoài cát Hòa Lộc');
+    await go(`/admin/products/${product._id}`);
+    await waitFor(all(hasText('Xoài cát Hòa Lộc'), hasText('Trái cây Việt Nam')), 'chi tiết sản phẩm', 10000);
+    await deleteInDialog();
+    await waitFor(hasText('không xóa được, hãy ẩn sản phẩm'), 'lý do không xóa được', 10000);
+    if (!(await adminApi('/admin/products')).some((p) => p._id === product._id)) throw new Error('Sản phẩm đã bị xóa');
+  });
+
+  await step('Xóa sản phẩm chưa dùng ở trang chi tiết: về danh sách, mất hẳn', async () => {
+    const product = (await adminApi('/admin/products')).find((p) => p.name === 'Xoài Úc');
+    await go(`/admin/products/${product._id}`);
+    await waitFor(hasText('Trái cây nhập khẩu'), 'chi tiết sản phẩm', 10000);
+    await deleteInDialog();
+    await waitFor(pathIs('/admin/products'), 'về danh sách', 10000);
+    if ((await adminApi('/admin/products')).some((p) => p._id === product._id)) throw new Error('Sản phẩm vẫn còn');
   });
 
   await step('Admin khóa tài khoản khách', async () => {
