@@ -9,9 +9,9 @@ const groups = [
   {
     title: 'Đặt hàng & thanh toán',
     items: [
-      { q: 'Làm sao để đặt hàng trên Fresh?', a: 'Chọn sản phẩm yêu thích, thêm vào giỏ hàng, kiểm tra lại sản phẩm và địa chỉ giao hàng, sau đó xác nhận đơn. Bạn có thể thanh toán online hoặc chọn thanh toán khi nhận hàng (COD).' },
+      { q: 'Làm sao để đặt hàng trên Fresh?', a: 'Chọn sản phẩm muốn mua, thêm vào giỏ hàng, kiểm tra lại sản phẩm và địa chỉ giao hàng, sau đó xác nhận đơn. Bạn có thể thanh toán online hoặc chọn thanh toán khi nhận hàng (COD).' },
       { q: 'Các phương thức thanh toán gồm những gì?', a: 'Hiện Fresh hỗ trợ COD (thanh toán khi nhận hàng) và thanh toán online.' },
-      { q: 'Làm sao để dùng mã giảm giá?', a: 'Nhập mã voucher ở bước thanh toán. Mã hợp lệ sẽ được hệ thống kiểm tra điều kiện đơn tối thiểu và áp dụng giảm giá ngay trên tổng tiền.' },
+      { q: 'Làm sao để dùng voucher?', a: 'Nhập mã voucher ở bước thanh toán. Mã hợp lệ sẽ được hệ thống kiểm tra điều kiện đơn tối thiểu và trừ giảm giá voucher ngay trên tổng tiền.' },
       { q: 'Tôi có thể hủy đơn hàng không?', a: 'Đơn chưa thanh toán ở trạng thái chờ xác nhận hoặc đã xác nhận có thể hủy trong trang chi tiết đơn hàng. Đơn đã thanh toán online, vui lòng liên hệ cửa hàng để được hủy và hoàn tiền. Sau khi hủy, tồn kho và lượt dùng voucher được hoàn lại tự động.' }
     ]
   },
@@ -21,7 +21,7 @@ const groups = [
       { q: 'Phí vận chuyển được tính thế nào?', a: `Đơn hàng từ ${FREE_SHIPPING_MIN} được miễn phí giao hàng. Đơn dưới mức này áp dụng phí giao hàng tiêu chuẩn ${SHIPPING_FEE_TEXT} — hiển thị rõ trong bước thanh toán.` },
       { q: 'Khi nào tôi nhận được hàng?', a: `Thời gian giao phụ thuộc khu vực và đơn vị vận chuyển. Bạn theo dõi trạng thái đơn (chờ xác nhận → đã xác nhận → đang giao → đã giao) trong trang Đơn hàng. Khi đơn đang giao, bạn bấm Đã nhận hàng khi nhận được, hoặc Trả hàng nếu từ chối nhận; sau ${AUTO_RECEIVE_DAYS} ngày không phản hồi, đơn được tự xác nhận đã nhận.` },
       { q: 'Sản phẩm bị dập nát thì xử lý sao?', a: 'Vui lòng liên hệ trong 24 giờ sau khi nhận hàng kèm ảnh minh họa. Fresh sẽ hỗ trợ đổi sản phẩm hoặc xử lý theo Chính sách đổi trả.' },
-      { q: 'Fresh có giao hàng toàn quốc không?', a: 'Có. Bạn nhập địa chỉ giao hàng khi checkout; hệ thống không giới hạn theo tỉnh thành.' }
+      { q: 'Fresh có giao hàng toàn quốc không?', a: 'Có. Bạn nhập địa chỉ giao hàng khi thanh toán; hệ thống không giới hạn theo tỉnh thành.' }
     ]
   },
   {

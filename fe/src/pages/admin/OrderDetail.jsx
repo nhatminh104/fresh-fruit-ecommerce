@@ -188,7 +188,7 @@ export default function OrderDetail() {
             </div>
             {order.discountAmount > 0 && (
               <div className="flex justify-between gap-3 text-brand-700">
-                <span>Giảm giá</span>
+                <span>Giảm giá voucher</span>
                 <span>-{formatCurrency(order.discountAmount)}</span>
               </div>
             )}

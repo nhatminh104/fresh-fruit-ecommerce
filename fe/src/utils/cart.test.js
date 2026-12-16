@@ -12,6 +12,7 @@ import {
   exceedsStock,
   isRemoval,
   isUnsellable,
+  orderSignature,
   lineSubtotal,
 } from './cart';
 
@@ -142,5 +143,18 @@ describe('giỏ vượt tồn kho', () => {
     expect(checkoutBlocker([line(1, 5)])).toBeNull();
     expect(checkoutBlocker([line(10, 3)])).toMatch(/vượt số lượng còn hàng/);
     expect(checkoutBlocker([line(10, 3), line(1, 5, { sellable: false })])).toMatch(/ngừng bán/);
+  });
+});
+
+describe('orderSignature', () => {
+  const address = { _id: 'a1', recipientName: 'An', phone: '0901234567', province: 'HCM', ward: 'Sài Gòn', streetAddress: '12 Lê Lợi' };
+  const request = { address, paymentMethod: 'cod', voucherCode: undefined, note: '' };
+  it('bấm lại cùng nội dung thì giữ nguyên', () => {
+    expect(orderSignature({ ...request, address: { ...address } })).toBe(orderSignature(request));
+  });
+  it('sửa chính địa chỉ đang chọn, ghi chú, voucher hay phương thức là yêu cầu mới', () => {
+    for (const change of [{ address: { ...address, streetAddress: '34 Lê Lợi' } }, { note: 'Gọi trước' }, { voucherCode: 'GIAM10' }, { paymentMethod: 'mock' }]) {
+      expect(orderSignature({ ...request, ...change })).not.toBe(orderSignature(request));
+    }
   });
 });

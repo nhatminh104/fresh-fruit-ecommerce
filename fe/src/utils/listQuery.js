@@ -3,7 +3,8 @@
 export const getNested = (item, path) => path.split('.').reduce((acc, key) => (acc == null ? acc : acc[key]), item);
 
 // search: chuỗi đã chuẩn hóa (trim + chữ thường). filters: { 'đường.dẫn': giá trị } — rỗng thì bỏ qua, so sánh dạng chuỗi.
-export function filterItems(items, { search = '', searchFields = [], filters = {} } = {}) {
+// derived: { tên: (item) => giá trị } cho bộ lọc theo giá trị tính ra, không có sẵn trên item.
+export function filterItems(items, { search = '', searchFields = [], filters = {}, derived = {} } = {}) {
   let result = items;
   if (search && searchFields.length) {
     result = result.filter((item) =>
@@ -11,7 +12,7 @@ export function filterItems(items, { search = '', searchFields = [], filters = {
     );
   }
   for (const [path, value] of Object.entries(filters)) {
-    if (value) result = result.filter((item) => String(getNested(item, path) ?? '') === String(value));
+    if (value) result = result.filter((item) => String((derived[path] ? derived[path](item) : getNested(item, path)) ?? '') === String(value));
   }
   return result;
 }

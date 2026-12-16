@@ -6,13 +6,26 @@ import { activeCategoryIds, isSellable, sellableFilter } from '../products/sella
 import { quantityLimitError } from '../orders/checkout.rules.js';
 import { maxQuantityFor } from '../../config/businessRules.js';
 
+// Dòng của sản phẩm đã bị xóa hẳn (thêm vào giỏ đúng lúc Admin xóa) được gỡ luôn: để lại thì khách không thấy
+// trên giao diện mà checkout vẫn bị từ chối.
+async function removeDeletedProducts(userId) {
+  const raw = await Cart.findOne({ user: userId }).select('items.product').lean();
+  const ids = (raw?.items || []).map((item) => item.product);
+  const existing = new Set((await Product.distinct('_id', { _id: { $in: ids } })).map(String));
+  await Cart.updateOne({ user: userId }, { $pull: { items: { product: { $in: ids.filter((id) => !existing.has(String(id))) } } } });
+}
+
 // Giỏ kèm thông tin sản phẩm. product.sellable = sản phẩm đang bật và thuộc danh mục đang bật,
 // để giao diện đánh dấu dòng "ngừng bán" trước khi checkout.
 async function cartQuery(userId) {
   const cart = await Cart.findOne({ user: userId }).populate({ path: 'items.product', select: 'name price unit images stock isActive category' }).lean();
   if (!cart?.items?.length) return cart;
+  if (cart.items.some((item) => !item.product)) {
+    await removeDeletedProducts(userId);
+    cart.items = cart.items.filter((item) => item.product);
+  }
   const activeIds = await activeCategoryIds();
-  cart.items = cart.items.map((item) => (item.product ? { ...item, product: { ...item.product, sellable: isSellable(item.product, activeIds) } } : item));
+  cart.items = cart.items.map((item) => ({ ...item, product: { ...item.product, sellable: isSellable(item.product, activeIds) } }));
   return cart;
 }
 

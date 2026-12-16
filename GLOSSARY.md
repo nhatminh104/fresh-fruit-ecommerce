@@ -57,7 +57,8 @@ Danh sách **Sản phẩm** và số lượng một **Khách hàng** định mua
 
 **Checkout**:
 Hành động biến toàn bộ **Giỏ hàng** thành một **Đơn hàng**, kèm **Địa chỉ giao hàng**, phương thức thanh toán và tùy chọn **Voucher**.
-_Avoid_: thanh toán (dành cho **Thanh toán**)
+Giao diện hiển thị là "Thanh toán".
+_Avoid_: thanh toán (trong tài liệu và code; dành cho **Thanh toán**)
 
 **Sổ địa chỉ** (Address book):
 Các địa chỉ đã lưu của một **Khách hàng**, có một địa chỉ mặc định. Địa chỉ theo địa giới 2 cấp: Tỉnh/Thành phố → Phường/Xã chọn từ danh mục hành chính (không còn Quận/Huyện; địa chỉ lưu trước đó có thể còn).
@@ -66,7 +67,7 @@ Các địa chỉ đã lưu của một **Khách hàng**, có một địa chỉ
 Bản chụp một địa chỉ trong **Sổ địa chỉ** tại thời điểm **Checkout**; không đổi theo sổ sau đó.
 
 **Voucher**:
-Mã giảm giá theo phần trăm hoặc số tiền cố định, có thời hạn, giá trị đơn tối thiểu (voucher cố định: không nhỏ hơn mức giảm), tổng lượt dùng giới hạn chung và tùy chọn số lần mỗi **Khách hàng** được dùng (đếm theo đơn chưa hủy; bỏ trống là không giới hạn theo khách). Voucher công khai hiện ở trang Voucher nhưng chỉ người đã đăng nhập mới thấy mã; voucher riêng không hiện công khai. **Admin** tắt để ngừng áp dụng; chỉ xóa hẳn được voucher chưa gắn với **Đơn hàng** nào.
+Mã giảm giá theo phần trăm (có thể đặt mức giảm tối đa) hoặc số tiền cố định, có thời hạn, giá trị đơn tối thiểu (voucher cố định: không nhỏ hơn mức giảm), tổng lượt dùng giới hạn chung và tùy chọn số lần mỗi **Khách hàng** được dùng (đếm theo đơn chưa hủy; bỏ trống là không giới hạn theo khách). Voucher công khai hiện ở trang Voucher nhưng chỉ người đã đăng nhập mới thấy mã; voucher riêng không hiện công khai. **Admin** tắt để ngừng áp dụng; chỉ xóa hẳn được voucher chưa gắn với **Đơn hàng** nào.
 _Avoid_: coupon, mã khuyến mãi
 
 **Giảm giá voucher** (Voucher discount):
@@ -103,7 +104,8 @@ Phương thức trả tiền mặt khi nhận hàng; được ghi nhận đã th
 
 **Thanh toán mock** (Mock payment):
 Phương thức online giả lập để demo, thành công ngay và xác nhận đơn; không phải giao dịch tiền thật. Chỉ trả được khi đơn còn `chờ xác nhận` và chưa quá 30 phút (quá hạn thì đơn bị hủy ngay khi khách bấm trả); **Admin** không xác nhận/giao đơn mock chưa thanh toán.
-_Avoid_: thanh toán online (khi chưa nói rõ là giả lập), VNPay, MoMo
+Giao diện hiển thị là "Thanh toán online".
+_Avoid_: thanh toán online (trong tài liệu và code), VNPay, MoMo
 
 **Doanh thu** (Revenue):
 Tổng tiền các **Đơn hàng** đã thanh toán và chưa hủy, tính vào ngày đơn được thanh toán (đơn **COD**: lúc **Đã nhận hàng**; **Thanh toán mock**: lúc trả tiền).

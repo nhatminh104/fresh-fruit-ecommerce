@@ -18,8 +18,8 @@ const sections = [
     text: 'Tồn kho được quản lý theo thời gian thực. Khách hàng tự hủy được đơn chưa thanh toán ở trạng thái chờ xác nhận hoặc đã xác nhận; đơn đã thanh toán do cửa hàng hủy và hoàn tiền. Đơn đang giao chỉ kết thúc bằng Đã nhận hàng hoặc Trả hàng. Khi hủy hoặc trả hàng, tồn kho và lượt dùng voucher được hoàn lại tự động.'
   },
   {
-    title: '5. Voucher & khuyến mãi',
-    text: 'Mỗi mã voucher có điều kiện sử dụng, thời hạn và giới hạn lượt dùng riêng. Fresh có quyền điều chỉnh hoặc thu hồi chương trình khuyến mãi. Lạm dụng voucher (tạo đơn ảo, hoàn tiền trái phép) có thể dẫn đến khóa tài khoản.'
+    title: '5. Voucher',
+    text: 'Mỗi mã voucher có điều kiện sử dụng, thời hạn và giới hạn lượt dùng riêng. Fresh có quyền điều chỉnh hoặc thu hồi voucher. Lạm dụng voucher (tạo đơn ảo, hoàn tiền trái phép) có thể dẫn đến khóa tài khoản.'
   },
   {
     title: '6. Sở hữu trí tuệ',

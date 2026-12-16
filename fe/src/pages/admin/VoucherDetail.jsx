@@ -4,6 +4,7 @@ import { Badge, EmptyRow, Panel } from '../../components/admin/AdminUI';
 import { table } from '../../components/admin/adminStyles';
 import OrderStatusBadge from '../../components/order/OrderStatusBadge';
 import { listAdmin } from '../../services/adminService';
+import { voucherValue } from '../../utils/discount';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { voucherState } from '../../utils/voucherState';
@@ -30,9 +31,11 @@ export default function VoucherDetail() {
               {voucher.description && <p className="mt-3 break-words text-sm text-ink-muted">{voucher.description}</p>}
               <dl className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
                 <InfoItem label="Mức giảm">
-                  {voucher.discountType === 'percent' ? `${voucher.discountValue}%` : formatCurrency(voucher.discountValue)}
+                  {voucherValue(voucher)}
                 </InfoItem>
-                <InfoItem label="Giảm tối đa">{voucher.maxDiscount ? formatCurrency(voucher.maxDiscount) : 'Không giới hạn'}</InfoItem>
+                {voucher.discountType === 'percent' && (
+                  <InfoItem label="Giảm tối đa">{voucher.maxDiscount ? formatCurrency(voucher.maxDiscount) : 'Không giới hạn'}</InfoItem>
+                )}
                 <InfoItem label="Đơn tối thiểu">{voucher.minOrderValue ? formatCurrency(voucher.minOrderValue) : 'Không yêu cầu'}</InfoItem>
                 <InfoItem label="Đã dùng">
                   {voucher.usedCount || 0}

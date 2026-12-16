@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { KeyRound, LogOut, UserRound } from 'lucide-react';
 import AccountLayout from '../../layouts/AccountLayout';
+import ChangePasswordForm from '../../components/account/ChangePasswordForm';
+import SuccessNote from '../../components/common/SuccessNote';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import Loading from '../../components/common/Loading';
@@ -13,14 +15,6 @@ import { getErrorMessage } from '../../utils/errorMessage';
 
 const TITLE = 'Hồ sơ tài khoản';
 
-function SuccessNote({ children }) {
-  return (
-    <p role="status" className="mt-4 rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-800">
-      {children}
-    </p>
-  );
-}
-
 export default function AccountProfile() {
   const { logout, setUser } = useAuth();
   const navigate = useNavigate();
@@ -30,10 +24,6 @@ export default function AccountProfile() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
-  const [passwordMessage, setPasswordMessage] = useState('');
-  const [passwordError, setPasswordError] = useState('');
-  const [passwordSaving, setPasswordSaving] = useState(false);
   const [loggingOutAll, setLoggingOutAll] = useState(false);
   useEffect(() => {
     userService
@@ -73,33 +63,6 @@ export default function AccountProfile() {
       setSaving(false);
     }
   };
-  const updatePassword = (field) => (event) => setPasswordForm((current) => ({ ...current, [field]: event.target.value }));
-  const changePassword = async (event) => {
-    event.preventDefault();
-    setPasswordError('');
-    setPasswordMessage('');
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      setPasswordError('Mật khẩu mới và xác nhận không khớp.');
-      return;
-    }
-    setPasswordSaving(true);
-    try {
-      await authService.changePassword({
-        currentPassword: passwordForm.currentPassword,
-        newPassword: passwordForm.newPassword
-      });
-      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-      setPasswordMessage('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.');
-      setTimeout(async () => {
-        await logout();
-        navigate('/login');
-      }, 1500);
-    } catch (saveError) {
-      setPasswordError(getErrorMessage(saveError, 'Không thể đổi mật khẩu.'));
-    } finally {
-      setPasswordSaving(false);
-    }
-  };
   const logoutAllSessions = async () => {
     setLoggingOutAll(true);
     try {
@@ -136,40 +99,7 @@ export default function AccountProfile() {
           <h3 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
             <KeyRound size={18} className="text-brand-600" aria-hidden="true" /> Đổi mật khẩu
           </h3>
-          {passwordError && <ErrorMessage className="mt-4" message={passwordError} />}
-          {passwordMessage && <SuccessNote>{passwordMessage}</SuccessNote>}
-          <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={changePassword}>
-            <Input
-              className="sm:col-span-2"
-              label="Mật khẩu hiện tại"
-              type="password"
-              value={passwordForm.currentPassword}
-              onChange={updatePassword('currentPassword')}
-              required
-              autoComplete="current-password"
-            />
-            <Input
-              label="Mật khẩu mới"
-              type="password"
-              value={passwordForm.newPassword}
-              onChange={updatePassword('newPassword')}
-              required
-              autoComplete="new-password"
-            />
-            <Input
-              label="Xác nhận mật khẩu mới"
-              type="password"
-              value={passwordForm.confirmPassword}
-              onChange={updatePassword('confirmPassword')}
-              required
-              autoComplete="new-password"
-            />
-            <div className="flex justify-end sm:col-span-2">
-              <Button type="submit" disabled={passwordSaving}>
-                {passwordSaving ? 'Đang đổi...' : 'Đổi mật khẩu'}
-              </Button>
-            </div>
-          </form>
+          <ChangePasswordForm loginPath="/login" />
         </section>
 
         <section className="flex flex-col gap-4 rounded-lg border border-red-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">

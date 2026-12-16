@@ -23,12 +23,13 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../contexts/ToastContext';
 import { FREE_SHIPPING_MIN } from '../../constants/shipping';
 import { maxQuantityFor } from '../../constants/businessRules';
+import { HOTLINE } from '../../constants/contact';
 
 const SERVICES = [
   { icon: Truck, title: 'Miễn phí giao hàng', text: `Đơn từ ${FREE_SHIPPING_MIN}` },
   { icon: RotateCcw, title: 'Đổi trả 24h', text: 'Nếu hư hỏng, sai đơn' },
   { icon: Wallet, title: 'COD & thanh toán online', text: 'Trả khi nhận hàng' },
-  { icon: Headphones, title: 'Hotline 1900 2025', text: '8:00 – 21:00' },
+  { icon: Headphones, title: `Hotline ${HOTLINE}`, text: '8:00 – 21:00' },
 ];
 
 const EMPTY_REVIEWS = { items: [], page: 0, totalPages: 0, total: 0, loading: false, error: '' };
@@ -140,14 +141,14 @@ export default function ProductDetailPage() {
       if (isWished) {
         await removeWishlistItem(product._id);
         wishlist.setWished(product._id, false);
-        toast.info('Đã xóa khỏi danh sách yêu thích');
+        toast.info('Đã xóa khỏi wishlist');
       } else {
         await addWishlistItem(product._id);
         wishlist.setWished(product._id, true);
-        toast.success('Đã thêm vào danh sách yêu thích');
+        toast.success('Đã thêm vào wishlist');
       }
     } catch {
-      toast.error('Không thể cập nhật danh sách yêu thích');
+      toast.error('Không thể cập nhật wishlist');
     }
   };
 
@@ -310,7 +311,7 @@ export default function ProductDetailPage() {
                   type="button"
                   onClick={handleToggleWishlist}
                   aria-pressed={isWished}
-                  aria-label={isWished ? 'Xóa khỏi yêu thích' : 'Thêm vào yêu thích'}
+                  aria-label={isWished ? 'Xóa khỏi wishlist' : 'Thêm vào wishlist'}
                   className={`grid h-12 w-12 place-items-center rounded-md border border-surface-border hover:border-red-300 ${isWished ? 'text-red-500' : 'text-ink-muted hover:text-red-500'}`}
                 >
                   <Heart size={20} className={isWished ? 'fill-red-500' : ''} />

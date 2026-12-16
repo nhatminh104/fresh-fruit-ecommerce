@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import EntityDetail, { InfoItem } from '../../components/admin/EntityDetail';
 import { Badge, Panel } from '../../components/admin/AdminUI';
 import { linkCls } from '../../components/admin/adminStyles';
+import ProductStatusBadge from '../../components/admin/ProductStatusBadge';
 import ProductImage from '../../components/common/ProductImage';
 import { DEFAULT_LOW_STOCK_AT } from '../../constants/businessRules';
 import { listAdmin } from '../../services/adminService';
@@ -34,9 +35,8 @@ export default function ProductDetail() {
                 <div className="min-w-0 flex-1">
                   <h2 className="break-words font-display text-xl font-bold text-ink">{product.name}</h2>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {product.isActive === false ? <Badge dot>Đã ẩn</Badge> : <Badge tone="brand" dot>Đang bán</Badge>}
+                    <ProductStatusBadge product={product} category={category} />
                     {product.isFeatured && <Badge tone="warning">Nổi bật</Badge>}
-                    {category?.isActive === false && <Badge tone="danger">Danh mục đang ẩn</Badge>}
                   </div>
                   <p className="mt-4 text-2xl font-bold text-brand-700">
                     {formatCurrency(product.price)}

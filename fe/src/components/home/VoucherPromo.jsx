@@ -2,7 +2,7 @@ import { Copy } from 'lucide-react';
 import ProductImage from '../common/ProductImage';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useToast } from '../../contexts/ToastContext';
-import { voucherAmount } from '../../utils/discount';
+import { voucherAmount, voucherCap } from '../../utils/discount';
 import LoginForCode from '../voucher/LoginForCode';
 
 const voucherExpiry = (voucher) => (voucher.endDate ? `HSD ${new Date(voucher.endDate).toLocaleDateString('vi-VN')}` : '');
@@ -41,6 +41,7 @@ export function VoucherPromoTall({ voucher, image }) {
       <p className="mt-1 font-display text-3xl font-bold">{voucherAmount(voucher)}</p>
       <p className="mt-1 text-xs text-white/90">
         Đơn từ {formatCurrency(voucher.minOrderValue || 0)}
+        {voucherCap(voucher) && ` · Giảm ${voucherCap(voucher)}`}
         {voucherExpiry(voucher) && ` · ${voucherExpiry(voucher)}`}
       </p>
       <div className="mt-4">
@@ -59,7 +60,7 @@ export function VoucherPromoWide({ voucher, image }) {
       <div className="flex-1">
         <p className="font-script text-2xl text-brand-600">Nhập mã khi thanh toán</p>
         <p className="mt-1 font-display text-2xl font-bold text-ink sm:text-3xl">
-          {voucherAmount(voucher)} <span className="text-base font-semibold text-ink-muted">cho đơn từ {formatCurrency(voucher.minOrderValue || 0)}</span>
+          {voucherAmount(voucher)} <span className="text-base font-semibold text-ink-muted">{voucherCap(voucher) && `${voucherCap(voucher)} `}cho đơn từ {formatCurrency(voucher.minOrderValue || 0)}</span>
         </p>
         {voucher.description && <p className="mt-1 text-sm text-ink-muted">{voucher.description}</p>}
         <div className="mt-4 flex flex-wrap items-center gap-3">

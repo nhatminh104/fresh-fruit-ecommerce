@@ -23,7 +23,9 @@ export function assertVoucherUsable(voucher, subtotal, now = new Date()) {
 
 // Tiền giảm làm tròn về đồng (VND không có phần lẻ), không vượt giảm tối đa và tạm tính.
 export function discountFor(voucher, subtotal) {
-  const raw = voucher.discountType === 'percent' ? (subtotal * voucher.discountValue) / 100 : voucher.discountValue;
+  // Giảm tối đa chỉ áp cho voucher phần trăm; voucher cố định luôn giảm đúng số tiền đã ghi.
+  if (voucher.discountType !== 'percent') return Math.round(Math.min(voucher.discountValue, subtotal));
+  const raw = (subtotal * voucher.discountValue) / 100;
   // Không đặt giảm tối đa = không giới hạn. Voucher cũ lưu 0 vẫn hiểu là không giới hạn (admin giờ không nhập được 0).
   const capped = voucher.maxDiscount > 0 ? Math.min(raw, voucher.maxDiscount) : raw;
   return Math.round(Math.min(capped, subtotal));

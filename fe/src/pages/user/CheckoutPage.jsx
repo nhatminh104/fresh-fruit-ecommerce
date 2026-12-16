@@ -12,13 +12,14 @@ import { createAddress, getAddresses, updateAddress } from '../../services/addre
 import { createOrder } from '../../services/orderService';
 import { createPayment } from '../../services/paymentService';
 import { getVouchers, quoteVoucher } from '../../services/voucherService';
-import { cartSubtotal, checkoutBlocker, checkoutTotals } from '../../utils/cart';
+import { cartSubtotal, checkoutBlocker, checkoutTotals, orderSignature } from '../../utils/cart';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { PAYMENT_METHODS } from '../../constants/orderStatus';
 import { PREPAID_METHODS } from '../../constants/businessRules';
 import AddressFormFields from '../../components/address/AddressFormFields';
 import { formatAddress } from '../../utils/address';
+import { voucherAmount, voucherCap } from '../../utils/discount';
 
 const blankAddress = {
   recipientName: '',
@@ -70,7 +71,7 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const { items, loading: cartLoading, clearLocal: clearLocalCart } = useCart();
   // Mã chống đặt trùng gắn với đúng lựa chọn lúc bấm: bấm lại cùng lựa chọn (mạng lỗi, bấm đúp) dùng lại mã cũ;
-  // đổi địa chỉ, phương thức hay voucher là một yêu cầu mới nên lấy mã mới (backend từ chối cùng mã khác nội dung).
+  // đổi hoặc sửa địa chỉ, phương thức, voucher hay ghi chú là một yêu cầu mới nên lấy mã mới (backend từ chối cùng mã khác nội dung).
   const orderRequest = useRef({ signature: '', key: '' });
   const idempotencyKeyFor = (signature) => {
     if (orderRequest.current.signature !== signature) {
@@ -93,6 +94,7 @@ export default function CheckoutPage() {
   const [checkingVoucher, setCheckingVoucher] = useState(false);
   const appliedVoucher = quote?.voucher || null;
   const [voucherError, setVoucherError] = useState('');
+  const voucherInput = useRef(null);
   const [vouchers, setVouchers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -191,6 +193,12 @@ export default function CheckoutPage() {
     try {
       if (!selected) throw new Error('Vui lòng chọn hoặc thêm địa chỉ giao hàng.');
       if (cartBlocker) throw new Error(cartBlocker);
+      // Mã đã gõ mà chưa áp dụng: không đặt đơn với giá gốc khi khách tưởng đã được giảm.
+      if (!appliedVoucher && voucherCode.trim()) {
+        setVoucherError('Mã này chưa được áp dụng. Bấm "Áp dụng" hoặc "Xóa mã" rồi đặt hàng.');
+        voucherInput.current?.focus();
+        return;
+      }
       const voucher = appliedVoucher?.code || undefined;
       // Đơn hàng = toàn bộ giỏ trên server; chỉ gửi địa chỉ đã chọn trong sổ địa chỉ.
       const response = await createOrder({
@@ -198,7 +206,9 @@ export default function CheckoutPage() {
         paymentMethod,
         note,
         voucherCode: voucher,
-        idempotencyKey: idempotencyKeyFor([selected, paymentMethod, voucher || ''].join('|')),
+        idempotencyKey: idempotencyKeyFor(
+          orderSignature({ address: addresses.find((address) => address._id === selected), paymentMethod, voucherCode: voucher, note })
+        ),
       });
       const order = response.data.data;
       clearLocalCart();
@@ -366,10 +376,8 @@ export default function CheckoutPage() {
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-brand-700">{appliedVoucher.code}</p>
                       <p className="text-xs text-ink-muted">
-                        Giảm{' '}
-                        {appliedVoucher.discountType === 'percent'
-                          ? `${appliedVoucher.discountValue}%`
-                          : formatCurrency(appliedVoucher.discountValue)}
+                        {voucherAmount(appliedVoucher)}
+                        {voucherCap(appliedVoucher) && ` (${voucherCap(appliedVoucher)})`}
                         {appliedVoucher.minOrderValue
                           ? ` · Đơn tối thiểu ${formatCurrency(appliedVoucher.minOrderValue)}`
                           : ''}
@@ -393,8 +401,15 @@ export default function CheckoutPage() {
                           aria-hidden="true"
                         />
                         <input
+                          ref={voucherInput}
                           type="text"
                           value={voucherCode}
+                          onKeyDown={(event) => {
+                            // Enter trong ô mã là áp dụng mã, không phải đặt hàng.
+                            if (event.key !== 'Enter') return;
+                            event.preventDefault();
+                            if (!checkingVoucher) applyVoucher(voucherCode);
+                          }}
                           aria-label="Mã voucher"
                           onChange={(event) => {
                             setVoucherCode(event.target.value.toUpperCase());
@@ -420,10 +435,10 @@ export default function CheckoutPage() {
                         onClick={clearVoucher}
                         className="mt-2 text-xs font-semibold text-ink-muted hover:text-ink"
                       >
-                        Xóa
+                        Xóa mã
                       </button>
                     )}
-                    {voucherError && <p className="mt-2 text-xs font-semibold text-red-600">{voucherError}</p>}
+                    {voucherError && <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{voucherError}</p>}
                   </>
                 )}
                 {!appliedVoucher && suggestedVouchers.length > 0 && (
@@ -439,9 +454,8 @@ export default function CheckoutPage() {
                           className="rounded-md border border-dashed border-brand-400 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 disabled:opacity-50"
                         >
                           {voucher.code} ·{' '}
-                          {voucher.discountType === 'percent'
-                            ? `-${voucher.discountValue}%`
-                            : `-${formatCurrency(voucher.discountValue)}`}
+                          {voucherAmount(voucher)}
+                          {voucherCap(voucher) && ` (${voucherCap(voucher)})`}
                         </button>
                       ))}
                     </div>
@@ -512,7 +526,7 @@ export default function CheckoutPage() {
               <span className="font-display text-2xl font-bold text-brand-600">{formatCurrency(totals.total)}</span>
             </div>
             <p className="mt-1 text-[11px] text-ink-muted">Tổng tiền cuối cùng do hệ thống xác nhận khi tạo đơn.</p>
-            <Button className="mt-5 w-full" size="lg" type="submit" disabled={saving || addressFormOpen || !selected || Boolean(cartBlocker)}>
+            <Button className="mt-5 w-full" size="lg" type="submit" disabled={saving || checkingVoucher || addressFormOpen || !selected || Boolean(cartBlocker)}>
               {saving ? 'Đang tạo đơn...' : 'Đặt hàng'}
             </Button>
             {cartBlocker && (

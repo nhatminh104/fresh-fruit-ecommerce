@@ -67,15 +67,15 @@ export default function Inventory() {
   };
 
   // Cùng quy tắc với dashboard: chỉ sản phẩm đang bán mới bị coi là sắp hết hàng.
-  const isLow = (item) => item.product?.isActive !== false && item.stock <= (item.lowStockAt ?? DEFAULT_LOW_STOCK_AT);
-  const isOut = (item) => item.product?.isActive !== false && item.stock <= 0;
+  const isLow = (item) => item.product?.sellable !== false && item.stock <= (item.lowStockAt ?? DEFAULT_LOW_STOCK_AT);
+  const isOut = (item) => item.product?.sellable !== false && item.stock <= 0;
   const adjustment = Number(form.adjustment) || 0;
   const nextQuantity = editing ? editing.stock + adjustment : 0;
 
   const lowCount = items.filter((item) => isLow(item) && !isOut(item)).length;
   const outCount = items.filter(isOut).length;
   // "Đủ hàng" chỉ tính sản phẩm đang bán, khớp điều kiện sắp hết hàng của backend (sản phẩm ngừng bán không thuộc nhóm nào).
-  const isOk = (item) => item.product?.isActive !== false && !isLow(item);
+  const isOk = (item) => item.product?.sellable !== false && !isLow(item);
   const okCount = items.filter(isOk).length;
 
   const filtered = items.filter((item) => {
@@ -94,7 +94,7 @@ export default function Inventory() {
   ];
 
   const statusOf = (item) => {
-    if (item.product?.isActive === false) return { label: 'Ngừng bán', tone: 'neutral' };
+    if (item.product?.sellable === false) return { label: 'Ngừng bán', tone: 'neutral' };
     if (isOut(item)) return { label: 'Hết hàng', tone: 'danger' };
     if (isLow(item)) return { label: 'Sắp hết', tone: 'warning' };
     return { label: 'Đủ hàng', tone: 'brand' };
