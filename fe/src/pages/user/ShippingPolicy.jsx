@@ -73,10 +73,6 @@ export default function ShippingPolicy() {
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">{s.text}</p>
         </section>
       ))}
-
-      <p className="mt-8 border-t border-surface-border pt-4 text-xs text-ink-light">
-        * Chính sách áp dụng cho website demo Fresh Fruit; thông tin phí ship khớp với cấu hình hệ thống hiện tại.
-      </p>
     </InfoLayout>
   );
 }

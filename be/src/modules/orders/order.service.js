@@ -10,9 +10,15 @@ import { ApiError } from '../../utils/ApiError.js';
 import { priceOrder } from './pricing.js';
 import { buildOrderLines, resolveVoucher } from './checkout.rules.js';
 import { inTransaction } from '../../utils/transaction.js';
-import { CANCELLABLE_STATUSES, CUSTOMER_RESPONSE_STATUS, PREPAID_METHODS, UNPAID_ORDER_TTL_MINUTES } from '../../config/businessRules.js';
+import { AUTO_RECEIVE_DAYS, CANCELLABLE_STATUSES, CUSTOMER_RESPONSE_STATUS, PREPAID_METHODS, UNPAID_ORDER_TTL_MINUTES } from '../../config/businessRules.js';
 
 const UNPAID_ORDER_TTL_MS = UNPAID_ORDER_TTL_MINUTES * 60 * 1000;
+const AUTO_RECEIVE_MS = AUTO_RECEIVE_DAYS * 24 * 60 * 60 * 1000;
+
+// Đơn Thanh toán mock chưa trả tiền đã quá hạn TTL (GLOSSARY: Thanh toán mock).
+export const isUnpaidOrderExpired = (order, now = new Date()) => PREPAID_METHODS.includes(order.paymentMethod)
+  && order.paymentStatus !== 'paid'
+  && now.getTime() - new Date(order.createdAt).getTime() > UNPAID_ORDER_TTL_MS;
 
 // Địa giới 2 cấp (Tỉnh/Thành phố -> Phường/Xã): Quận/Huyện chỉ còn ở địa chỉ lưu trước khi đổi, chụp lại nếu có.
 const addressFields = ['recipientName', 'phone', 'province', 'ward', 'streetAddress'];
@@ -77,36 +83,58 @@ async function releaseStock(orderItems, session) {
 
 const normalizeIdempotencyKey = (key) => (typeof key === 'string' && key.trim() ? key.trim().slice(0, 120) : undefined);
 
+// Nội dung quyết định đơn (ngoài giỏ hàng): gửi lại cùng key mà đổi địa chỉ, voucher hay phương thức thì không phải "gửi lại".
+const requestFingerprint = ({ addressId, voucherCode, paymentMethod = 'cod' }) => crypto.createHash('sha256')
+  .update(JSON.stringify([String(addressId || ''), String(voucherCode || '').trim().toUpperCase(), String(paymentMethod)]))
+  .digest('hex');
+
+async function findOrderByKey(user, idempotencyKey) {
+  return Order.findOne({ user, idempotencyKey }).select('+requestFingerprint').lean();
+}
+
+// Đơn có sẵn của key này: cùng nội dung thì trả lại đơn đó (bỏ dấu vân tay khỏi kết quả), khác nội dung thì 409.
+// Đơn cũ chưa có dấu vân tay được coi là khớp.
+function replayOrder(existing, fingerprint) {
+  const { requestFingerprint: stored, ...order } = existing;
+  if (stored && stored !== fingerprint) {
+    throw new ApiError(409, 'Yêu cầu đặt hàng này đã được gửi với thông tin khác, vui lòng tải lại trang và đặt lại');
+  }
+  return order;
+}
+
 async function findDuplicateOrder(user, idempotencyKey) {
-  let duplicate = await Order.findOne({ user, idempotencyKey }).lean();
+  let duplicate = await findOrderByKey(user, idempotencyKey);
   if (!duplicate) {
     await new Promise((resolve) => setTimeout(resolve, 50));
-    duplicate = await Order.findOne({ user, idempotencyKey }).lean();
+    duplicate = await findOrderByKey(user, idempotencyKey);
   }
   return duplicate;
 }
 
 export async function createOrder(input) {
   const idempotencyKey = normalizeIdempotencyKey(input.idempotencyKey);
+  const fingerprint = requestFingerprint(input);
   if (idempotencyKey) {
-    const existing = await Order.findOne({ user: input.user, idempotencyKey }).lean();
-    if (existing) return existing;
+    const existing = await findOrderByKey(input.user, idempotencyKey);
+    if (existing) return replayOrder(existing, fingerprint);
   }
   try {
-    return await inTransaction((session) => placeOrder(input, idempotencyKey, session));
+    const order = await inTransaction((session) => placeOrder(input, idempotencyKey, fingerprint, session));
+    const { requestFingerprint: _omit, ...plain } = order.toJSON();
+    return plain;
   } catch (error) {
     // Request trùng idempotency key chạy song song: request thua gặp duplicate key hoặc giỏ đã bị
     // request thắng xóa. Nếu đơn của key này đã tồn tại thì trả đơn đó.
     if (idempotencyKey) {
       const duplicate = await findDuplicateOrder(input.user, idempotencyKey);
-      if (duplicate) return duplicate;
+      if (duplicate) return replayOrder(duplicate, fingerprint);
     }
     throw error;
   }
 }
 
 // Checkout: Đơn hàng luôn là toàn bộ Giỏ hàng trên server tại thời điểm đặt (GLOSSARY: Checkout).
-async function placeOrder(input, idempotencyKey, session) {
+async function placeOrder(input, idempotencyKey, fingerprint, session) {
   const { user, addressId, voucherCode, paymentMethod = 'cod', note } = input;
   if (!mongoose.isValidObjectId(user)) throw new ApiError(400, 'Người dùng không hợp lệ');
 
@@ -134,7 +162,7 @@ async function placeOrder(input, idempotencyKey, session) {
   const [createdOrder] = await Order.create([{
     orderCode: `FF-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
     user,
-    ...(idempotencyKey ? { idempotencyKey } : {}),
+    ...(idempotencyKey ? { idempotencyKey, requestFingerprint: fingerprint } : {}),
     items: orderItems,
     shippingAddress,
     subtotal,
@@ -158,14 +186,14 @@ async function loadOrderForUpdate({ orderId, userId, session, forbiddenMessage }
 }
 
 // Hai cách kết thúc đơn bằng `cancelled`: Hủy đơn (trước khi giao) và Trả hàng (lúc đang giao, ghi returnedAt).
-const ENDINGS = {
+const ORDER_ENDINGS = {
   cancel: { from: CANCELLABLE_STATUSES, forbidden: 'Bạn không có quyền hủy đơn hàng này', wrongStatus: 'Đơn hàng ở trạng thái hiện tại không thể hủy' },
   return: { from: [CUSTOMER_RESPONSE_STATUS], forbidden: 'Bạn không có quyền trả đơn hàng này', wrongStatus: 'Chỉ trả được đơn hàng đang giao', stamp: 'returnedAt' }
 };
 
-// Hủy đơn trong một transaction: đổi trạng thái có điều kiện (compare-and-swap), hoàn Tồn kho và lượt Voucher
+// Kết thúc đơn (Hủy đơn hoặc Trả hàng) trong một transaction: đổi trạng thái có điều kiện (compare-and-swap), hoàn Tồn kho và lượt Voucher
 // đúng một lần, hoàn tiền giả lập nếu đơn đã thanh toán. requireUnpaid: chỉ hủy đơn chưa thanh toán.
-async function cancelInTransaction({ orderId, userId, requireUnpaid, ending = ENDINGS.cancel }) {
+async function endOrderInTransaction({ orderId, userId, requireUnpaid, ending = ORDER_ENDINGS.cancel }) {
   assertOrderId(orderId);
   return inTransaction(async (session) => {
     const existing = await loadOrderForUpdate({ orderId, userId, session, forbiddenMessage: ending.forbidden });
@@ -215,17 +243,21 @@ async function cancelInTransaction({ orderId, userId, requireUnpaid, ending = EN
 
 // Khách hủy đơn của mình (chỉ đơn chưa thanh toán) hoặc Admin hủy bất kỳ đơn còn hủy được
 // (đơn đã thanh toán chuyển sang hoàn tiền). GLOSSARY: Hủy đơn.
-export function cancelOrder({ userId, orderId }) {
-  return cancelInTransaction({ orderId, userId, requireUnpaid: Boolean(userId) });
+// Kèm thông tin hoàn tiền (đọc sau khi transaction commit) để giao diện hiện ngay dòng "Đã hoàn".
+export async function cancelOrder({ userId, orderId }) {
+  const order = await endOrderInTransaction({ orderId, userId, requireUnpaid: Boolean(userId) });
+  return withRefund(order.toJSON());
 }
 
 // Khách từ chối nhận đơn đang giao (GLOSSARY: Trả hàng): đơn chuyển `đã hủy` như Hủy đơn
 // (hoàn Tồn kho, lượt Voucher, hoàn tiền nếu đã trả trước) và được đánh dấu đã trả hàng.
-export function returnOrder({ userId, orderId }) {
-  return cancelInTransaction({ orderId, userId, requireUnpaid: false, ending: ENDINGS.return });
+export async function returnOrder({ userId, orderId }) {
+  const order = await endOrderInTransaction({ orderId, userId, requireUnpaid: false, ending: ORDER_ENDINGS.return });
+  return withRefund(order.toJSON());
 }
 
 // Khách xác nhận đã nhận đơn đang giao -> `đã giao`. Đơn COD được ghi nhận đã thanh toán lúc này.
+// Không có userId: hệ thống tự xác nhận (đơn đang giao quá AUTO_RECEIVE_DAYS).
 export async function receiveOrder({ userId, orderId }) {
   assertOrderId(orderId);
   return inTransaction(async (session) => {
@@ -233,9 +265,10 @@ export async function receiveOrder({ userId, orderId }) {
     if (current.status !== CUSTOMER_RESPONSE_STATUS) throw new ApiError(400, 'Chỉ xác nhận đã nhận được đơn hàng đang giao');
 
     const codDelivered = current.paymentMethod === 'cod';
+    const now = new Date();
     const updated = await Order.findOneAndUpdate(
       { _id: orderId, status: CUSTOMER_RESPONSE_STATUS },
-      { $set: { status: 'delivered', deliveredAt: new Date(), ...(codDelivered ? { paymentStatus: 'paid' } : {}) } },
+      { $set: { status: 'delivered', deliveredAt: now, ...(codDelivered ? { paymentStatus: 'paid', paidAt: now } : {}) } },
       { new: true, session }
     );
     if (!updated) throw new ApiError(409, 'Đơn hàng vừa thay đổi trạng thái, vui lòng tải lại');
@@ -264,7 +297,7 @@ export async function expireUnpaidOrders(now = new Date()) {
   let cancelled = 0;
   for (const { _id } of stale) {
     try {
-      await cancelInTransaction({ orderId: String(_id), requireUnpaid: true });
+      await endOrderInTransaction({ orderId: String(_id), requireUnpaid: true });
       cancelled += 1;
     } catch (error) {
       // Lỗi nghiệp vụ (đơn vừa được thanh toán/đổi trạng thái giữa chừng) là bình thường; lỗi khác thì ghi log.
@@ -272,4 +305,25 @@ export async function expireUnpaidOrders(now = new Date()) {
     }
   }
   return cancelled;
+}
+
+// Đơn đang giao quá AUTO_RECEIVE_DAYS mà khách chưa phản hồi thì tự Đã nhận hàng (GLOSSARY: Đã nhận hàng).
+// Đơn cũ chưa có shippedAt thì tính từ lần cập nhật cuối. server.js gọi định kỳ; trả số đơn đã xác nhận.
+export async function autoReceiveShippedOrders(now = new Date()) {
+  const cutoff = new Date(now.getTime() - AUTO_RECEIVE_MS);
+  const stale = await Order.find({
+    status: CUSTOMER_RESPONSE_STATUS,
+    $or: [{ shippedAt: { $lt: cutoff } }, { shippedAt: { $exists: false }, updatedAt: { $lt: cutoff } }]
+  }).select('_id').lean();
+  let received = 0;
+  for (const { _id } of stale) {
+    try {
+      await receiveOrder({ orderId: String(_id) });
+      received += 1;
+    } catch (error) {
+      // Khách vừa tự phản hồi giữa chừng là bình thường; lỗi khác thì ghi log.
+      if (!(error instanceof ApiError)) console.error(`Tự xác nhận đơn ${_id} thất bại:`, error);
+    }
+  }
+  return received;
 }

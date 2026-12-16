@@ -1,6 +1,7 @@
 import Voucher from '../vouchers/voucher.model.js';
+import Order from '../orders/order.model.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { assertObjectId, deactivate, findOr404, isEmpty, pickFilledFields, buildFieldUpdate } from './admin.helpers.js';
+import { assertObjectId, deleteUnused, findOr404, isEmpty, pickFilledFields, buildFieldUpdate } from './admin.helpers.js';
 
 const WRITABLE = ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'perUserLimit', 'isPublic', 'isActive'];
 
@@ -26,11 +27,14 @@ function assertVoucherRules(voucher, { creating = false, checkDiscount = true } 
   if (creating && voucher.endDate && new Date(voucher.endDate) < new Date()) throw new ApiError(400, 'Ngày kết thúc đã qua');
 }
 
+// Giảm tối đa chỉ có nghĩa với voucher phần trăm: voucher cố định thì bỏ trống field này.
+const dropFixedCap = (payload, discountType) => (discountType === 'fixed' ? { ...payload, maxDiscount: null } : payload);
+
 const DISCOUNT_FIELDS = ['discountType', 'discountValue', 'minOrderValue'];
 const DISCOUNT_DEFAULTS = { minOrderValue: 0 };
 
 export async function createVoucher(payload) {
-  const data = pickFilledFields(payload, WRITABLE);
+  const data = pickFilledFields(dropFixedCap(payload, payload.discountType), WRITABLE);
   assertVoucherRules(data, { creating: true });
   return Voucher.create(data);
 }
@@ -44,8 +48,11 @@ export async function updateVoucher(voucherId, payload) {
   if (payload.usageLimit !== undefined && !isEmpty(payload.usageLimit) && Number(payload.usageLimit) < (existing.usedCount || 0)) {
     throw new ApiError(400, `Không thể giảm giới hạn xuống dưới số lượt đã dùng (${existing.usedCount})`);
   }
-  const voucher = await Voucher.findByIdAndUpdate(existing._id, buildFieldUpdate(payload, WRITABLE), { new: true, runValidators: true });
+  const voucher = await Voucher.findByIdAndUpdate(existing._id, buildFieldUpdate(dropFixedCap(payload, payload.discountType ?? existing.discountType), WRITABLE), { new: true, runValidators: true });
   if (!voucher) throw new ApiError(404, 'Không tìm thấy voucher');
   return voucher;
 }
-export const archiveVoucher = (voucherId) => deactivate(Voucher, voucherId, 'voucher');
+// Voucher đã gắn với Đơn hàng (kể cả đơn đã hủy) thì chỉ tắt được, để còn đối soát Giảm giá voucher.
+export const deleteVoucher = (voucherId) => deleteUnused(Voucher, voucherId, 'voucher', {
+  references: [[Order, { voucher: voucherId }, 'Voucher đã được dùng trong đơn hàng nên không xóa được, hãy tắt voucher']]
+});

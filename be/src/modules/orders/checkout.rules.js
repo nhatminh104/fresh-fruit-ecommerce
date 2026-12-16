@@ -25,7 +25,7 @@ export async function buildOrderLines(cartItems = [], session = null) {
     const id = String(item.product?._id ?? item.product);
     requested.set(id, (requested.get(id) || 0) + item.quantity);
   }
-  if (!requested.size) throw new ApiError(400, 'Giỏ hàng không có sản phẩm');
+  if (!requested.size) throw new ApiError(400, 'Giỏ hàng không có sản phẩm. Nếu bạn vừa đặt hàng, hãy kiểm tra trong Đơn hàng của tôi.');
 
   const products = await Product.find(await sellableFilter({ _id: { $in: [...requested.keys()] } }, session)).session(session).lean();
   if (products.length !== requested.size) {

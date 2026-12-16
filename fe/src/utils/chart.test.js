@@ -58,7 +58,7 @@ describe('compactCurrency', () => {
 
 describe('lastSixMonths', () => {
   it('đủ 6 tháng kết thúc ở tháng này, qua năm đúng, tháng trống = 0', () => {
-    const months = lastSixMonths([{ _id: '2026-01', total: 500, count: 2 }], new Date(2026, 2, 31));
+    const months = lastSixMonths([{ _id: '2026-01', total: 500, count: 2 }], new Date('2026-03-31T12:00:00+07:00'));
     expect(months.map((m) => m.label)).toEqual(['T10/25', 'T11/25', 'T12/25', 'T1/26', 'T2/26', 'T3/26']);
     expect(months[3]).toEqual({ label: 'T1/26', value: 500, count: 2 });
     expect(months[4].value).toBe(0);
@@ -69,21 +69,31 @@ describe('lastSixMonths', () => {
         { _id: '2026-06', total: 999, count: 9 },
         { _id: '2026-12', total: 300, count: 1 },
       ],
-      new Date(2026, 11, 3),
+      new Date('2026-12-03T12:00:00+07:00'),
     );
     expect(months.map((m) => m.label)).toEqual(['T7/26', 'T8/26', 'T9/26', 'T10/26', 'T11/26', 'T12/26']);
     expect(months.reduce((sum, m) => sum + m.value, 0)).toBe(300);
-    expect(lastSixMonths(undefined, new Date(2026, 11, 3)).every((m) => m.value === 0)).toBe(true);
+    expect(lastSixMonths(undefined, new Date('2026-12-03T12:00:00+07:00')).every((m) => m.value === 0)).toBe(true);
+  });
+  it('tính tháng theo giờ Việt Nam: trình duyệt UTC 20:00 ngày 31/12 đã là tháng 1 ở VN', () => {
+    // 2026-12-31T20:00Z = 03:00 ngày 01/01/2027 giờ VN.
+    const months = lastSixMonths([{ _id: '2027-01', total: 700, count: 1 }], new Date('2026-12-31T20:00:00Z'));
+    expect(months.map((m) => m.label)).toEqual(['T8/26', 'T9/26', 'T10/26', 'T11/26', 'T12/26', 'T1/27']);
+    expect(months[5].value).toBe(700);
   });
 });
 
 describe('daysOfMonthSoFar', () => {
   it('từ mùng 1 đến hôm nay, ngày trống = 0', () => {
-    const days = daysOfMonthSoFar([{ _id: '2026-12-02', total: 90000, count: 1 }], new Date(2026, 11, 3));
+    const days = daysOfMonthSoFar([{ _id: '2026-12-02', total: 90000, count: 1 }], new Date('2026-12-03T12:00:00+07:00'));
     expect(days).toEqual([
       { label: '1/12', value: 0, count: 0 },
       { label: '2/12', value: 90000, count: 1 },
       { label: '3/12', value: 0, count: 0 },
     ]);
+  });
+  it('hôm nay theo giờ Việt Nam: UTC 20:00 ngày 31/12 là ngày 1/1 ở VN', () => {
+    const days = daysOfMonthSoFar([{ _id: '2027-01-01', total: 50000, count: 1 }], new Date('2026-12-31T20:00:00Z'));
+    expect(days).toEqual([{ label: '1/1', value: 50000, count: 1 }]);
   });
 });

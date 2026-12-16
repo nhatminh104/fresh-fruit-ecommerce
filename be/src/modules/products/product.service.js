@@ -4,6 +4,7 @@ import Review from '../reviews/review.model.js';
 import mongoose from 'mongoose';
 import { ApiError } from '../../utils/ApiError.js';
 import { sellableFilter } from './sellable.js';
+import { parsePagination } from '../../utils/pagination.js';
 // Query lặp key (?a=1&a=2) thành mảng; chỉ nhận giá trị chuỗi.
 const text = (value) => (typeof value === 'string' ? value.trim() : undefined);
 
@@ -29,10 +30,9 @@ export async function listProducts(query = {}) {
   const maxPrice = text(query.maxPrice);
   const sort = text(query.sort) || 'newest';
   const featured = text(query.featured);
-  const page = Math.max(Number(query.page) || 1, 1);
-  const limit = Math.min(Math.max(Number(query.limit) || 12, 1), 50);
+  const { page, limit } = parsePagination(query);
   const filter = { isActive: true };
-  if (category) { const categoryDoc = await Category.findOne({ $or: [{ slug: category }, ...(category.match?.(/^[a-f\d]{24}$/i) ? [{ _id: category }] : [])], isActive: true }).select('_id').lean(); if (!categoryDoc) return { items: [], pagination: { page: Math.max(Number(page) || 1, 1), limit: Math.min(Math.max(Number(limit) || 12, 1), 50), total: 0, totalPages: 0 } }; filter.category = categoryDoc._id; }
+  if (category) { const categoryDoc = await Category.findOne({ $or: [{ slug: category }, ...(category.match?.(/^[a-f\d]{24}$/i) ? [{ _id: category }] : [])], isActive: true }).select('_id').lean(); if (!categoryDoc) return { items: [], pagination: { page, limit, total: 0, totalPages: 0 } }; filter.category = categoryDoc._id; }
   if (search) filter.$text = { $search: search };
   const min = minPrice === undefined || minPrice === '' ? undefined : Number(minPrice);
   const max = maxPrice === undefined || maxPrice === '' ? undefined : Number(maxPrice);

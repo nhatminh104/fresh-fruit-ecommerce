@@ -20,6 +20,9 @@ export function setAuthTokens({ accessToken, refreshToken } = {}) {
   if (refreshToken) target.setItem(REFRESH_TOKEN_KEY, refreshToken);
 }
 
+// Server từ chối phiên (401/403). Mất mạng, 429 hay 5xx chỉ là lỗi tạm thời: giữ phiên đăng nhập.
+export const isSessionRejected = (error) => [401, 403].includes(error?.response?.status);
+
 export function clearAuthTokens() {
   const target = storage();
   if (!target) return;

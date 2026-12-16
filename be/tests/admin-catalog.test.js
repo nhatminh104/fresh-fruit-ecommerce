@@ -13,6 +13,9 @@ import User from '../src/modules/users/user.model.js';
 import AuthSession from '../src/modules/auth/auth.model.js';
 import Review from '../src/modules/reviews/review.model.js';
 import Order from '../src/modules/orders/order.model.js';
+import Cart from '../src/modules/carts/cart.model.js';
+import Wishlist from '../src/modules/wishlists/wishlist.model.js';
+import { discountFor } from '../src/modules/orders/pricing.js';
 import { testDatabaseUri } from './helpers/db.js';
 import { startTestServer, createUserWithToken } from './helpers/http.js';
 
@@ -185,9 +188,13 @@ test('dashboard và màn hình Tồn kho dùng chung ngưỡng sắp hết hàng
   await Product.create({ name: 'Lê', slug: 'le', category: category._id, price: 1, unit: 'kg', origin: 'VN', stock: 8, lowStockAt: 8 });
   await Product.create({ name: 'Ngừng bán', slug: 'ngung-ban', category: category._id, price: 1, unit: 'kg', origin: 'VN', stock: 0, isActive: false });
 
+  // Danh mục ẩn: sản phẩm vẫn bật nhưng đã ngừng bán, không tính là sắp hết.
+  const hidden = await Category.create({ name: 'Ẩn', slug: 'an', isActive: false });
+  await Product.create({ name: 'Trong danh mục ẩn', slug: 'trong-dm-an', category: hidden._id, price: 1, unit: 'kg', origin: 'VN', stock: 1 });
+
   const dashboard = await api.request('GET', '/admin/dashboard', { token: adminToken });
   const inventory = await api.request('GET', '/admin/inventory', { token: adminToken });
-  const lowInList = inventory.body.data.filter((item) => item.product.isActive && item.stock <= item.lowStockAt);
+  const lowInList = inventory.body.data.filter((item) => item.product.sellable && item.stock <= item.lowStockAt);
   assert.equal(dashboard.body.data.lowStockCount, 2);
   assert.equal(lowInList.length, 2);
 });
@@ -245,6 +252,86 @@ test('sửa/xóa đánh giá: id sai trả 400, không tồn tại trả 404, x�
   assert.equal((await api.request('DELETE', `/admin/reviews/${review._id}`, { token: adminToken })).status, 200);
   assert.equal(await Review.countDocuments({ _id: review._id }), 0);
   assert.equal((await api.request('DELETE', `/admin/reviews/${review._id}`, { token: adminToken })).status, 404);
+});
+
+test('xóa sản phẩm, danh mục, voucher chưa dùng: mất hẳn và sản phẩm được gỡ khỏi giỏ hàng, wishlist', async () => {
+  const { category, product, voucher } = await seedCatalog();
+  const { user } = await createUserWithToken('customer');
+  await Cart.create({ user: user._id, items: [{ product: product._id, quantity: 2 }] });
+  await Wishlist.create({ user: user._id, products: [product._id] });
+  const remove = (path) => api.request('DELETE', `/admin/${path}`, { token: adminToken });
+
+  const blocked = await remove(`categories/${category._id}`);
+  assert.equal(blocked.status, 409, 'danh mục còn sản phẩm');
+  assert.match(blocked.body.message, /còn sản phẩm/);
+  assert.ok(await Category.exists({ _id: category._id }));
+
+  assert.equal((await remove(`products/${product._id}`)).status, 200);
+  assert.equal(await Product.exists({ _id: product._id }), null);
+  assert.equal((await Cart.findOne({ user: user._id }).lean()).items.length, 0);
+  assert.equal((await Wishlist.findOne({ user: user._id }).lean()).products.length, 0);
+
+  assert.equal((await remove(`categories/${category._id}`)).status, 200);
+  assert.equal(await Category.exists({ _id: category._id }), null);
+  assert.equal((await remove(`vouchers/${voucher._id}`)).status, 200);
+  assert.equal(await Voucher.exists({ _id: voucher._id }), null);
+
+  assert.equal((await remove(`products/${product._id}`)).status, 404);
+  assert.equal((await remove('products/khong-hop-le')).status, 400);
+});
+
+test('xóa danh mục đúng lúc thêm sản phẩm vào đó: không bao giờ còn sản phẩm mồ côi danh mục', async () => {
+  for (let i = 0; i < 8; i += 1) {
+    const category = await Category.create({ name: `Đua ${i}`, slug: `dua-${i}` });
+    const body = { name: `SP ${i}`, slug: `sp-dua-${i}`, category: String(category._id), price: 1000, unit: 'kg', origin: 'VN', stock: 1 };
+    const [created, removed] = await Promise.all([
+      api.request('POST', '/admin/products', { token: adminToken, body }),
+      api.request('DELETE', `/admin/categories/${category._id}`, { token: adminToken })
+    ]);
+    assert.deepEqual([created.status, removed.status].sort(), created.status === 201 ? [201, 409] : [200, 400]);
+    assert.equal(Boolean(await Category.exists({ _id: category._id })), Boolean(await Product.exists({ category: category._id })));
+  }
+});
+
+test('giỏ còn dòng của sản phẩm đã bị xóa hẳn: mở giỏ là tự gỡ, dòng khác giữ nguyên', async () => {
+  const { product } = await seedCatalog();
+  const { user, token } = await createUserWithToken('customer');
+  await Cart.create({ user: user._id, items: [{ product: new mongoose.Types.ObjectId(), quantity: 1 }, { product: product._id, quantity: 2 }] });
+  const res = await api.request('GET', '/carts', { token });
+  assert.deepEqual(res.body.data.items.map((item) => [item.product._id, item.quantity]), [[String(product._id), 2]]);
+  assert.equal((await Cart.findOne({ user: user._id }).lean()).items.length, 1);
+});
+
+test('voucher số tiền cố định không có giảm tối đa: luôn giảm đúng số tiền đã ghi', async () => {
+  const body = { code: 'CODINH50', discountType: 'fixed', discountValue: 50000, minOrderValue: 100000, maxDiscount: 10000, startDate: new Date(Date.now() - 86400000).toISOString(), endDate: new Date(Date.now() + 86400000).toISOString() };
+  const created = await api.request('POST', '/admin/vouchers', { token: adminToken, body });
+  assert.equal(created.status, 201, created.body.message);
+  assert.equal(created.body.data.maxDiscount, undefined);
+  const updated = await api.request('PATCH', `/admin/vouchers/${created.body.data._id}`, { token: adminToken, body: { maxDiscount: 10000 } });
+  assert.equal(updated.body.data.maxDiscount, undefined);
+  // Voucher cũ đã lưu mức trần vẫn giảm đủ; voucher phần trăm vẫn bị chặn trần.
+  assert.equal(discountFor({ discountType: 'fixed', discountValue: 50000, maxDiscount: 10000 }, 200000), 50000);
+  assert.equal(discountFor({ discountType: 'percent', discountValue: 50, maxDiscount: 10000 }, 200000), 10000);
+});
+
+test('sản phẩm, voucher đã có trong đơn hàng (kể cả đơn hủy) hoặc có đánh giá: không xóa được (409), dữ liệu giữ nguyên', async () => {
+  const { product, voucher } = await seedCatalog();
+  const { user } = await createUserWithToken('customer');
+  const remove = (path) => api.request('DELETE', `/admin/${path}`, { token: adminToken });
+  const cart = await Cart.create({ user: user._id, items: [{ product: product._id, quantity: 1 }] });
+
+  const review = await Review.create({ user: user._id, product: product._id, rating: 5 });
+  assert.equal((await remove(`products/${product._id}`)).status, 409);
+  await review.deleteOne();
+
+  await Order.collection.insertOne({ orderCode: 'FF-TEST-DEL', status: 'cancelled', voucher: voucher._id, items: [{ product: product._id }] });
+  const productRes = await remove(`products/${product._id}`);
+  assert.equal(productRes.status, 409);
+  assert.match(productRes.body.message, /đơn hàng/);
+  assert.equal((await remove(`vouchers/${voucher._id}`)).status, 409);
+  assert.ok(await Product.exists({ _id: product._id }));
+  assert.ok(await Voucher.exists({ _id: voucher._id }));
+  assert.equal((await Cart.findById(cart._id).lean()).items.length, 1, 'giỏ không bị đụng tới');
 });
 
 test('phân quyền: khách hàng bị 403, chưa đăng nhập bị 401 trên mọi nhóm route admin', async () => {

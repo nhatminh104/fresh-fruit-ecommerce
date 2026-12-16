@@ -6,9 +6,13 @@ import {
   cartErrorMessage,
   cartItemsFromServer,
   cartSubtotal,
+  checkoutBlocker,
   checkoutTotals,
+  decreasedQuantity,
+  exceedsStock,
   isRemoval,
   isUnsellable,
+  orderSignature,
   lineSubtotal,
 } from './cart';
 
@@ -114,5 +118,43 @@ describe('cartErrorMessage', () => {
     expect(cartErrorMessage(backend, 'Không thể cập nhật số lượng')).toBe('Sản phẩm chỉ còn 2 kg');
     expect(cartErrorMessage(new Error('Network Error'), 'Không thể cập nhật số lượng')).toBe('Không thể cập nhật số lượng');
     expect(cartErrorMessage(undefined, 'x')).toBe('x');
+  });
+});
+
+describe('giỏ vượt tồn kho', () => {
+  const line = (quantity, stock, extra = {}) => ({ id: 'p1', quantity, stock, ...extra });
+
+  it('exceedsStock: chỉ dòng còn bán có số lượng lớn hơn mức mua được', () => {
+    expect(exceedsStock(line(10, 3))).toBe(true);
+    expect(exceedsStock(line(3, 3))).toBe(false);
+    expect(exceedsStock(line(51, 100))).toBe(true);
+    expect(exceedsStock(line(10, 3, { sellable: false }))).toBe(false);
+  });
+
+  it('decreasedQuantity: giảm một, dòng vượt kho về thẳng mức còn mua được, hết hàng về 0', () => {
+    expect(decreasedQuantity(line(5, 10))).toBe(4);
+    expect(decreasedQuantity(line(10, 3))).toBe(3);
+    expect(decreasedQuantity(line(4, 3))).toBe(3);
+    expect(decreasedQuantity(line(2, 0))).toBe(0);
+    expect(decreasedQuantity(line(1, 10))).toBe(0);
+  });
+
+  it('checkoutBlocker: ngừng bán được báo trước, rồi tới vượt kho; giỏ hợp lệ thì null', () => {
+    expect(checkoutBlocker([line(1, 5)])).toBeNull();
+    expect(checkoutBlocker([line(10, 3)])).toMatch(/vượt số lượng còn hàng/);
+    expect(checkoutBlocker([line(10, 3), line(1, 5, { sellable: false })])).toMatch(/ngừng bán/);
+  });
+});
+
+describe('orderSignature', () => {
+  const address = { _id: 'a1', recipientName: 'An', phone: '0901234567', province: 'HCM', ward: 'Sài Gòn', streetAddress: '12 Lê Lợi' };
+  const request = { address, paymentMethod: 'cod', voucherCode: undefined, note: '' };
+  it('bấm lại cùng nội dung thì giữ nguyên', () => {
+    expect(orderSignature({ ...request, address: { ...address } })).toBe(orderSignature(request));
+  });
+  it('sửa chính địa chỉ đang chọn, ghi chú, voucher hay phương thức là yêu cầu mới', () => {
+    for (const change of [{ address: { ...address, streetAddress: '34 Lê Lợi' } }, { note: 'Gọi trước' }, { voucherCode: 'GIAM10' }, { paymentMethod: 'mock' }]) {
+      expect(orderSignature({ ...request, ...change })).not.toBe(orderSignature(request));
+    }
   });
 });

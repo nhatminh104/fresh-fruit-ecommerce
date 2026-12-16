@@ -61,8 +61,8 @@ export default function OrdersPage() {
       ) : !filteredOrders.length ? (
         <EmptyState
           icon={Package}
-          title="Bạn chưa có đơn hàng"
-         
+          title={orders.length ? 'Không có đơn hàng phù hợp' : 'Bạn chưa có đơn hàng'}
+          description={orders.length ? 'Chọn trạng thái khác để xem các đơn còn lại.' : undefined}
         />
       ) : (
         <>

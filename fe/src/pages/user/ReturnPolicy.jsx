@@ -55,10 +55,6 @@ export default function ReturnPolicy() {
         <CircleX size={18} className="mt-0.5 shrink-0 text-sale" aria-hidden="true" />
         <span>{notApplicable}</span>
       </div>
-
-      <p className="mt-8 border-t border-surface-border pt-4 text-xs text-ink-light">
-        * Quy trình trên là chính sách minh họa của website demo Fresh Fruit.
-      </p>
     </InfoLayout>
   );
 }

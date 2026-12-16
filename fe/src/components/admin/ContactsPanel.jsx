@@ -9,6 +9,7 @@ import Modal from '../common/Modal';
 import { useListQuery } from '../../hooks/useListQuery';
 import { useToast } from '../../contexts/ToastContext';
 import * as adminService from '../../services/adminService';
+import { useAdminCounters } from '../../hooks/useAdminCounters';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { formatDateTime } from '../../utils/formatDate';
 
@@ -25,6 +26,7 @@ export default function ContactsPanel() {
   const [reply, setReply] = useState('');
   const [saving, setSaving] = useState(false);
   const [replyError, setReplyError] = useState('');
+  const { refreshCounters } = useAdminCounters();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,6 +73,7 @@ export default function ContactsPanel() {
       await adminService.updateAdmin('contacts', replying._id, { reply: reply.trim() });
       toast.success('Đã gửi phản hồi cho khách hàng.');
       setReplying(null);
+      refreshCounters();
       await load();
     } catch (saveError) {
       setReplyError(getErrorMessage(saveError, 'Không thể gửi phản hồi.'));

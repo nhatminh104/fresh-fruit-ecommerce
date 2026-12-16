@@ -24,10 +24,13 @@ import {
 const router = Router();
 
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 40 });
+// Refresh chạy tự động khi access token hết hạn: bộ đếm riêng, rộng hơn, để nhiều người chung một IP (NAT, phòng lab)
+// không bị đăng xuất hàng loạt vì refresh ăn hết hạn mức đăng nhập (và ngược lại).
+const refreshLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 300 });
 
 router.post('/register', authLimiter, registerValidator, registerController);
 router.post('/login', authLimiter, loginValidator, loginController);
-router.post('/refresh', authLimiter, refreshValidator, refreshController);
+router.post('/refresh', refreshLimiter, refreshValidator, refreshController);
 router.post('/logout', logoutController);
 router.post('/forgot-password', authLimiter, forgotPasswordValidator, forgotPasswordController);
 router.post('/reset-password', authLimiter, resetPasswordValidator, resetPasswordController);

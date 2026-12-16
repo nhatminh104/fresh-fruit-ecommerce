@@ -51,7 +51,7 @@ export default function Dashboard() {
   const paymentCount = Object.fromEntries((data.ordersByPayment || []).map((p) => [p.method, p.count]));
 
   const kpis = [
-    { label: 'Doanh thu', value: formatCurrency(data.revenue), note: 'Đơn đã giao / đã thanh toán', icon: TrendingUp, tone: 'bg-brand-50 text-brand-600', to: '/admin/orders' },
+    { label: 'Doanh thu', value: formatCurrency(data.revenue), note: 'Đơn đã thanh toán, chưa hủy', icon: TrendingUp, tone: 'bg-brand-50 text-brand-600', to: '/admin/orders' },
     {
       label: 'Đơn hàng',
       value: data.orders,
@@ -107,7 +107,8 @@ export default function Dashboard() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-ink">{p.name}</p>
                       <p className="text-xs text-ink-muted">
-                        {p.price != null ? `${formatCurrency(p.price)}${p.unit ? ` / ${p.unit}` : ''}` : 'Đã ngừng bán'}
+                        {/* sellable=false: sản phẩm ngừng bán, danh mục bị ẩn hoặc đã xóa; không hiện giá như đang bán. */}
+                        {p.sellable !== false && p.price != null ? `${formatCurrency(p.price)}${p.unit ? ` / ${p.unit}` : ''}` : 'Đã ngừng bán'}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
@@ -122,7 +123,7 @@ export default function Dashboard() {
             )}
           </Card>
 
-          <Card title="Doanh thu 6 tháng" action={<span className="hidden text-xs text-ink-muted sm:inline">Đơn đã giao hoặc đã thanh toán · tháng này tính đến hôm nay</span>}>
+          <Card title="Doanh thu 6 tháng" action={<span className="hidden text-xs text-ink-muted sm:inline">Đơn đã thanh toán, chưa hủy · tháng này tính đến hôm nay</span>}>
             <AreaChart data={monthly} formatValue={formatCurrency} formatAxis={compactCurrency} label="Doanh thu 6 tháng gần nhất" detail={(d) => `${d.count} đơn`} height={280} />
           </Card>
         </div>

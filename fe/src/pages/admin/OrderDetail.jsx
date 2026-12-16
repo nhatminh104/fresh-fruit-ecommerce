@@ -13,6 +13,7 @@ import { getAdmin, updateAdmin } from '../../services/adminService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
+import { useAdminCounters } from '../../hooks/useAdminCounters';
 import { awaitingCustomer, nextOrderActions, PAYMENT_METHOD, PAYMENT_STATUS } from '../../constants/orderStatus';
 import { formatAddress } from '../../utils/address';
 import { awaitingPrepayment } from '../../constants/businessRules';
@@ -71,6 +72,7 @@ export default function OrderDetail() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [pendingStatus, setPendingStatus] = useState(null);
+  const { refreshCounters } = useAdminCounters();
 
   const load = useCallback(() =>
     getAdmin('orders', id)
@@ -92,7 +94,10 @@ export default function OrderDetail() {
       await load();
     } catch (actionError) {
       toast.error(getErrorMessage(actionError, 'Không thể cập nhật trạng thái.'));
+      // Lỗi 400/409 thường do đơn đã đổi ở nơi khác (vd. đơn mock tự hủy): tải lại để nút và trạng thái khớp thực tế.
+      await load();
     } finally {
+      refreshCounters();
       setBusy(false);
       setPendingStatus(null);
     }
@@ -139,7 +144,7 @@ export default function OrderDetail() {
             <PaymentStatusBadge status={order.paymentStatus} />
           </div>
           {awaitingPrepayment(order) && order.status === 'pending' && (
-            <p className="mt-2 text-xs text-ink-muted">Đơn Thanh toán mock chưa được khách trả tiền: chỉ xác nhận được sau khi khách trả tiền; đơn tự hủy sau {UNPAID_ORDER_TTL_MINUTES} phút nếu chưa thanh toán.</p>
+            <p className="mt-2 text-xs text-ink-muted">Đơn thanh toán online chưa được khách trả tiền: chỉ xác nhận được sau khi khách trả tiền; đơn tự hủy sau {UNPAID_ORDER_TTL_MINUTES} phút nếu chưa thanh toán.</p>
           )}
         </div>
         <OrderActions order={order} busy={busy} onPick={setPendingStatus} />
@@ -183,7 +188,7 @@ export default function OrderDetail() {
             </div>
             {order.discountAmount > 0 && (
               <div className="flex justify-between gap-3 text-brand-700">
-                <span>Giảm giá</span>
+                <span>Giảm giá voucher</span>
                 <span>-{formatCurrency(order.discountAmount)}</span>
               </div>
             )}

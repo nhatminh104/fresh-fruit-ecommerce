@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { env } from '../config/env';
-import { clearAuthTokens, getAccessToken, getRefreshToken, setAuthTokens } from '../utils/authStorage';
+import { clearAuthTokens, getAccessToken, getRefreshToken, isSessionRejected, setAuthTokens } from '../utils/authStorage';
 
 const api = axios.create({ baseURL: env.apiUrl, headers: { 'Content-Type': 'application/json' } });
 
@@ -51,8 +51,10 @@ api.interceptors.response.use(
       original.headers = { ...(original.headers || {}), Authorization: `Bearer ${session.accessToken}` };
       return api(original);
     } catch (refreshError) {
-      clearAuthTokens();
-      notifySessionExpired();
+      if (isSessionRejected(refreshError)) {
+        clearAuthTokens();
+        notifySessionExpired();
+      }
       return Promise.reject(refreshError);
     } finally {
       refreshRequest = null;

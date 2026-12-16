@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import Loading from '../components/common/Loading';
+import SessionUnavailable from '../components/common/SessionUnavailable';
 import { useAuth } from '../hooks/useAuth';
 import Login from '../pages/auth/Login';
 import AdminLogin from '../pages/auth/AdminLogin';
@@ -28,8 +29,10 @@ import PrivacyPolicy from '../pages/user/PrivacyPolicy';
 import Terms from '../pages/user/Terms';
 import AdminProducts from '../pages/admin/Products';
 import ProductForm from '../pages/admin/ProductForm';
+import AdminProductDetail from '../pages/admin/ProductDetail';
 import AdminCategories from '../pages/admin/Categories';
 import CategoryForm from '../pages/admin/CategoryForm';
+import AdminCategoryDetail from '../pages/admin/CategoryDetail';
 import AdminOrders from '../pages/admin/Orders';
 import AdminOrderDetail from '../pages/admin/OrderDetail';
 import Users from '../pages/admin/Users';
@@ -37,21 +40,25 @@ import UserDetail from '../pages/admin/UserDetail';
 import AdminReviews from '../pages/admin/Reviews';
 import AdminVouchers from '../pages/admin/Vouchers';
 import VoucherForm from '../pages/admin/VoucherForm';
+import AdminVoucherDetail from '../pages/admin/VoucherDetail';
 import Inventory from '../pages/admin/Inventory';
+import AdminAccount from '../pages/admin/Account';
 
 export function RequireCustomer({ children }) {
-  const { user, initializing } = useAuth();
+  const { user, initializing, sessionError } = useAuth();
   const location = useLocation();
   if (initializing) return <Loading />;
+  if (sessionError) return <SessionUnavailable className="max-w-xl py-16" />;
   if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
   if (user.role !== 'customer') return <Navigate to="/admin" replace />;
   return children;
 }
 
 export function RequireAdmin({ children }) {
-  const { user, initializing } = useAuth();
+  const { user, initializing, sessionError } = useAuth();
   const location = useLocation();
   if (initializing) return <Loading />;
+  if (sessionError) return <SessionUnavailable className="max-w-xl py-16" />;
   if (!user) return <Navigate to="/admin-login" replace state={{ from: location }} />;
   if (user.role !== 'admin') return <Navigate to="/unauthorized" replace />;
   return children;
@@ -96,9 +103,11 @@ export const adminAuthRoutes = [['/admin-login', AdminLogin]];
 export const adminRoutes = [
   ['products', AdminProducts],
   ['products/new', ProductForm],
+  ['products/:id', AdminProductDetail],
   ['products/:id/edit', ProductForm],
   ['categories', AdminCategories],
   ['categories/new', CategoryForm],
+  ['categories/:id', AdminCategoryDetail],
   ['categories/:id/edit', CategoryForm],
   ['orders', AdminOrders],
   ['orders/:id', AdminOrderDetail],
@@ -107,6 +116,8 @@ export const adminRoutes = [
   ['reviews', AdminReviews],
   ['vouchers', AdminVouchers],
   ['vouchers/new', VoucherForm],
+  ['vouchers/:id', AdminVoucherDetail],
   ['vouchers/:id/edit', VoucherForm],
   ['inventory', Inventory],
+  ['account', AdminAccount],
 ];

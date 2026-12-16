@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Boxes, LayoutDashboard, LogOut, Package, ShoppingCart, Star, Store, Tags, Ticket, Users, X } from 'lucide-react';
 import { Logo } from '../layout/Header';
 
@@ -28,8 +28,12 @@ const GROUPS = [
   },
 ];
 
+const badgeCls = (isActive) => `min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold ${isActive ? 'bg-white text-brand-700' : 'bg-sale text-white'}`;
+
 // Sidebar admin: desktop cố định bên trái; mobile là drawer trượt từ trái.
+// badges[to] = { count, to?, label? }: có `to` thì badge là link riêng (vd. mở thẳng tab Liên hệ).
 export default function AdminSidebar({ open = false, onClose, onLogout, badges = {} }) {
+  const { pathname } = useLocation();
   const item = ({ isActive }) =>
     `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold transition-colors ${
       isActive ? 'bg-brand-500 text-white shadow-subtle' : 'text-ink-muted hover:bg-brand-50 hover:text-brand-700'
@@ -56,23 +60,37 @@ export default function AdminSidebar({ open = false, onClose, onLogout, badges =
             <div key={group.label} className="mb-5">
               <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-widest text-ink-light">{group.label}</p>
               <ul className="space-y-1">
-                {group.items.map(([to, label, Icon]) => (
-                  <li key={to}>
-                    <NavLink to={to} end={to === '/admin'} onClick={onClose} className={item}>
-                      {({ isActive }) => (
-                        <>
-                          <Icon size={18} className="shrink-0" aria-hidden="true" />
-                          <span className="flex-1 truncate">{label}</span>
-                          {badges[to] > 0 && (
-                            <span className={`min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold ${isActive ? 'bg-white text-brand-700' : 'bg-sale text-white'}`}>
-                              {badges[to]}
-                            </span>
-                          )}
-                        </>
+                {group.items.map(([to, label, Icon]) => {
+                  const badge = badges[to] || {};
+                  const count = badge.count > 0 ? badge.count : 0;
+                  // Badge có link riêng nằm ngoài NavLink (không lồng <a> trong <a>), nên tự suy trạng thái active như NavLink.
+                  const active = to === '/admin' ? pathname === to : pathname === to || pathname.startsWith(`${to}/`);
+                  return (
+                    <li key={to} className="relative">
+                      <NavLink to={to} end={to === '/admin'} onClick={onClose} className={item}>
+                        {({ isActive }) => (
+                          <>
+                            <Icon size={18} className="shrink-0" aria-hidden="true" />
+                            <span className="flex-1 truncate">{label}</span>
+                            {count > 0 && !badge.to && <span className={badgeCls(isActive)}>{count}</span>}
+                            {count > 0 && badge.to && <span className="invisible min-w-5 px-1.5 text-[11px]" aria-hidden="true">{count}</span>}
+                          </>
+                        )}
+                      </NavLink>
+                      {count > 0 && badge.to && (
+                        <Link
+                          to={badge.to}
+                          onClick={onClose}
+                          className={`absolute right-3 top-1/2 -translate-y-1/2 hover:opacity-80 ${badgeCls(active)}`}
+                          aria-label={`${badge.label || label}: ${count}`}
+                          title={badge.label}
+                        >
+                          {count}
+                        </Link>
                       )}
-                    </NavLink>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}

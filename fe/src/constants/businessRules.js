@@ -27,6 +27,9 @@ export const PREPAID_METHODS = ['mock'];
 
 export const UNPAID_ORDER_TTL_MINUTES = 30;
 
+// Đơn đang giao mà Khách hàng không phản hồi sau số ngày này thì tự Đã nhận hàng (GLOSSARY: Đã nhận hàng).
+export const AUTO_RECEIVE_DAYS = 7;
+
 export const SHIPPING_FEE = 30000;
 export const FREE_SHIPPING_THRESHOLD = 500000;
 export const shippingFeeFor = (subtotal) => (subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE);

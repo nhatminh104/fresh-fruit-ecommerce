@@ -35,6 +35,9 @@ export const PREPAID_METHODS = ['mock'];
 // Đơn Thanh toán mock chưa trả tiền quá thời gian này thì tự hủy (hoàn Tồn kho, trả lượt Voucher).
 export const UNPAID_ORDER_TTL_MINUTES = 30;
 
+// Đơn đang giao mà Khách hàng không phản hồi sau số ngày này thì tự Đã nhận hàng (GLOSSARY: Đã nhận hàng).
+export const AUTO_RECEIVE_DAYS = 7;
+
 // Phí giao hàng: đơn có tạm tính từ ngưỡng này trở lên được miễn phí giao hàng.
 export const SHIPPING_FEE = 30000;
 export const FREE_SHIPPING_THRESHOLD = 500000;

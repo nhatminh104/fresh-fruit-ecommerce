@@ -16,6 +16,7 @@ export default function Users() {
       description="Khóa, mở khóa hoặc xóa tài khoản khách hàng vi phạm"
       noun="tài khoản"
       resource="users"
+      viewPath={(item) => `/admin/users/${item._id}`}
       searchFields={['fullName', 'email', 'phone']}
       filters={[
         { key: 'role', label: 'Vai trò', options: [{ value: 'customer', label: 'Khách hàng' }, { value: 'admin', label: 'Admin' }] },

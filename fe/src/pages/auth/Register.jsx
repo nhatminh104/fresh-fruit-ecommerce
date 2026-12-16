@@ -47,6 +47,7 @@ export default function Register() {
         email: form.email.trim(),
         phone: form.phone.trim(),
         password: form.password,
+        confirmPassword: form.confirmPassword,
       });
       navigate('/', { replace: true });
     } catch (submitError) {

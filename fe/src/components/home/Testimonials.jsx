@@ -3,7 +3,7 @@ import { Quote } from 'lucide-react';
 import ScrollRow from '../common/ScrollRow';
 import RatingStars from '../product/RatingStars';
 
-// Cảm nhận khách hàng: lấy từ đánh giá đã duyệt, không viết thêm lời khen giả.
+// Cảm nhận khách hàng: lấy từ đánh giá đang hiển thị, không viết thêm lời khen giả.
 export default function Testimonials({ reviews }) {
   return (
     <ScrollRow

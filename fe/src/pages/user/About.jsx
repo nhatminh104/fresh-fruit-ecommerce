@@ -21,7 +21,7 @@ const values = [
   {
     icon: ShieldCheck,
     title: 'Minh bạch rõ ràng',
-    text: 'Giá cả, phí vận chuyển và giảm giá đều được tính và hiển thị chính xác từ hệ thống trước khi đặt hàng.'
+    text: 'Giá cả, phí vận chuyển và giảm giá voucher đều được tính và hiển thị chính xác từ hệ thống trước khi đặt hàng.'
   }
 ];
 
@@ -81,7 +81,7 @@ export default function About() {
         <div className="flex-1">
           <h2 className="font-display text-lg font-bold text-ink">Trải nghiệm mua sắm minh bạch</h2>
           <p className={`mt-1 ${p}`}>
-            Mọi giá bán, phí ship và mã giảm giá đều do hệ thống tính toán — bạn luôn biết chính xác mình
+            Mọi giá bán, phí ship và giảm giá voucher đều do hệ thống tính toán — bạn luôn biết chính xác mình
             sẽ thanh toán bao nhiêu trước khi xác nhận đơn.
           </p>
         </div>
@@ -90,8 +90,6 @@ export default function About() {
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </div>
-
-      <p className="mt-6 text-xs text-ink-light">* Nội dung giới thiệu mang tính minh họa cho website demo Fresh Fruit.</p>
     </InfoLayout>
   );
 }

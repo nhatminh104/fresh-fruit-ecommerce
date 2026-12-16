@@ -7,7 +7,7 @@ import { hashPassword, verifyPassword } from '../../utils/password.js';
 import { signToken, verifyToken } from '../../utils/token.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { inTransaction } from '../../utils/transaction.js';
-import { assertActiveAccount } from '../users/user.status.js';
+import { ACTIVE, assertActiveAccount } from '../users/user.status.js';
 
 const ACCESS_TOKEN_TTL = Number(process.env.ACCESS_TOKEN_TTL_SECONDS) || 15 * 60;
 const REFRESH_TOKEN_TTL = Number(process.env.REFRESH_TOKEN_TTL_SECONDS) || 7 * 24 * 60 * 60;
@@ -175,7 +175,8 @@ export async function resetPassword(payload = {}) {
   await inTransaction(async (session) => {
     // Tiêu thụ token bằng một lệnh có điều kiện trên chính token: hai request cùng token gửi song song chỉ một cái khớp.
     const user = await User.findOneAndUpdate(
-      { passwordResetTokenHash: hashToken(token), passwordResetExpiresAt: { $gt: new Date() } },
+      // Chỉ tài khoản đang hoạt động: link gửi trước khi bị khóa/xóa không ghi được mật khẩu mới.
+      { passwordResetTokenHash: hashToken(token), passwordResetExpiresAt: { $gt: new Date() }, status: ACTIVE },
       { $set: { password: passwordHash }, $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } },
       { session }
     ).select('_id');
