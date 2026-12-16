@@ -201,7 +201,7 @@ export const openapiSpec = {
     '/admin/products/{id}': {
       get: op('Admin', 'Chi tiết sản phẩm', { secured: true, params: [idParam()], codes: [400, 404] }),
       patch: op('Admin', 'Sửa sản phẩm (không nhận stock, lowStockAt; gửi null/"" để xóa field tùy chọn)', { secured: true, params: [idParam()], codes: [400, 404], body: json(productBody) }),
-      delete: op('Admin', 'Ngừng bán sản phẩm (isActive=false)', { secured: true, params: [idParam()], codes: [404] })
+      delete: op('Admin', 'Xóa hẳn sản phẩm (gỡ khỏi giỏ hàng, wishlist; 409 nếu đã có đơn hàng hoặc đánh giá, khi đó ẩn bằng PATCH isActive=false)', { secured: true, params: [idParam()], codes: [400, 404, 409] })
     },
     '/admin/categories': {
       get: op('Admin', 'Danh sách danh mục', { secured: true }),
@@ -210,7 +210,7 @@ export const openapiSpec = {
     '/admin/categories/{id}': {
       get: op('Admin', 'Chi tiết danh mục', { secured: true, params: [idParam()], codes: [404] }),
       patch: op('Admin', 'Sửa danh mục', { secured: true, params: [idParam()], codes: [400, 404], body: json(categoryBody) }),
-      delete: op('Admin', 'Xóa / ẩn danh mục', { secured: true, params: [idParam()], codes: [404] })
+      delete: op('Admin', 'Xóa hẳn danh mục (409 nếu còn sản phẩm)', { secured: true, params: [idParam()], codes: [400, 404, 409] })
     },
     '/admin/orders': { get: op('Admin', 'Tất cả đơn hàng', { secured: true }) },
     '/admin/orders/{id}': {
@@ -246,7 +246,7 @@ export const openapiSpec = {
     '/admin/vouchers/{id}': {
       get: op('Admin', 'Chi tiết voucher', { secured: true, params: [idParam()], codes: [404] }),
       patch: op('Admin', 'Sửa voucher', { secured: true, params: [idParam()], codes: [400, 404], body: json(voucherBody) }),
-      delete: op('Admin', 'Xóa voucher', { secured: true, params: [idParam()], codes: [404] })
+      delete: op('Admin', 'Xóa hẳn voucher (409 nếu đã dùng trong đơn hàng, khi đó tắt bằng PATCH isActive=false)', { secured: true, params: [idParam()], codes: [400, 404, 409] })
     },
     '/admin/uploads': {
       post: op('Admin', 'Tải ảnh sản phẩm/danh mục lên', {

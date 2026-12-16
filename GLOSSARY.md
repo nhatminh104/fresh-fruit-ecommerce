@@ -28,10 +28,10 @@ _Avoid_: khách lạ, anonymous
 ## Catalog & tồn kho
 
 **Sản phẩm** (Product):
-Một mặt hàng trái cây được bán theo một **đơn vị tính** (kg, hộp, trái…), thuộc một **Danh mục**.
+Một mặt hàng trái cây được bán theo một **đơn vị tính** (kg, hộp, trái…), thuộc một **Danh mục**. **Admin** ẩn để ngừng bán; chỉ xóa hẳn được khi chưa có **Đơn hàng** và **Đánh giá** nào (xóa thì gỡ khỏi **Giỏ hàng**, **Wishlist**).
 
 **Danh mục** (Category):
-Nhóm phân loại **Sản phẩm**. Ẩn danh mục là ngừng bán mọi **Sản phẩm** trong đó; không gán được sản phẩm vào danh mục đã ẩn.
+Nhóm phân loại **Sản phẩm**. Ẩn danh mục là ngừng bán mọi **Sản phẩm** trong đó; không gán được sản phẩm vào danh mục đã ẩn. Chỉ xóa hẳn được danh mục không còn **Sản phẩm** nào.
 
 **Tồn kho** (Stock):
 Số lượng còn bán được của một **Sản phẩm**; chỉ có một nguồn duy nhất, gắn với chính **Sản phẩm**. Giảm khi **Đơn hàng** được tạo, tăng lại khi **Hủy đơn**.
@@ -66,7 +66,7 @@ Các địa chỉ đã lưu của một **Khách hàng**, có một địa chỉ
 Bản chụp một địa chỉ trong **Sổ địa chỉ** tại thời điểm **Checkout**; không đổi theo sổ sau đó.
 
 **Voucher**:
-Mã giảm giá theo phần trăm hoặc số tiền cố định, có thời hạn, giá trị đơn tối thiểu (voucher cố định: không nhỏ hơn mức giảm), tổng lượt dùng giới hạn chung và tùy chọn số lần mỗi **Khách hàng** được dùng (đếm theo đơn chưa hủy; bỏ trống là không giới hạn theo khách). Voucher công khai hiện ở trang Voucher nhưng chỉ người đã đăng nhập mới thấy mã; voucher riêng không hiện công khai.
+Mã giảm giá theo phần trăm hoặc số tiền cố định, có thời hạn, giá trị đơn tối thiểu (voucher cố định: không nhỏ hơn mức giảm), tổng lượt dùng giới hạn chung và tùy chọn số lần mỗi **Khách hàng** được dùng (đếm theo đơn chưa hủy; bỏ trống là không giới hạn theo khách). Voucher công khai hiện ở trang Voucher nhưng chỉ người đã đăng nhập mới thấy mã; voucher riêng không hiện công khai. **Admin** tắt để ngừng áp dụng; chỉ xóa hẳn được voucher chưa gắn với **Đơn hàng** nào.
 _Avoid_: coupon, mã khuyến mãi
 
 **Giảm giá voucher** (Voucher discount):

@@ -1,8 +1,12 @@
 // Sản phẩm và danh mục.
 import Category from '../categories/category.model.js';
 import Product from '../products/product.model.js';
+import Order from '../orders/order.model.js';
+import Review from '../reviews/review.model.js';
+import Cart from '../carts/cart.model.js';
+import Wishlist from '../wishlists/wishlist.model.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { assertObjectId, deactivate, findOr404, isEmpty, pickFilledFields, buildFieldUpdate } from './admin.helpers.js';
+import { assertObjectId, deleteUnused, findOr404, isEmpty, pickFilledFields, buildFieldUpdate } from './admin.helpers.js';
 
 export const listProducts = () => Product.find().populate('category', 'name slug').sort({ createdAt: -1 }).lean();
 export const getProduct = (productId) => findOr404(Product, productId, 'sản phẩm');
@@ -43,7 +47,17 @@ export async function updateProduct(productId, payload) {
   if (!product) throw new ApiError(404, 'Không tìm thấy sản phẩm');
   return product;
 }
-export const archiveProduct = (productId) => deactivate(Product, productId, 'sản phẩm');
+// Sản phẩm đã có Đơn hàng hoặc Đánh giá thì chỉ ẩn được (GLOSSARY: Sản phẩm). Xóa thì gỡ khỏi Giỏ hàng và Wishlist của khách.
+export const deleteProduct = (productId) => deleteUnused(Product, productId, 'sản phẩm', {
+  references: [
+    [Order, { 'items.product': productId }, 'Sản phẩm đã có trong đơn hàng nên không xóa được, hãy ẩn sản phẩm'],
+    [Review, { product: productId }, 'Sản phẩm đã có đánh giá nên không xóa được, hãy ẩn sản phẩm']
+  ],
+  cleanup: async (id, session) => {
+    await Cart.updateMany({ 'items.product': id }, { $pull: { items: { product: id } } }, { session });
+    await Wishlist.updateMany({ products: id }, { $pull: { products: id } }, { session });
+  }
+});
 
 export const listCategories = () => Category.find().sort({ name: 1 }).lean();
 export const getCategory = (categoryId) => findOr404(Category, categoryId, 'danh mục');
@@ -53,4 +67,7 @@ export async function updateCategory(categoryId, payload) {
   if (!category) throw new ApiError(404, 'Không tìm thấy danh mục');
   return category;
 }
-export const archiveCategory = (categoryId) => deactivate(Category, categoryId, 'danh mục');
+// Danh mục còn Sản phẩm (kể cả đã ẩn) thì không xóa được: sản phẩm luôn phải thuộc một danh mục.
+export const deleteCategory = (categoryId) => deleteUnused(Category, categoryId, 'danh mục', {
+  references: [[Product, { category: categoryId }, 'Danh mục còn sản phẩm nên không xóa được, hãy chuyển sản phẩm sang danh mục khác hoặc ẩn danh mục']]
+});

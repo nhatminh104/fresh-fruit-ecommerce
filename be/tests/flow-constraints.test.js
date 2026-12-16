@@ -211,7 +211,7 @@ test('V5e voucher cũ chưa đạt luật mới vẫn sửa qua form (gửi lạ
   assert.equal(bad.status, 400);
   assert.match(bad.body.message, /đơn tối thiểu/);
   assert.equal((await Voucher.findById(legacy._id).lean()).discountValue, 20000, 'yêu cầu bị từ chối không ghi gì');
-  assert.equal((await api.request('DELETE', `/admin/vouchers/${legacy._id}`, { token: admin.token })).status, 200);
+  assert.equal((await api.request('PATCH', `/admin/vouchers/${legacy._id}`, { token: admin.token, body: { isActive: false } })).status, 200);
   assert.equal((await Voucher.findById(legacy._id).lean()).isActive, false);
 });
 
@@ -477,7 +477,7 @@ test('O6c checkout gộp các dòng trùng sản phẩm (giỏ cũ) và áp gi�
 test('C1a ẩn danh mục: sản phẩm biến khỏi danh sách và trang chi tiết, không đặt được', async () => {
   const { category, product } = await fx.catalog();
   const admin = await asAdmin();
-  assert.equal((await api.request('DELETE', `/admin/categories/${category._id}`, { token: admin.token })).status, 200);
+  assert.equal((await api.request('PATCH', `/admin/categories/${category._id}`, { token: admin.token, body: { isActive: false } })).status, 200);
   const list = await api.request('GET', '/products');
   assert.equal(list.status, 200);
   assert.ok(!JSON.stringify(list.body).includes(String(product._id)));

@@ -1,16 +1,8 @@
 import AdminDataPage from '../../components/admin/AdminDataPage';
+import { deleteAction } from '../../components/admin/deleteActions';
 import { Badge } from '../../components/admin/AdminUI';
 import { formatCurrency } from '../../utils/formatCurrency';
-
-// Trạng thái hiển thị suy ra từ cờ bật/tắt, ngày và lượt dùng.
-function voucherState(item) {
-  const now = Date.now();
-  if (item.isActive === false) return { tone: 'neutral', label: 'Đã tắt' };
-  if (item.endDate && new Date(item.endDate).getTime() < now) return { tone: 'danger', label: 'Hết hạn' };
-  if (item.startDate && new Date(item.startDate).getTime() > now) return { tone: 'info', label: 'Chưa bắt đầu' };
-  if (item.usageLimit && item.usedCount >= item.usageLimit) return { tone: 'warning', label: 'Hết lượt' };
-  return { tone: 'brand', label: 'Đang áp dụng' };
-}
+import { voucherState } from '../../utils/voucherState';
 
 export default function Vouchers() {
   return (
@@ -20,6 +12,7 @@ export default function Vouchers() {
       noun="voucher"
       resource="vouchers"
       createPath="/admin/vouchers/new"
+      viewPath={(item) => `/admin/vouchers/${item._id}`}
       editPath={(item) => `/admin/vouchers/${item._id}/edit`}
       searchFields={['code', 'description']}
       filters={[
@@ -81,6 +74,7 @@ export default function Vouchers() {
           hidden: (item) => item.isActive !== false,
           run: (item, service) => service.updateAdmin('vouchers', item._id, { isActive: true }),
         },
+        deleteAction('vouchers'),
       ]}
     />
   );
