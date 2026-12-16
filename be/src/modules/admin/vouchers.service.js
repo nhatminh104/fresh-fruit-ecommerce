@@ -1,6 +1,7 @@
 import Voucher from '../vouchers/voucher.model.js';
+import Order from '../orders/order.model.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { assertObjectId, deactivate, findOr404, isEmpty, pickFilledFields, buildFieldUpdate } from './admin.helpers.js';
+import { assertObjectId, deleteUnused, findOr404, isEmpty, pickFilledFields, buildFieldUpdate } from './admin.helpers.js';
 
 const WRITABLE = ['code', 'description', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscount', 'startDate', 'endDate', 'usageLimit', 'perUserLimit', 'isPublic', 'isActive'];
 
@@ -48,4 +49,7 @@ export async function updateVoucher(voucherId, payload) {
   if (!voucher) throw new ApiError(404, 'Không tìm thấy voucher');
   return voucher;
 }
-export const archiveVoucher = (voucherId) => deactivate(Voucher, voucherId, 'voucher');
+// Voucher đã gắn với Đơn hàng (kể cả đơn đã hủy) thì chỉ tắt được, để còn đối soát Giảm giá voucher.
+export const deleteVoucher = (voucherId) => deleteUnused(Voucher, voucherId, 'voucher', {
+  references: [[Order, { voucher: voucherId }, 'Voucher đã được dùng trong đơn hàng nên không xóa được, hãy tắt voucher']]
+});

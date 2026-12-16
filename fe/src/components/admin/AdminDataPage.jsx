@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Pencil, Plus, RefreshCw } from 'lucide-react';
+import { Eye, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { AdminPage, EmptyRow, ListPagination, PageIntro, Panel, SearchBox } from './AdminUI';
 import { useListQuery } from '../../hooks/useListQuery';
 import { getNested } from '../../utils/listQuery';
@@ -13,6 +13,9 @@ import * as adminService from '../../services/adminService';
 import { useAdminCounters } from '../../hooks/useAdminCounters';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { formatCurrency } from '../../utils/formatCurrency';
+
+const rowLinkCls =
+  'inline-flex items-center gap-1 rounded-md border border-surface-border px-2.5 py-1.5 text-xs font-bold text-ink transition-colors hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700';
 
 const display = (value, column) => {
   if (value === null || value === undefined || value === '') return '-';
@@ -33,6 +36,7 @@ export default function AdminDataPage({
   resource,
   columns,
   actions = [],
+  viewPath = null,
   editPath = null,
   createPath = null,
   searchFields = [],
@@ -188,12 +192,14 @@ export default function AdminDataPage({
                         </td>
                       ))}
                       <td className={table.td}>
-                        <div className="flex flex-wrap justify-end gap-2">
+                        <div className="flex justify-end gap-2 whitespace-nowrap">
+                          {viewPath && (
+                            <Link className={rowLinkCls} to={viewPath(item)}>
+                              <Eye size={12} aria-hidden="true" /> Xem
+                            </Link>
+                          )}
                           {editPath && (
-                            <Link
-                              className="inline-flex items-center gap-1 rounded-md border border-surface-border px-2.5 py-1.5 text-xs font-bold text-ink transition-colors hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
-                              to={editPath(item)}
-                            >
+                            <Link className={rowLinkCls} to={editPath(item)}>
                               <Pencil size={12} aria-hidden="true" /> Sửa
                             </Link>
                           )}

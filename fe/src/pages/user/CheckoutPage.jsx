@@ -8,7 +8,7 @@ import ErrorMessage from '../../components/common/ErrorMessage';
 import Loading from '../../components/common/Loading';
 import EmptyState from '../../components/common/EmptyState';
 import { useCart } from '../../hooks/useCart';
-import { createAddress, getAddresses } from '../../services/addressService';
+import { createAddress, getAddresses, updateAddress } from '../../services/addressService';
 import { createOrder } from '../../services/orderService';
 import { createPayment } from '../../services/paymentService';
 import { getVouchers, quoteVoucher } from '../../services/voucherService';
@@ -82,7 +82,9 @@ export default function CheckoutPage() {
   const [addresses, setAddresses] = useState([]);
   const [selected, setSelected] = useState('');
   const [form, setForm] = useState(blankAddress);
-  const [newAddress, setNewAddress] = useState(false);
+  // Form địa chỉ đang mở: thêm mới (editingAddress = null) hoặc sửa một địa chỉ trong sổ.
+  const [addressFormOpen, setAddressFormOpen] = useState(false);
+  const [editingAddress, setEditingAddress] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('cod');
   const [note, setNote] = useState('');
   const [voucherCode, setVoucherCode] = useState('');
@@ -144,8 +146,21 @@ export default function CheckoutPage() {
 
   const totals = useMemo(() => checkoutTotals(subtotal, quote), [subtotal, quote]);
 
-  // Địa chỉ mới được lưu vào sổ địa chỉ đúng một lần rồi được chọn; đặt hàng lại không tạo địa chỉ trùng.
-  async function saveNewAddress() {
+  const openAddressForm = (address = null) => {
+    setEditingAddress(address);
+    setForm(address ? Object.fromEntries(REQUIRED_ADDRESS_FIELDS.map((field) => [field, address[field] || ''])) : blankAddress);
+    setAddressError('');
+    setAddressFormOpen(true);
+  };
+  const closeAddressForm = () => {
+    setEditingAddress(null);
+    setForm(blankAddress);
+    setAddressError('');
+    setAddressFormOpen(false);
+  };
+
+  // Địa chỉ được lưu vào sổ địa chỉ (thêm mới hoặc sửa) rồi được chọn; đặt hàng lại không tạo địa chỉ trùng.
+  async function saveAddress() {
     setAddressError('');
     if (REQUIRED_ADDRESS_FIELDS.some((field) => !String(form[field] || '').trim())) {
       setAddressError('Vui lòng nhập đầy đủ thông tin địa chỉ.');
@@ -153,12 +168,15 @@ export default function CheckoutPage() {
     }
     setSavingAddress(true);
     try {
-      const { data } = await createAddress({ ...form, isDefault: addresses.length === 0 });
+      const { data } = editingAddress
+        ? await updateAddress(editingAddress._id, form)
+        : await createAddress({ ...form, isDefault: addresses.length === 0 });
       const saved = data.data;
-      setAddresses((current) => [...current, saved]);
+      setAddresses((current) =>
+        editingAddress ? current.map((address) => (address._id === saved._id ? saved : address)) : [...current, saved]
+      );
       setSelected(saved._id);
-      setForm(blankAddress);
-      setNewAddress(false);
+      closeAddressForm();
     } catch (err) {
       setAddressError(getErrorMessage(err, 'Không thể lưu địa chỉ.'));
     } finally {
@@ -251,22 +269,23 @@ export default function CheckoutPage() {
                 <button
                   type="button"
                   className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700"
-                  onClick={() => setNewAddress((value) => !value)}
+                  onClick={() => (addressFormOpen ? closeAddressForm() : openAddressForm())}
                 >
-                  {!newAddress && <Plus size={14} aria-hidden="true" />}
-                  {newAddress ? 'Chọn địa chỉ có sẵn' : 'Thêm địa chỉ mới'}
+                  {!addressFormOpen && <Plus size={14} aria-hidden="true" />}
+                  {addressFormOpen ? 'Chọn địa chỉ có sẵn' : 'Thêm địa chỉ mới'}
                 </button>
               </div>
-              {newAddress ? (
+              {addressFormOpen ? (
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <AddressFormFields
                     idPrefix="checkout-address"
                     value={form}
+                    previous={editingAddress ? [editingAddress.ward, editingAddress.district, editingAddress.province].filter(Boolean).join(', ') : ''}
                     onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
                   />
                   {addressError && <p className="text-sm font-semibold text-red-600 sm:col-span-2">{addressError}</p>}
                   <div className="sm:col-span-2">
-                    <Button type="button" onClick={saveNewAddress} disabled={savingAddress}>
+                    <Button type="button" onClick={saveAddress} disabled={savingAddress}>
                       {savingAddress ? 'Đang lưu...' : 'Lưu và dùng địa chỉ này'}
                     </Button>
                   </div>
@@ -282,7 +301,7 @@ export default function CheckoutPage() {
                         checked={selected === address._id}
                         onChange={() => setSelected(address._id)}
                       />
-                      <span className="min-w-0 text-sm">
+                      <span className="min-w-0 flex-1 text-sm">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <strong className="text-ink">{address.recipientName}</strong>
                           <span className="text-ink-muted">· {address.phone}</span>
@@ -296,6 +315,14 @@ export default function CheckoutPage() {
                           {formatAddress(address)}
                         </span>
                       </span>
+                      <button
+                        type="button"
+                        className="shrink-0 self-start text-sm font-semibold text-brand-600 hover:text-brand-700"
+                        aria-label={`Sửa địa chỉ của ${address.recipientName}`}
+                        onClick={() => openAddressForm(address)}
+                      >
+                        Sửa
+                      </button>
                     </label>
                   ))}
                 </div>
@@ -485,7 +512,7 @@ export default function CheckoutPage() {
               <span className="font-display text-2xl font-bold text-brand-600">{formatCurrency(totals.total)}</span>
             </div>
             <p className="mt-1 text-[11px] text-ink-muted">Tổng tiền cuối cùng do hệ thống xác nhận khi tạo đơn.</p>
-            <Button className="mt-5 w-full" size="lg" type="submit" disabled={saving || newAddress || !selected || Boolean(cartBlocker)}>
+            <Button className="mt-5 w-full" size="lg" type="submit" disabled={saving || addressFormOpen || !selected || Boolean(cartBlocker)}>
               {saving ? 'Đang tạo đơn...' : 'Đặt hàng'}
             </Button>
             {cartBlocker && (
@@ -493,7 +520,7 @@ export default function CheckoutPage() {
                 {cartBlocker} <Link to="/cart" className="underline">Sửa giỏ hàng</Link>
               </p>
             )}
-            {(newAddress || !selected) && (
+            {(addressFormOpen || !selected) && (
               <p className="mt-2 text-xs text-ink-muted">Lưu hoặc chọn một địa chỉ giao hàng để đặt hàng.</p>
             )}
             <Link to="/cart" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700">

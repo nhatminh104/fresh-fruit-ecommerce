@@ -5,7 +5,7 @@ import { FREE_SHIPPING_MIN } from '../../constants/shipping';
 const ITEMS = [
   { icon: Truck, title: 'Miễn phí giao hàng', text: `Đơn từ ${FREE_SHIPPING_MIN}` },
   { icon: Headphones, title: 'Hotline 1900 2025', text: '8:00 – 21:00 mỗi ngày' },
-  { icon: Wallet, title: 'COD & thanh toán mock', text: 'Trả khi nhận hàng' },
+  { icon: Wallet, title: 'COD & thanh toán online', text: 'Trả khi nhận hàng' },
   { icon: RotateCcw, title: 'Đổi trả 24h', text: 'Nếu hư hỏng, sai đơn' },
 ];
 

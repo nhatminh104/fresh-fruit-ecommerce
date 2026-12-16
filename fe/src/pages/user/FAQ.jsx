@@ -9,8 +9,8 @@ const groups = [
   {
     title: 'Đặt hàng & thanh toán',
     items: [
-      { q: 'Làm sao để đặt hàng trên Fresh?', a: 'Chọn sản phẩm yêu thích, thêm vào giỏ hàng, kiểm tra lại sản phẩm và địa chỉ giao hàng, sau đó xác nhận đơn. Bạn có thể thanh toán online (mô phỏng) hoặc chọn thanh toán khi nhận hàng (COD).' },
-      { q: 'Các phương thức thanh toán gồm những gì?', a: 'Hiện Fresh hỗ trợ COD (thanh toán khi nhận hàng) và thanh toán online mô phỏng phục vụ demo. Thanh toán online chưa kết nối cổng thanh toán thật.' },
+      { q: 'Làm sao để đặt hàng trên Fresh?', a: 'Chọn sản phẩm yêu thích, thêm vào giỏ hàng, kiểm tra lại sản phẩm và địa chỉ giao hàng, sau đó xác nhận đơn. Bạn có thể thanh toán online hoặc chọn thanh toán khi nhận hàng (COD).' },
+      { q: 'Các phương thức thanh toán gồm những gì?', a: 'Hiện Fresh hỗ trợ COD (thanh toán khi nhận hàng) và thanh toán online.' },
       { q: 'Làm sao để dùng mã giảm giá?', a: 'Nhập mã voucher ở bước thanh toán. Mã hợp lệ sẽ được hệ thống kiểm tra điều kiện đơn tối thiểu và áp dụng giảm giá ngay trên tổng tiền.' },
       { q: 'Tôi có thể hủy đơn hàng không?', a: 'Đơn chưa thanh toán ở trạng thái chờ xác nhận hoặc đã xác nhận có thể hủy trong trang chi tiết đơn hàng. Đơn đã thanh toán online, vui lòng liên hệ cửa hàng để được hủy và hoàn tiền. Sau khi hủy, tồn kho và lượt dùng voucher được hoàn lại tự động.' }
     ]

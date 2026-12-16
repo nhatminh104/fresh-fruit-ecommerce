@@ -144,7 +144,7 @@ export default function OrderDetail() {
             <PaymentStatusBadge status={order.paymentStatus} />
           </div>
           {awaitingPrepayment(order) && order.status === 'pending' && (
-            <p className="mt-2 text-xs text-ink-muted">Đơn Thanh toán mock chưa được khách trả tiền: chỉ xác nhận được sau khi khách trả tiền; đơn tự hủy sau {UNPAID_ORDER_TTL_MINUTES} phút nếu chưa thanh toán.</p>
+            <p className="mt-2 text-xs text-ink-muted">Đơn thanh toán online chưa được khách trả tiền: chỉ xác nhận được sau khi khách trả tiền; đơn tự hủy sau {UNPAID_ORDER_TTL_MINUTES} phút nếu chưa thanh toán.</p>
           )}
         </div>
         <OrderActions order={order} busy={busy} onPick={setPendingStatus} />

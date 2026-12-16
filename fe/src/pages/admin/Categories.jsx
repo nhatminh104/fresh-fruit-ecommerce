@@ -1,4 +1,5 @@
 import AdminDataPage from '../../components/admin/AdminDataPage';
+import { deleteAction } from '../../components/admin/deleteActions';
 import { Badge } from '../../components/admin/AdminUI';
 import ProductImage from '../../components/common/ProductImage';
 
@@ -10,6 +11,7 @@ export default function Categories() {
       noun="danh mục"
       resource="categories"
       createPath="/admin/categories/new"
+      viewPath={(item) => `/admin/categories/${item._id}`}
       editPath={(item) => `/admin/categories/${item._id}/edit`}
       searchFields={['name', 'slug']}
       filters={[{ key: 'isActive', label: 'Trạng thái', options: [{ value: 'true', label: 'Đang hiển thị' }, { value: 'false', label: 'Đã ẩn' }] }]}
@@ -45,6 +47,7 @@ export default function Categories() {
           hidden: (item) => item.isActive !== false,
           run: (item, service) => service.updateAdmin('categories', item._id, { isActive: true }),
         },
+        deleteAction('categories'),
       ]}
     />
   );

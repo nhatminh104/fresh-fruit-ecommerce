@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import AdminDataPage from '../../components/admin/AdminDataPage';
+import { deleteAction } from '../../components/admin/deleteActions';
 import { Badge } from '../../components/admin/AdminUI';
 import ProductImage from '../../components/common/ProductImage';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -13,6 +14,7 @@ export default function Products() {
       noun="sản phẩm"
       resource="products"
       createPath="/admin/products/new"
+      viewPath={(item) => `/admin/products/${item._id}`}
       editPath={(item) => `/admin/products/${item._id}/edit`}
       searchFields={['name', 'slug']}
       filters={[{ key: 'isActive', label: 'Trạng thái', options: [{ value: 'true', label: 'Đang bán' }, { value: 'false', label: 'Đã ẩn' }] }]}
@@ -81,6 +83,7 @@ export default function Products() {
           hidden: (item) => item.isActive !== false,
           run: (item, service) => service.updateAdmin('products', item._id, { isActive: true }),
         },
+        deleteAction('products'),
       ]}
     />
   );

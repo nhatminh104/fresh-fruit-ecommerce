@@ -8,12 +8,12 @@ export const products = asyncHandler(async (req, res) => send(res, await service
 export const productDetail = asyncHandler(async (req, res) => send(res, await service.getProduct(req.params.id)));
 export const createProduct = asyncHandler(async (req, res) => res.status(201).json({ success: true, data: await service.createProduct(req.body) }));
 export const updateProduct = asyncHandler(async (req, res) => send(res, await service.updateProduct(req.params.id, req.body)));
-export const deleteProduct = asyncHandler(async (req, res) => send(res, await service.archiveProduct(req.params.id)));
+export const deleteProduct = asyncHandler(async (req, res) => send(res, await service.deleteProduct(req.params.id)));
 export const categories = asyncHandler(async (req, res) => send(res, await service.listCategories()));
 export const categoryDetail = asyncHandler(async (req, res) => send(res, await service.getCategory(req.params.id)));
 export const createCategory = asyncHandler(async (req, res) => res.status(201).json({ success: true, data: await service.createCategory(req.body) }));
 export const updateCategory = asyncHandler(async (req, res) => send(res, await service.updateCategory(req.params.id, req.body)));
-export const deleteCategory = asyncHandler(async (req, res) => send(res, await service.archiveCategory(req.params.id)));
+export const deleteCategory = asyncHandler(async (req, res) => send(res, await service.deleteCategory(req.params.id)));
 export const orders = asyncHandler(async (req, res) => send(res, await service.listOrders()));
 export const orderDetail = asyncHandler(async (req, res) => send(res, await service.getOrder(req.params.id)));
 export const updateOrder = asyncHandler(async (req, res) => send(res, await service.updateOrder(req.params.id, req.body.status)));
@@ -31,6 +31,6 @@ export const vouchers = asyncHandler(async (req, res) => send(res, await service
 export const voucherDetail = asyncHandler(async (req, res) => send(res, await service.getVoucher(req.params.id)));
 export const createVoucher = asyncHandler(async (req, res) => res.status(201).json({ success: true, data: await service.createVoucher(req.body) }));
 export const updateVoucher = asyncHandler(async (req, res) => send(res, await service.updateVoucher(req.params.id, req.body)));
-export const deleteVoucher = asyncHandler(async (req, res) => send(res, await service.archiveVoucher(req.params.id)));
+export const deleteVoucher = asyncHandler(async (req, res) => send(res, await service.deleteVoucher(req.params.id)));
 export const inventory = asyncHandler(async (req, res) => send(res, await service.listInventory()));
 export const adjustStock = asyncHandler(async (req, res) => send(res, await service.adjustStock(req.params.productId, req.body)));

@@ -1,8 +1,9 @@
 // Phần dùng chung của các service admin: kiểm tra id, field xóa trống được (CLEARABLE_FIELDS), chọn field được sửa,
-// tìm-hoặc-404, ẩn bản ghi (deactivate), điều kiện sắp hết hàng.
+// tìm-hoặc-404, xóa bản ghi chưa được dùng (deleteUnused), điều kiện sắp hết hàng.
 import mongoose from 'mongoose';
 import { ApiError } from '../../utils/ApiError.js';
 import { DEFAULT_LOW_STOCK_AT } from '../../config/businessRules.js';
+import { inTransaction } from '../../utils/transaction.js';
 import { sellableFilter } from '../products/sellable.js';
 
 // Id phải là ObjectId hợp lệ, nếu không trả 400 "<label> không hợp lệ".
@@ -30,11 +31,20 @@ export const buildFieldUpdate = (source, fields) => {
   return { $set, ...(Object.keys($unset).length ? { $unset } : {}) };
 };
 
-// Ẩn (isActive=false) không chạy lại luật/validator: bản ghi cũ chưa đạt luật mới vẫn phải ẩn được.
-export const deactivate = async (Model, value, label) => {
-  const item = await Model.findByIdAndUpdate(assertObjectId(value, `Mã ${label}`), { $set: { isActive: false } }, { new: true });
-  if (!item) throw new ApiError(404, `Không tìm thấy ${label}`);
-  return item;
+// Xóa hẳn một bản ghi chưa được dùng ở đâu. `references`: [Model, điều kiện, lý do không xóa được]; còn tham chiếu thì 409
+// (Admin ẩn thay vì xóa). `cleanup(id, session)` dọn dữ liệu phụ. Tất cả trong một transaction: đơn hàng đặt cùng lúc
+// cũng ghi lên sản phẩm/voucher này nên hai bên xung đột ghi và một bên phải chạy lại.
+export const deleteUnused = async (Model, value, label, { references, cleanup }) => {
+  const id = assertObjectId(value, `Mã ${label}`);
+  return inTransaction(async (session) => {
+    const item = await Model.findByIdAndDelete(id, { session });
+    if (!item) throw new ApiError(404, `Không tìm thấy ${label}`);
+    for (const [RefModel, filter, reason] of references) {
+      if (await RefModel.exists(filter).session(session)) throw new ApiError(409, reason);
+    }
+    await cleanup?.(item._id, session);
+    return { deleted: true };
+  });
 };
 
 export const findOr404 = async (Model, value, label) => {
