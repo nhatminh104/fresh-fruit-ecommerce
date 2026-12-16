@@ -43,6 +43,6 @@ export function paymentStatusLabel(order) {
 
 export const PAYMENT_METHODS = [
   { value: 'cod', label: 'Thanh toán khi nhận hàng', short: 'COD' },
-  { value: 'mock', label: 'Thanh toán online (demo)', short: 'Online (demo)' },
+  { value: 'mock', label: 'Thanh toán online', short: 'Online' },
 ];
 export const PAYMENT_METHOD = Object.fromEntries(PAYMENT_METHODS.map((method) => [method.value, method]));

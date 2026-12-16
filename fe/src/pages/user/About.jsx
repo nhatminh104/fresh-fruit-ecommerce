@@ -90,8 +90,6 @@ export default function About() {
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </div>
-
-      <p className="mt-6 text-xs text-ink-light">* Nội dung giới thiệu mang tính minh họa cho website demo Fresh Fruit.</p>
     </InfoLayout>
   );
 }

@@ -195,7 +195,7 @@ export default function OrderDetailPage() {
 
   const address = order.shippingAddress || {};
   const canCancel = CANCELLABLE_STATUSES.includes(order.status) && order.paymentStatus !== 'paid';
-  // Thanh toán online (demo) chỉ khi đơn còn chờ xác nhận (backend chặn các trạng thái khác).
+  // Thanh toán online chỉ khi đơn còn chờ xác nhận (backend chặn các trạng thái khác).
   const canPay = awaitingPrepayment(order) && order.status === 'pending';
   const waitingForMe = awaitingCustomer(order);
 

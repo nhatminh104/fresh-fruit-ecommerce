@@ -49,7 +49,7 @@ export default function Footer({ showServices = true }) {
           <div className="col-span-2 space-y-4 lg:col-span-1">
             <Logo />
             <p className="max-w-xs text-sm leading-relaxed text-ink-muted">
-              Trái cây tươi tuyển chọn theo mùa, đóng gói cẩn thận và giao tận nơi. Dự án demo thương mại điện tử.
+              Trái cây tươi tuyển chọn theo mùa, đóng gói cẩn thận và giao tận nơi.
             </p>
             <ul className="space-y-2 text-sm text-ink-muted">
               <li className="flex items-center gap-2">
@@ -105,16 +105,16 @@ export default function Footer({ showServices = true }) {
             <h3 className="footer-title text-ink">Thanh toán</h3>
             <div className="mt-4 flex flex-wrap gap-2">
               <span className="rounded border border-surface-border bg-white px-3 py-1.5 text-xs font-bold text-ink">COD</span>
-              <span className="rounded border border-surface-border bg-white px-3 py-1.5 text-xs font-bold text-ink">Mock</span>
+              <span className="rounded border border-surface-border bg-white px-3 py-1.5 text-xs font-bold text-ink">Online</span>
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-ink-muted">Trả tiền khi nhận hàng hoặc thanh toán mô phỏng.</p>
+            <p className="mt-3 text-xs leading-relaxed text-ink-muted">Trả tiền khi nhận hàng hoặc thanh toán online.</p>
           </div>
         </div>
       </div>
 
       <div className="bg-brand-600 text-white">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs sm:flex-row sm:px-6 lg:px-8">
-          <p>© 2026 Fresh. Dự án demo.</p>
+          <p>© 2026 Fresh.</p>
           <div className="flex gap-4">
             <Link to="/privacy-policy" className="hover:underline">
               Bảo mật

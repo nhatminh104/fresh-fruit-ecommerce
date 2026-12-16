@@ -80,10 +80,6 @@ export default function PrivacyPolicy() {
           .
         </p>
       </section>
-
-      <p className="mt-8 border-t border-surface-border pt-4 text-xs text-ink-light">
-        * Chính sách này áp dụng cho website demo Fresh Fruit.
-      </p>
     </InfoLayout>
   );
 }

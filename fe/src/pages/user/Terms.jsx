@@ -11,7 +11,7 @@ const sections = [
   },
   {
     title: '3. Đặt hàng & thanh toán',
-    text: 'Đơn hàng được xác nhận khi hệ thống tiếp nhận yêu cầu hợp lệ và trừ tồn kho thành công. Giá và tổng tiền do hệ thống tính toán — thông tin giá do người dùng nhập không được chấp nhận. Fresh hỗ trợ COD và thanh toán online mô phỏng.'
+    text: 'Đơn hàng được xác nhận khi hệ thống tiếp nhận yêu cầu hợp lệ và trừ tồn kho thành công. Giá và tổng tiền do hệ thống tính toán — thông tin giá do người dùng nhập không được chấp nhận. Fresh hỗ trợ COD và thanh toán online.'
   },
   {
     title: '4. Tồn kho & hủy đơn',
@@ -61,10 +61,6 @@ export default function Terms() {
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">{s.text}</p>
         </section>
       ))}
-
-      <p className="mt-8 border-t border-surface-border pt-4 text-xs text-ink-light">
-        * Điều khoản áp dụng cho website demo Fresh Fruit — đồ án tốt nghiệp.
-      </p>
     </InfoLayout>
   );
 }

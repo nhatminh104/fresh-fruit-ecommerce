@@ -22,7 +22,7 @@ export async function updateOrder(orderId, status) {
     if (!fromStatuses.includes(current.status)) throw new ApiError(400, 'Không thể chuyển đơn hàng sang trạng thái này');
     // Đơn trả trước (Thanh toán mock) phải được thanh toán trước khi cửa hàng xác nhận/giao.
     if (awaitingPrepayment(current)) {
-      throw new ApiError(400, 'Đơn Thanh toán mock chưa được khách trả tiền, chưa thể xác nhận hoặc giao');
+      throw new ApiError(400, 'Đơn thanh toán online chưa được khách trả tiền, chưa thể xác nhận hoặc giao');
     }
     const updated = await Order.findOneAndUpdate(
       { _id: orderId, status: current.status },

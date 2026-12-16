@@ -33,6 +33,6 @@ describe('biểu đồ dùng chung nhãn', () => {
   it('mọi trạng thái đơn và phương thức có nhãn', () => {
     expect(ORDER_STATUS_SERIES.map((s) => s.status).sort()).toEqual(ORDER_STATUS_OPTIONS.map((o) => o.value).sort());
     expect(ORDER_STATUS_SERIES.every((s) => s.label)).toBe(true);
-    expect(PAYMENT_SERIES.map((s) => s.label)).toEqual(['COD', 'Online (demo)']);
+    expect(PAYMENT_SERIES.map((s) => s.label)).toEqual(['COD', 'Online']);
   });
 });
