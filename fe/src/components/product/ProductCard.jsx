@@ -64,16 +64,16 @@ export default function ProductCard({ product, className = '', inWishlist = fals
       if (isWished) {
         await removeWishlistItem(productId);
         setIsWished(false);
-        toast.info('Đã xóa khỏi danh sách yêu thích');
+        toast.info('Đã xóa khỏi wishlist');
         onWishlistChange?.(productId, false);
       } else {
         await addWishlistItem(productId);
         setIsWished(true);
-        toast.success('Đã thêm vào danh sách yêu thích');
+        toast.success('Đã thêm vào wishlist');
         onWishlistChange?.(productId, true);
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Không thể cập nhật danh sách yêu thích');
+      toast.error(err.response?.data?.message || 'Không thể cập nhật wishlist');
     } finally {
       setWishLoading(false);
     }
@@ -96,7 +96,7 @@ export default function ProductCard({ product, className = '', inWishlist = fals
             type="button"
             onClick={handleToggleWishlist}
             disabled={wishLoading}
-            aria-label={isWished ? 'Xóa khỏi yêu thích' : 'Thêm vào yêu thích'}
+            aria-label={isWished ? 'Xóa khỏi wishlist' : 'Thêm vào wishlist'}
             aria-pressed={isWished}
             className={`absolute right-0 top-0 grid h-8 w-8 place-items-center rounded-full border border-surface-border bg-white transition-opacity hover:text-red-500 focus-visible:opacity-100 ${
               isWished ? 'text-red-500' : 'text-ink-muted lg:opacity-0 lg:group-hover:opacity-100'

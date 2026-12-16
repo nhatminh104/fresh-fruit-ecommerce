@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { Headphones, Mail } from 'lucide-react';
 import PageHeader from '../components/layout/PageHeader';
-import { HOTLINE, SUPPORT_EMAIL } from '../constants/contact';
+import { HOTLINE, HOTLINE_TEL, SUPPORT_EMAIL } from '../constants/contact';
 
 const LINKS = [
   { to: '/about', label: 'Về chúng tôi' },
@@ -40,7 +40,7 @@ export default function InfoLayout({ title, children }) {
           </nav>
           <div className="rounded-lg bg-brand-600 p-5 text-white">
             <p className="font-script text-2xl">Cần hỗ trợ?</p>
-            <a href="tel:19002025" className="mt-3 flex items-center gap-2 text-lg font-bold hover:underline">
+            <a href={HOTLINE_TEL} className="mt-3 flex items-center gap-2 text-lg font-bold hover:underline">
               <Headphones size={20} aria-hidden="true" /> {HOTLINE}
             </a>
             <p className="text-xs text-white/90">8:00 – 21:00 mỗi ngày</p>

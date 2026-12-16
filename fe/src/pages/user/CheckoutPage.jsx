@@ -12,7 +12,7 @@ import { createAddress, getAddresses, updateAddress } from '../../services/addre
 import { createOrder } from '../../services/orderService';
 import { createPayment } from '../../services/paymentService';
 import { getVouchers, quoteVoucher } from '../../services/voucherService';
-import { cartSubtotal, checkoutBlocker, checkoutTotals } from '../../utils/cart';
+import { cartSubtotal, checkoutBlocker, checkoutTotals, orderSignature } from '../../utils/cart';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { PAYMENT_METHODS } from '../../constants/orderStatus';
@@ -71,7 +71,7 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const { items, loading: cartLoading, clearLocal: clearLocalCart } = useCart();
   // Mã chống đặt trùng gắn với đúng lựa chọn lúc bấm: bấm lại cùng lựa chọn (mạng lỗi, bấm đúp) dùng lại mã cũ;
-  // đổi địa chỉ, phương thức hay voucher là một yêu cầu mới nên lấy mã mới (backend từ chối cùng mã khác nội dung).
+  // đổi hoặc sửa địa chỉ, phương thức, voucher hay ghi chú là một yêu cầu mới nên lấy mã mới (backend từ chối cùng mã khác nội dung).
   const orderRequest = useRef({ signature: '', key: '' });
   const idempotencyKeyFor = (signature) => {
     if (orderRequest.current.signature !== signature) {
@@ -206,7 +206,9 @@ export default function CheckoutPage() {
         paymentMethod,
         note,
         voucherCode: voucher,
-        idempotencyKey: idempotencyKeyFor([selected, paymentMethod, voucher || ''].join('|')),
+        idempotencyKey: idempotencyKeyFor(
+          orderSignature({ address: addresses.find((address) => address._id === selected), paymentMethod, voucherCode: voucher, note })
+        ),
       });
       const order = response.data.data;
       clearLocalCart();
@@ -433,7 +435,7 @@ export default function CheckoutPage() {
                         onClick={clearVoucher}
                         className="mt-2 text-xs font-semibold text-ink-muted hover:text-ink"
                       >
-                        Xóa
+                        Xóa mã
                       </button>
                     )}
                     {voucherError && <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{voucherError}</p>}
@@ -452,9 +454,8 @@ export default function CheckoutPage() {
                           className="rounded-md border border-dashed border-brand-400 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100 disabled:opacity-50"
                         >
                           {voucher.code} ·{' '}
-                          {voucher.discountType === 'percent'
-                            ? `-${voucher.discountValue}%`
-                            : `-${formatCurrency(voucher.discountValue)}`}
+                          {voucherAmount(voucher)}
+                          {voucherCap(voucher) && ` (${voucherCap(voucher)})`}
                         </button>
                       ))}
                     </div>

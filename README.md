@@ -27,6 +27,7 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 - Người dùng: tìm kiếm, lọc vai trò/trạng thái; chỉ quản lý tài khoản khách: khóa (đăng xuất khách khỏi mọi thiết bị), mở khóa, xóa (xóa mềm, giữ đơn hàng và đánh giá), đặt mật khẩu tạm cho khách quên mật khẩu (chưa có email). Không sửa hồ sơ khách, không đổi được vai trò; danh sách không hiện chính admin đang đăng nhập.
 - Voucher: xem chi tiết kèm các đơn đã dùng, thêm/sửa, bật/tắt, xóa (chỉ voucher chưa dùng trong đơn nào), theo dõi `usedCount`; giới hạn lượt chung và số lần mỗi khách (tùy chọn, để trống = không giới hạn); mã riêng (không hiện ở trang voucher, ai biết mã vẫn dùng được); admin vẫn xem được voucher hết hạn/đã tắt.
 - Đánh giá & Liên hệ: ẩn/hiện lại, xóa đánh giá; xem và trả lời yêu cầu liên hệ của khách. Tồn kho: xem, nhập/xuất (cộng/trừ, không ghi đè) và ngưỡng sắp hết hàng.
+- Tài khoản: admin tự đổi mật khẩu trong menu tài khoản góc phải (`/admin/account`).
 
 ## Công nghệ
 
@@ -44,7 +45,7 @@ Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập 
 ├── be/
 │   ├── src/modules/       # auth, users, products, categories, carts, orders,
 │   │                      # payments, vouchers, wishlists, reviews, addresses,
-│   │                      # admin — mỗi module route/controller/service/model
+│   │                      # contacts, uploads, snapshot, admin — mỗi module route/controller/service/model
 │   ├── src/middlewares/   # authMiddleware, errorHandler, notFound, rateLimit
 │   ├── src/config/        # database connection
 │   ├── src/docs/          # đặc tả OpenAPI phục vụ Swagger UI tại /api/docs
@@ -156,7 +157,7 @@ npm --prefix be run migrate:inventory -- --apply   # chuyển ngưỡng sang Pro
 ## Kiểm thử
 
 ```bash
-npm --prefix be test        # backend: node:test (~195 test — auth, giỏ hàng, checkout, đơn, voucher, payment, admin, phân quyền, bảo mật HTTP)
+npm --prefix be test        # backend: node:test (hơn 220 test — auth, giỏ hàng, checkout, đơn, voucher, payment, admin, phân quyền, bảo mật HTTP)
 npm --prefix be run check   # syntax check toàn bộ backend
 npm --prefix fe test        # frontend: vitest (giỏ hàng, giảm giá, biểu đồ, lọc/phân trang, nhãn trạng thái, luật dùng chung với backend, component giỏ hàng/voucher, form sản phẩm và nút trạng thái đơn admin)
 npm --prefix fe run lint    # eslint
@@ -165,7 +166,7 @@ npm --prefix fe run build   # production build
 
 ### Kiểm thử e2e trên trình duyệt
 
-`scripts/e2e-browser.mjs` điều khiển Chrome headless qua DevTools Protocol (không cần thêm thư viện) và đi qua 44 bước: khách đăng ký, đăng nhập, thêm vào giỏ, đặt hàng COD, bị chặn ở `/admin`; admin đăng nhập, xác nhận đơn, xem chi tiết đơn, tìm sản phẩm, tải ảnh sản phẩm từ máy, xem chi tiết và xóa sản phẩm, mở các trang quản trị.
+`scripts/e2e-browser.mjs` điều khiển Chrome headless qua DevTools Protocol (không cần thêm thư viện) và đi qua 45 bước: khách đăng ký, đăng nhập, thêm vào giỏ, đặt hàng COD, bị chặn ở `/admin`; admin đăng nhập, xác nhận đơn, xem chi tiết đơn, tìm sản phẩm, tải ảnh sản phẩm từ máy, xem chi tiết và xóa sản phẩm, mở các trang quản trị.
 
 ```bash
 npm --prefix fe run build   # script dùng fe/dist qua vite preview (:4174)

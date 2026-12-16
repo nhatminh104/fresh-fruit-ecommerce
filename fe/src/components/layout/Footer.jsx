@@ -4,7 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCategories } from '../../hooks/useCategories';
 import ServiceStrip from '../common/ServiceStrip';
 import { Logo } from './Header';
-import { HOTLINE, SUPPORT_EMAIL } from '../../constants/contact';
+import { HOTLINE, SHOP_ADDRESS, SUPPORT_EMAIL } from '../../constants/contact';
 
 const SUPPORT_LINKS = [
   { label: 'Chính sách giao hàng', to: '/shipping-policy' },
@@ -64,7 +64,7 @@ export default function Footer({ showServices = true }) {
               </li>
               <li className="flex items-start gap-2">
                 <MapPin size={16} className="mt-0.5 shrink-0 text-brand-500" aria-hidden="true" />
-                <span>Số 1 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh</span>
+                <span>{SHOP_ADDRESS}</span>
               </li>
             </ul>
           </div>

@@ -3,9 +3,19 @@ import AdminDataPage from '../../components/admin/AdminDataPage';
 import { deleteAction } from '../../components/admin/deleteActions';
 import { Badge } from '../../components/admin/AdminUI';
 import ProductStatusBadge from '../../components/admin/ProductStatusBadge';
+import { SALE_STATUS, saleStatus } from '../../utils/saleStatus';
 import ProductImage from '../../components/common/ProductImage';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { DEFAULT_LOW_STOCK_AT } from '../../constants/businessRules';
+
+const FILTERS = [
+  {
+    key: 'saleStatus',
+    label: 'Trạng thái',
+    valueOf: (item) => saleStatus(item),
+    options: Object.entries(SALE_STATUS).map(([value, { label }]) => ({ value, label })),
+  },
+];
 
 export default function Products() {
   return (
@@ -18,7 +28,7 @@ export default function Products() {
       viewPath={(item) => `/admin/products/${item._id}`}
       editPath={(item) => `/admin/products/${item._id}/edit`}
       searchFields={['name', 'slug']}
-      filters={[{ key: 'isActive', label: 'Trạng thái', options: [{ value: 'true', label: 'Đang bán' }, { value: 'false', label: 'Đã ẩn' }] }]}
+      filters={FILTERS}
       columns={[
         {
           key: 'name',

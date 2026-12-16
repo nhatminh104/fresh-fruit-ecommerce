@@ -1,8 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import Loading from '../components/common/Loading';
-import ErrorMessage from '../components/common/ErrorMessage';
+import SessionUnavailable from '../components/common/SessionUnavailable';
 import { useAuth } from '../hooks/useAuth';
-import { getErrorMessage } from '../utils/errorMessage';
 import Login from '../pages/auth/Login';
 import AdminLogin from '../pages/auth/AdminLogin';
 import Register from '../pages/auth/Register';
@@ -45,30 +44,21 @@ import AdminVoucherDetail from '../pages/admin/VoucherDetail';
 import Inventory from '../pages/admin/Inventory';
 import AdminAccount from '../pages/admin/Account';
 
-// Chưa kiểm tra được phiên vì lỗi tạm thời: cho thử lại thay vì đá về trang đăng nhập.
-function SessionUnavailable({ error, onRetry }) {
-  return (
-    <div className="mx-auto max-w-xl px-4 py-16">
-      <ErrorMessage message={getErrorMessage(error, 'Không kiểm tra được phiên đăng nhập.')} onRetry={onRetry} />
-    </div>
-  );
-}
-
 export function RequireCustomer({ children }) {
-  const { user, initializing, sessionError, restoreSession } = useAuth();
+  const { user, initializing, sessionError } = useAuth();
   const location = useLocation();
   if (initializing) return <Loading />;
-  if (sessionError) return <SessionUnavailable error={sessionError} onRetry={restoreSession} />;
+  if (sessionError) return <SessionUnavailable className="max-w-xl py-16" />;
   if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
   if (user.role !== 'customer') return <Navigate to="/admin" replace />;
   return children;
 }
 
 export function RequireAdmin({ children }) {
-  const { user, initializing, sessionError, restoreSession } = useAuth();
+  const { user, initializing, sessionError } = useAuth();
   const location = useLocation();
   if (initializing) return <Loading />;
-  if (sessionError) return <SessionUnavailable error={sessionError} onRetry={restoreSession} />;
+  if (sessionError) return <SessionUnavailable className="max-w-xl py-16" />;
   if (!user) return <Navigate to="/admin-login" replace state={{ from: location }} />;
   if (user.role !== 'admin') return <Navigate to="/unauthorized" replace />;
   return children;

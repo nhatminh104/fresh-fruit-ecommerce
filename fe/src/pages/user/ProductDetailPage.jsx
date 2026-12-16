@@ -141,14 +141,14 @@ export default function ProductDetailPage() {
       if (isWished) {
         await removeWishlistItem(product._id);
         wishlist.setWished(product._id, false);
-        toast.info('Đã xóa khỏi danh sách yêu thích');
+        toast.info('Đã xóa khỏi wishlist');
       } else {
         await addWishlistItem(product._id);
         wishlist.setWished(product._id, true);
-        toast.success('Đã thêm vào danh sách yêu thích');
+        toast.success('Đã thêm vào wishlist');
       }
     } catch {
-      toast.error('Không thể cập nhật danh sách yêu thích');
+      toast.error('Không thể cập nhật wishlist');
     }
   };
 
@@ -311,7 +311,7 @@ export default function ProductDetailPage() {
                   type="button"
                   onClick={handleToggleWishlist}
                   aria-pressed={isWished}
-                  aria-label={isWished ? 'Xóa khỏi yêu thích' : 'Thêm vào yêu thích'}
+                  aria-label={isWished ? 'Xóa khỏi wishlist' : 'Thêm vào wishlist'}
                   className={`grid h-12 w-12 place-items-center rounded-md border border-surface-border hover:border-red-300 ${isWished ? 'text-red-500' : 'text-ink-muted hover:text-red-500'}`}
                 >
                   <Heart size={20} className={isWished ? 'fill-red-500' : ''} />

@@ -18,7 +18,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { HOTLINE } from '../../constants/contact';
+import { HOTLINE, HOTLINE_TEL } from '../../constants/contact';
 import { useAuth } from '../../hooks/useAuth';
 import { useCart } from '../../hooks/useCart';
 import { useCategories } from '../../hooks/useCategories';
@@ -59,7 +59,9 @@ export function Logo({ className = '' }) {
 export default function Header() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, sessionError } = useAuth();
+  // Còn phiên nhưng chưa tải được tài khoản: vẫn vào trang cần đăng nhập (ở đó có nút Thử lại), không bắt đăng nhập lại.
+  const hasSession = Boolean(user || sessionError);
   const { items } = useCart();
   const categories = useCategories();
 
@@ -115,7 +117,7 @@ export default function Header() {
             <Truck size={14} aria-hidden="true" /> {FREE_SHIPPING_TEXT}
           </span>
           <div className="flex items-center gap-4">
-            <a href="tel:19002025" className="flex items-center gap-1.5 hover:underline">
+            <a href={HOTLINE_TEL} className="flex items-center gap-1.5 hover:underline">
               <PhoneCall size={13} aria-hidden="true" /> Hotline: <strong>{HOTLINE}</strong>
             </a>
             {isAdmin && (
@@ -149,7 +151,7 @@ export default function Header() {
             ))}
           </nav>
 
-          <a href="tel:19002025" className="hidden items-center gap-2.5 xl:flex">
+          <a href={HOTLINE_TEL} className="hidden items-center gap-2.5 xl:flex">
             <span className="grid h-10 w-10 place-items-center rounded-full bg-brand-50 text-brand-500">
               <Headphones size={20} aria-hidden="true" />
             </span>
@@ -162,7 +164,7 @@ export default function Header() {
           {/* Mobile: icon + nút menu */}
           <div className="flex items-center gap-1 lg:hidden">
             {!isAdmin && (
-              <Link to={user ? '/cart' : '/login'} className={iconLink} aria-label={`Giỏ hàng (${cartCount} sản phẩm)`}>
+              <Link to={hasSession ? '/cart' : '/login'} className={iconLink} aria-label={`Giỏ hàng (${cartCount} sản phẩm)`}>
                 <ShoppingBag size={20} />
                 {cartCount > 0 && <span className="cart-badge">{cartCount > 99 ? '99+' : cartCount}</span>}
               </Link>
@@ -277,10 +279,10 @@ export default function Header() {
             )}
             {!isAdmin && (
               <>
-                <Link to={user ? '/wishlist' : '/login'} className={iconLink} aria-label="Wishlist" title="Wishlist">
+                <Link to={hasSession ? '/wishlist' : '/login'} className={iconLink} aria-label="Wishlist" title="Wishlist">
                   <Heart size={20} />
                 </Link>
-                <Link to={user ? '/cart' : '/login'} className={iconLink} aria-label={`Giỏ hàng (${cartCount} sản phẩm)`} title="Giỏ hàng">
+                <Link to={hasSession ? '/cart' : '/login'} className={iconLink} aria-label={`Giỏ hàng (${cartCount} sản phẩm)`} title="Giỏ hàng">
                   <ShoppingBag size={20} />
                   {cartCount > 0 && <span className="cart-badge">{cartCount > 99 ? '99+' : cartCount}</span>}
                 </Link>

@@ -1,8 +1,7 @@
 import { Badge } from './AdminUI';
+import { SALE_STATUS, saleStatus } from '../../utils/saleStatus';
 
-// Trạng thái bán của Sản phẩm: danh mục bị ẩn thì sản phẩm cũng ngừng bán dù bản thân đang bật (GLOSSARY: Danh mục).
 export default function ProductStatusBadge({ product, category }) {
-  if (product.isActive === false) return <Badge dot>Đã ẩn</Badge>;
-  if (category?.isActive === false) return <Badge tone="warning" dot>Ngừng bán (danh mục ẩn)</Badge>;
-  return <Badge tone="brand" dot>Đang bán</Badge>;
+  const { label, tone } = SALE_STATUS[saleStatus(product, category)];
+  return <Badge tone={tone} dot>{label}</Badge>;
 }

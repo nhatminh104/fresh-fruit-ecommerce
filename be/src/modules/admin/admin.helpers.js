@@ -53,6 +53,5 @@ export const findOr404 = async (Model, value, label) => {
   return item;
 };
 
-// Sản phẩm đang bán có Tồn kho ≤ Ngưỡng sắp hết hàng. Dashboard và màn hình Tồn kho dùng chung điều kiện này.
 // Sản phẩm sắp hết hàng: đang bán (kể cả danh mục đang bật, GLOSSARY: Danh mục) và Tồn kho ≤ ngưỡng.
 export const lowStockFilter = () => sellableFilter({ $expr: { $lte: ['$stock', { $ifNull: ['$lowStockAt', DEFAULT_LOW_STOCK_AT] }] } });

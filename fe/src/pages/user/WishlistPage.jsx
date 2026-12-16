@@ -18,7 +18,7 @@ export default function WishlistPage() {
   useEffect(() => {
     getWishlist()
       .then(({ data }) => setProducts(data.data?.products || []))
-      .catch((err) => setError(err.response?.data?.message || 'Không thể tải danh sách yêu thích.'))
+      .catch((err) => setError(err.response?.data?.message || 'Không thể tải wishlist.'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -27,7 +27,7 @@ export default function WishlistPage() {
       await removeWishlistItem(id);
       setProducts((current) => current.filter((product) => product._id !== id));
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Không thể xóa khỏi yêu thích.'));
+      toast.error(getErrorMessage(err, 'Không thể xóa khỏi wishlist.'));
     }
   };
 
@@ -60,9 +60,9 @@ export default function WishlistPage() {
                 type="button"
                 className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 hover:text-red-700"
                 onClick={() => remove(product._id)}
-                aria-label={`Xóa ${product.name} khỏi yêu thích`}
+                aria-label={`Xóa ${product.name} khỏi wishlist`}
               >
-                <Trash2 size={14} aria-hidden="true" /> Xóa khỏi yêu thích
+                <Trash2 size={14} aria-hidden="true" /> Xóa khỏi wishlist
               </button>
             </div>
           ))}
@@ -70,7 +70,7 @@ export default function WishlistPage() {
       ) : (
         <EmptyState
           icon={Heart}
-          title="Bạn chưa có sản phẩm yêu thích"
+          title="Wishlist của bạn đang trống"
          
         />
       )}

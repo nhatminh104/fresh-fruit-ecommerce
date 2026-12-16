@@ -3,19 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import Button from '../common/Button';
 import ErrorMessage from '../common/ErrorMessage';
 import Input from '../common/Input';
+import SuccessNote from '../common/SuccessNote';
 import * as authService from '../../services/authService';
 import { useAuth } from '../../hooks/useAuth';
 import { getErrorMessage } from '../../utils/errorMessage';
 
 const EMPTY = { currentPassword: '', newPassword: '', confirmPassword: '' };
-
-export function SuccessNote({ children }) {
-  return (
-    <p role="status" className="mt-4 rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-800">
-      {children}
-    </p>
-  );
-}
 
 // Đổi mật khẩu của chính mình (Khách hàng và Admin). Đổi xong mọi phiên bị thu hồi nên quay về trang đăng nhập (loginPath).
 export default function ChangePasswordForm({ loginPath }) {

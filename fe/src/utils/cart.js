@@ -44,6 +44,17 @@ export const checkoutTotals = (subtotal, quote) => {
   return { subtotal, shipping, discount: 0, total: subtotal + shipping };
 };
 
+// Nội dung quyết định một yêu cầu đặt hàng. Giống hệt lần bấm trước (mạng lỗi, bấm đúp) thì dùng lại mã chống đặt trùng;
+// sửa địa chỉ (cùng _id), ghi chú, voucher hay phương thức là yêu cầu mới, không được nhận lại đơn cũ.
+export const orderSignature = ({ address, paymentMethod, voucherCode, note }) =>
+  JSON.stringify([
+    address?._id,
+    ...['recipientName', 'phone', 'province', 'district', 'ward', 'streetAddress'].map((field) => address?.[field] || ''),
+    paymentMethod,
+    voucherCode || '',
+    String(note || '').trim(),
+  ]);
+
 // --- Quyết định của CartContext, tách thành hàm thuần để test ---
 
 // Chỉ Khách hàng đã đăng nhập mới có giỏ; admin gọi /carts sẽ bị 403.

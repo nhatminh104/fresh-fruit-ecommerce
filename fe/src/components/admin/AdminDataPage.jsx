@@ -68,7 +68,11 @@ export default function AdminDataPage({
     load();
   }, [load]);
 
-  const { search, setSearch, filtered, pageItems, page, totalPages, from, to, setPage, hasQuery } = useListQuery(items, { searchFields, filters: filterValues });
+  const { search, setSearch, filtered, pageItems, page, totalPages, from, to, setPage, hasQuery } = useListQuery(items, {
+    searchFields,
+    filters: filterValues,
+    derived: Object.fromEntries(filters.filter((filter) => filter.valueOf).map((filter) => [filter.key, filter.valueOf])),
+  });
 
   const executeAction = async (action, item) => {
     setActionLoading(`${item._id || item.id}:${action.label}`);

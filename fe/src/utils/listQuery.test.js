@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { filterItems, getNested, paginate } from './listQuery';
+import { saleStatus } from './saleStatus';
 
 const orders = [
   { code: 'FF-1', status: 'pending', user: { fullName: 'Nguyễn An', email: 'an@x.vn' }, isApproved: true, rating: 5 },
@@ -15,6 +16,16 @@ describe('getNested', () => {
 });
 
 describe('filterItems', () => {
+  it('lọc theo giá trị tính ra: sản phẩm thuộc danh mục ẩn không nằm trong "Đang bán"', () => {
+    const products = [
+      { name: 'Táo', isActive: true, category: { isActive: true } },
+      { name: 'Cam', isActive: true, category: { isActive: false } },
+      { name: 'Lê', isActive: false, category: { isActive: false } },
+    ];
+    const names = (value) => filterItems(products, { filters: { saleStatus: value }, derived: { saleStatus } }).map((p) => p.name);
+    expect([names('selling'), names('categoryHidden'), names('hidden')]).toEqual([['Táo'], ['Cam'], ['Lê']]);
+  });
+
   it('tìm theo nhiều trường lồng nhau (không phân biệt hoa thường đã chuẩn hóa)', () => {
     expect(filterItems(orders, { search: 'bình', searchFields: ['code', 'user.fullName'] }).map((o) => o.code)).toEqual(['FF-2']);
     expect(filterItems(orders, { search: 'ff-', searchFields: ['code'] })).toHaveLength(3);

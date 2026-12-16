@@ -499,6 +499,12 @@ try {
       await run(`(() => { const el = document.querySelector('input[type=search]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'Xoài'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     });
     await waitFor(`[...document.querySelectorAll('tbody tr')].length > 0 && [...document.querySelectorAll('tbody tr')].every((tr) => tr.innerText.includes('Xoài'))`, 'chỉ còn sản phẩm có "Xoài"', 5000);
+    // Lọc trạng thái bán: "Đang bán" có sản phẩm, "Ngừng bán (danh mục ẩn)" thì không (dữ liệu e2e không ẩn danh mục nào).
+    const filterStatus = (value) => run(`(() => { const el = document.querySelector('select[aria-label="Trạng thái"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, '${value}'); el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await filterStatus('categoryHidden');
+    await waitFor(`!document.querySelector('tbody').innerText.includes('Xoài')`, 'lọc danh mục ẩn không ra sản phẩm', 5000);
+    await filterStatus('selling');
+    await waitFor(`document.querySelector('tbody').innerText.includes('Xoài')`, 'lọc Đang bán ra sản phẩm', 5000);
   });
 
   await step('Form thêm sản phẩm hiển thị đủ nhóm', async () => {
@@ -669,6 +675,16 @@ try {
     await waitFor(pathIs('/'), 'về trang chủ', 15000);
     await go('/contact');
     await waitFor(all(hasText('Đã phản hồi'), hasText('dự kiến tới trong hôm nay')), 'phản hồi của cửa hàng', 10000);
+  });
+
+  await step('Khách tải lại trang chủ lúc mất kết nối: có nút Thử lại, không bị coi là khách lạ', async () => {
+    await page.send('Network.enable');
+    await page.send('Network.setBlockedURLs', { urls: ['*/api/auth/me*'] });
+    await go('/');
+    await waitFor(all(hasText('Chưa tải được tài khoản của bạn'), `!!document.querySelector('header a[href="/cart"]')`), 'thông báo kèm nút Thử lại', 10000);
+    await page.send('Network.setBlockedURLs', { urls: [] });
+    await click('Thử lại');
+    await waitFor(all(hasText('Xin chào'), `!document.body.innerText.includes('Chưa tải được tài khoản của bạn')`), 'tài khoản hiện lại', 10000);
   });
 
   await step('Khách bấm Đã nhận hàng: đơn chuyển Đã giao', async () => {
