@@ -51,6 +51,7 @@ describe('luật nghiệp vụ', () => {
 
   it('chỉ đơn chờ xác nhận và đã xác nhận còn hủy được', () => {
     expect(frontend.CANCELLABLE_STATUSES).toEqual(['pending', 'confirmed']);
+    expect(frontend.EDITABLE_SHIPPING_ADDRESS_STATUSES).toEqual(['pending', 'confirmed']);
     expect(frontend.ADMIN_ORDER_TARGETS, 'admin không đặt được delivered').toEqual(['confirmed', 'cancelled', 'shipping']);
   });
 });

@@ -20,6 +20,9 @@ export const CUSTOMER_RESPONSE_STATUS = 'shipping';
 
 export const CANCELLABLE_STATUSES = Object.keys(ORDER_STATUS_TRANSITIONS).filter((from) => ORDER_STATUS_TRANSITIONS[from].includes('cancelled'));
 
+// Trạng thái cho phép Khách hàng chỉnh sửa địa chỉ giao hàng (trước khi đơn chuyển sang đang giao).
+export const EDITABLE_SHIPPING_ADDRESS_STATUSES = ['pending', 'confirmed'];
+
 // Trạng thái đích Admin được đặt (mọi bước trong ORDER_STATUS_TRANSITIONS).
 export const ADMIN_ORDER_TARGETS = [...new Set(Object.values(ORDER_STATUS_TRANSITIONS).flat())];
 

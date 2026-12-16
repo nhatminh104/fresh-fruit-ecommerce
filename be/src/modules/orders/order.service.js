@@ -10,7 +10,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { priceOrder } from './pricing.js';
 import { buildOrderLines, resolveVoucher } from './checkout.rules.js';
 import { inTransaction } from '../../utils/transaction.js';
-import { CANCELLABLE_STATUSES, CUSTOMER_RESPONSE_STATUS, PREPAID_METHODS, UNPAID_ORDER_TTL_MINUTES } from '../../config/businessRules.js';
+import { CANCELLABLE_STATUSES, CUSTOMER_RESPONSE_STATUS, EDITABLE_SHIPPING_ADDRESS_STATUSES, PREPAID_METHODS, UNPAID_ORDER_TTL_MINUTES } from '../../config/businessRules.js';
 
 const UNPAID_ORDER_TTL_MS = UNPAID_ORDER_TTL_MINUTES * 60 * 1000;
 
@@ -248,6 +248,35 @@ export async function receiveOrder({ userId, orderId }) {
         { upsert: true, new: true, session }
       );
     }
+    return updated;
+  });
+}
+
+// Khách chỉnh sửa địa chỉ giao hàng khi đơn chưa bắt đầu giao (pending / confirmed).
+export async function updateOrderShippingAddress({ userId, orderId, addressId, recipientName, phone, province, ward, streetAddress }) {
+  assertOrderId(orderId);
+  return inTransaction(async (session) => {
+    const current = await loadOrderForUpdate({ orderId, userId, session, forbiddenMessage: 'Bạn không có quyền cập nhật đơn hàng này' });
+    if (!EDITABLE_SHIPPING_ADDRESS_STATUSES.includes(current.status)) {
+      throw new ApiError(400, 'Chỉ có thể chỉnh sửa địa chỉ khi đơn hàng chưa được giao');
+    }
+
+    const shippingAddress = addressId
+      ? await snapshotAddress(userId, addressId, session)
+      : {
+          recipientName: String(recipientName).trim(),
+          phone: String(phone).trim(),
+          province: String(province).trim(),
+          ward: String(ward).trim(),
+          streetAddress: String(streetAddress).trim()
+        };
+
+    const updated = await Order.findOneAndUpdate(
+      { _id: orderId, status: { $in: EDITABLE_SHIPPING_ADDRESS_STATUSES } },
+      { $set: { shippingAddress } },
+      { new: true, session }
+    );
+    if (!updated) throw new ApiError(409, 'Đơn hàng vừa thay đổi trạng thái, vui lòng tải lại');
     return updated;
   });
 }

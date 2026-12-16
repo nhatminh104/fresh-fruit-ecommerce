@@ -27,6 +27,12 @@ function validateLocation(province, ward) {
   if (!isWardOfProvince(province.trim(), ward.trim())) throw new ApiError(400, 'Phường/xã không thuộc tỉnh/thành phố đã chọn');
 }
 
+export function validateFullAddress(body = {}) {
+  delete body.district;
+  for (const field of ADDRESS_FIELDS) validateField(field, body[field]);
+  validateLocation(body.province, body.ward);
+}
+
 export function addressValidator(req, res, next) {
   const body = req.body || {};
   delete body.district;
@@ -47,7 +53,6 @@ export function addressValidator(req, res, next) {
     }
     return next();
   }
-  for (const field of ADDRESS_FIELDS) validateField(field, body[field]);
-  validateLocation(body.province, body.ward);
+  validateFullAddress(body);
   next();
 }

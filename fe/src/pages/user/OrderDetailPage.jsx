@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Ban, Check, CreditCard, MapPin, PackageCheck, Star, Undo2, Wallet } from 'lucide-react';
+import { Ban, Check, CreditCard, MapPin, PackageCheck, Pencil, Star, Undo2, Wallet } from 'lucide-react';
 import AccountLayout from '../../layouts/AccountLayout';
 import Loading from '../../components/common/Loading';
 import ErrorMessage from '../../components/common/ErrorMessage';
@@ -10,15 +10,16 @@ import Button from '../../components/common/Button';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import Modal from '../../components/common/Modal';
 import ReviewForm from '../../components/product/ReviewForm';
-import { cancelOrder, getOrder, receiveOrder, returnOrder } from '../../services/orderService';
+import AddressFormFields from '../../components/address/AddressFormFields';
+import { cancelOrder, getOrder, receiveOrder, returnOrder, updateOrderShippingAddress } from '../../services/orderService';
+import { getAddresses } from '../../services/addressService';
 import { createPayment } from '../../services/paymentService';
 import { createReview, getMyReviews } from '../../services/reviewService';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { useToast } from '../../contexts/ToastContext';
 import { awaitingCustomer, ORDER_STATUS_OPTIONS, PAYMENT_METHOD, paymentStatusLabel } from '../../constants/orderStatus';
-import { awaitingPrepayment } from '../../constants/businessRules';
-import { CANCELLABLE_STATUSES, isReviewableOrder, UNPAID_ORDER_TTL_MINUTES } from '../../constants/businessRules';
+import { awaitingPrepayment, CANCELLABLE_STATUSES, EDITABLE_SHIPPING_ADDRESS_STATUSES, isReviewableOrder, UNPAID_ORDER_TTL_MINUTES } from '../../constants/businessRules';
 import { formatDateTime } from '../../utils/formatDate';
 import { formatAddress } from '../../utils/address';
 
@@ -81,6 +82,18 @@ export default function OrderDetailPage() {
   // Sản phẩm khách đã đánh giá (mỗi sản phẩm chỉ đánh giá một lần) và sản phẩm đang mở form đánh giá.
   const [reviewedIds, setReviewedIds] = useState(() => new Set());
   const [reviewing, setReviewing] = useState(null);
+  // Chỉnh sửa địa chỉ giao hàng khi đơn chưa bắt đầu giao.
+  const [editingAddress, setEditingAddress] = useState(false);
+  const [addressForm, setAddressForm] = useState({
+    recipientName: '',
+    phone: '',
+    province: '',
+    ward: '',
+    streetAddress: '',
+  });
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [addressError, setAddressError] = useState('');
+  const [savingAddress, setSavingAddress] = useState(false);
 
   useEffect(() => {
     if (searchParams.get('payment') === 'failed') {
@@ -154,6 +167,49 @@ export default function OrderDetailPage() {
     }
   };
 
+  const openEditAddress = () => {
+    const current = order.shippingAddress || {};
+    setAddressForm({
+      recipientName: current.recipientName || '',
+      phone: current.phone || '',
+      province: current.province || '',
+      ward: current.ward || '',
+      streetAddress: current.streetAddress || '',
+    });
+    setAddressError('');
+    setEditingAddress(true);
+    getAddresses()
+      .then(({ data }) => setSavedAddresses(data.data || []))
+      .catch(() => {});
+  };
+
+  const applySavedAddress = (saved) => {
+    setAddressForm({
+      recipientName: saved.recipientName || '',
+      phone: saved.phone || '',
+      province: saved.province || '',
+      ward: saved.ward || '',
+      streetAddress: saved.streetAddress || '',
+    });
+    setAddressError('');
+  };
+
+  const handleSaveAddress = async (event) => {
+    event.preventDefault();
+    setSavingAddress(true);
+    setAddressError('');
+    try {
+      const { data } = await updateOrderShippingAddress(id, addressForm);
+      setOrder((prev) => ({ ...data.data, refund: prev?.refund }));
+      setEditingAddress(false);
+      toast.success('Đã cập nhật địa chỉ giao hàng.');
+    } catch (err) {
+      setAddressError(getErrorMessage(err, 'Không thể cập nhật địa chỉ giao hàng.'));
+    } finally {
+      setSavingAddress(false);
+    }
+  };
+
   const baseCrumbs = [
     { label: 'Tài khoản', to: '/profile' },
     { label: 'Đơn hàng', to: '/orders' },
@@ -167,6 +223,8 @@ export default function OrderDetailPage() {
     );
 
   const address = order.shippingAddress || {};
+  const previousLocation = address.district ? [address.ward, address.district, address.province].filter(Boolean).join(', ') : '';
+  const canEditAddress = EDITABLE_SHIPPING_ADDRESS_STATUSES.includes(order.status);
   const canCancel = CANCELLABLE_STATUSES.includes(order.status) && order.paymentStatus !== 'paid';
   // Thanh toán online (demo) chỉ khi đơn còn chờ xác nhận (backend chặn các trạng thái khác).
   const canPay = awaitingPrepayment(order) && order.status === 'pending';
@@ -288,9 +346,16 @@ export default function OrderDetailPage() {
 
         <div className="grid gap-5 md:grid-cols-2">
           <section className="rounded-lg border border-surface-border p-4">
-            <h3 className="flex items-center gap-2 font-display text-base font-bold text-ink">
-              <MapPin size={17} className="text-brand-600" aria-hidden="true" /> Địa chỉ giao hàng
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 font-display text-base font-bold text-ink">
+                <MapPin size={17} className="text-brand-600" aria-hidden="true" /> Địa chỉ giao hàng
+              </h3>
+              {canEditAddress && (
+                <Button size="sm" variant="secondary" icon={Pencil} onClick={openEditAddress}>
+                  Chỉnh sửa
+                </Button>
+              )}
+            </div>
             <p className="mt-3 text-sm font-semibold text-ink">
               {address.recipientName} · {address.phone}
             </p>
@@ -340,6 +405,48 @@ export default function OrderDetailPage() {
           </dl>
         </section>
       </div>
+      <Modal
+        open={editingAddress}
+        onClose={() => setEditingAddress(false)}
+        title="Chỉnh sửa địa chỉ giao hàng"
+        maxWidth="max-w-2xl"
+      >
+        <form className="-mx-1 grid max-h-[75vh] gap-4 overflow-y-auto px-1 pb-1 sm:grid-cols-2" onSubmit={handleSaveAddress}>
+          {addressError && <ErrorMessage className="sm:col-span-2" message={addressError} />}
+          {savedAddresses.length > 0 && (
+            <div className="sm:col-span-2">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">Chọn nhanh từ sổ địa chỉ</p>
+              <div className="flex flex-wrap gap-2">
+                {savedAddresses.map((saved) => (
+                  <button
+                    key={saved._id}
+                    type="button"
+                    onClick={() => applySavedAddress(saved)}
+                    className="rounded-md border border-surface-border bg-surface-subtle px-2.5 py-1.5 text-left text-xs text-ink transition-colors hover:border-brand-400 hover:bg-brand-50"
+                  >
+                    <span className="font-semibold">{saved.recipientName}</span> · {saved.phone}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <AddressFormFields
+            idPrefix="order-address"
+            value={addressForm}
+            previous={previousLocation}
+            onChange={(patch) => setAddressForm((current) => ({ ...current, ...patch }))}
+          />
+          <div className="flex justify-end gap-3 border-t border-surface-border pt-4 sm:col-span-2">
+            <Button type="button" variant="secondary" onClick={() => setEditingAddress(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" disabled={savingAddress}>
+              {savingAddress ? 'Đang lưu...' : 'Lưu thay đổi'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       <Modal open={Boolean(reviewing)} onClose={() => setReviewing(null)} title="Đánh giá sản phẩm">
         <p className="mb-4 text-sm text-ink-muted">
           <span className="font-semibold text-ink">{reviewing?.name}</span> · đánh giá được hiển thị ngay sau khi gửi.

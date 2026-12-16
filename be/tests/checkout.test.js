@@ -297,3 +297,47 @@ test('kiểm tra voucher: báo đơn tối thiểu, mã sai, giỏ rỗng, và c
   assert.equal((await as(admin).post('/vouchers/quote', { code: 'TOITHIEU' })).status, 403);
   assert.equal((await api.request('POST', '/vouchers/quote', { body: { code: 'TOITHIEU' } })).status, 401);
 });
+
+test('khách chỉnh sửa địa chỉ nhận hàng khi đơn pending/confirmed; chặn sai dữ liệu, người khác và đơn đang giao/đã hủy', async () => {
+  const admin = await createUserWithToken('admin');
+  const stranger = await createUserWithToken('customer');
+  const order = await placeOrder(customer);
+
+  // Sửa trực tiếp khi pending
+  const direct = await as(customer).patch(`/orders/${order._id}/shipping-address`, {
+    recipientName: 'Trần Thị B',
+    phone: '0987654321',
+    province: 'Thành phố Hà Nội',
+    ward: 'Phường Hoàn Kiếm',
+    streetAddress: '20 Hàng Đào'
+  });
+  assert.equal(direct.status, 200, JSON.stringify(direct.body));
+  assert.equal(direct.body.data.shippingAddress.recipientName, 'Trần Thị B');
+  assert.equal(direct.body.data.shippingAddress.province, 'Thành phố Hà Nội');
+
+  // Sai dữ liệu -> 400
+  const invalid = await as(customer).patch(`/orders/${order._id}/shipping-address`, {
+    recipientName: 'B',
+    phone: '123',
+    province: 'Thành phố Hà Nội',
+    ward: 'Phường Hoàn Kiếm',
+    streetAddress: '20 Hàng Đào'
+  });
+  assert.equal(invalid.status, 400);
+
+  // Khách khác -> 403
+  const forbidden = await as(stranger).patch(`/orders/${order._id}/shipping-address`, addressBody);
+  assert.equal(forbidden.status, 403);
+
+  // Đổi bằng addressId khi đơn đã confirmed -> 200
+  assert.equal((await as(admin).patch(`/admin/orders/${order._id}`, { status: 'confirmed' })).status, 200);
+  const altAddressId = await addressFor(customer, { recipientName: 'Lê Văn C', streetAddress: '99 Lê Lợi' });
+  const byId = await as(customer).patch(`/orders/${order._id}/shipping-address`, { addressId: altAddressId });
+  assert.equal(byId.status, 200, JSON.stringify(byId.body));
+  assert.equal(byId.body.data.shippingAddress.recipientName, 'Lê Văn C');
+
+  // Đơn đang giao -> 400
+  assert.equal((await as(admin).patch(`/admin/orders/${order._id}`, { status: 'shipping' })).status, 200);
+  const whenShipping = await as(customer).patch(`/orders/${order._id}/shipping-address`, addressBody);
+  assert.equal(whenShipping.status, 400);
+});

@@ -161,6 +161,15 @@ export const openapiSpec = {
     '/orders/{id}/cancel': { post: op('Đơn hàng & Thanh toán', 'Hủy đơn chưa thanh toán', { secured: true, params: [idParam()], codes: [400, 404, 409] }) },
     '/orders/{id}/receive': { post: op('Đơn hàng & Thanh toán', 'Đã nhận hàng: đơn đang giao → đã giao', { secured: true, description: 'Chỉ đơn shipping của chính khách. Đơn COD được ghi nhận đã thanh toán.', params: [idParam()], codes: [400, 403, 404, 409] }) },
     '/orders/{id}/return': { post: op('Đơn hàng & Thanh toán', 'Trả hàng: đơn đang giao → đã hủy', { secured: true, description: 'Chỉ đơn shipping của chính khách. Hoàn Tồn kho, lượt Voucher, hoàn tiền nếu đã thanh toán; ghi returnedAt.', params: [idParam()], codes: [400, 403, 404, 409] }) },
+    '/orders/{id}/shipping-address': {
+      patch: op('Đơn hàng & Thanh toán', 'Chỉnh sửa địa chỉ giao hàng của đơn', {
+        secured: true,
+        description: 'Chỉ đơn pending/confirmed của chính khách. Gửi addressId từ sổ địa chỉ hoặc đầy đủ các trường địa chỉ 2 cấp.',
+        params: [idParam()],
+        codes: [400, 403, 404, 409],
+        body: json({ type: 'object', properties: { addressId: { type: 'string' }, recipientName: { type: 'string' }, phone: { type: 'string' }, province: { type: 'string' }, ward: { type: 'string' }, streetAddress: { type: 'string' } } })
+      })
+    },
     '/payments': {
       post: op('Đơn hàng & Thanh toán', 'Thanh toán đơn (mock = giả lập online, cod = khi nhận hàng)', {
         secured: true, status: 201, codes: [400, 404, 409, 429],
