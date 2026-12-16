@@ -117,7 +117,7 @@ export default function Orders() {
     setPaymentFilter('');
   };
 
-  const colSpan = 7;
+  const colSpan = 6;
 
   return (
     <AdminPage>

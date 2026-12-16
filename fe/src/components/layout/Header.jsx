@@ -18,6 +18,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { HOTLINE } from '../../constants/contact';
 import { useAuth } from '../../hooks/useAuth';
 import { useCart } from '../../hooks/useCart';
 import { useCategories } from '../../hooks/useCategories';
@@ -36,7 +37,7 @@ const ACCOUNT_LINKS = [
   { label: 'Hồ sơ tài khoản', to: '/profile', icon: User },
   { label: 'Đơn hàng của tôi', to: '/orders', icon: Package },
   { label: 'Sổ địa chỉ', to: '/addresses', icon: MapPin },
-  { label: 'Yêu thích', to: '/wishlist', icon: Heart },
+  { label: 'Wishlist', to: '/wishlist', icon: Heart },
 ];
 
 export function Logo({ className = '' }) {
@@ -115,7 +116,7 @@ export default function Header() {
           </span>
           <div className="flex items-center gap-4">
             <a href="tel:19002025" className="flex items-center gap-1.5 hover:underline">
-              <PhoneCall size={13} aria-hidden="true" /> Hotline: <strong>1900 2025</strong>
+              <PhoneCall size={13} aria-hidden="true" /> Hotline: <strong>{HOTLINE}</strong>
             </a>
             {isAdmin && (
               <Link to="/admin" className="font-bold hover:underline">
@@ -154,7 +155,7 @@ export default function Header() {
             </span>
             <span className="leading-tight">
               <span className="block text-[11px] text-ink-muted">Hỗ trợ 8:00 – 21:00</span>
-              <span className="block text-sm font-bold text-ink">1900 2025</span>
+              <span className="block text-sm font-bold text-ink">{HOTLINE}</span>
             </span>
           </a>
 
@@ -276,7 +277,7 @@ export default function Header() {
             )}
             {!isAdmin && (
               <>
-                <Link to={user ? '/wishlist' : '/login'} className={iconLink} aria-label="Danh sách yêu thích" title="Yêu thích">
+                <Link to={user ? '/wishlist' : '/login'} className={iconLink} aria-label="Wishlist" title="Wishlist">
                   <Heart size={20} />
                 </Link>
                 <Link to={user ? '/cart' : '/login'} className={iconLink} aria-label={`Giỏ hàng (${cartCount} sản phẩm)`} title="Giỏ hàng">

@@ -1,7 +1,7 @@
 import { CalendarClock, Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { voucherAmount } from '../../utils/discount';
+import { voucherAmount, voucherCap } from '../../utils/discount';
 import { useToast } from '../../contexts/ToastContext';
 import LoginForCode from './LoginForCode';
 
@@ -42,6 +42,7 @@ export default function VoucherCard({ voucher }) {
         <p className="mt-1 line-clamp-2 text-sm text-ink-muted">{voucher.description || `${amount} cho đơn hàng`}</p>
         <p className="mt-2 text-xs text-ink">
           Đơn từ <strong>{formatCurrency(voucher.minOrderValue || 0)}</strong>
+          {voucherCap(voucher) && ` · Giảm ${voucherCap(voucher)}`}
         </p>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           {voucher.endDate && (

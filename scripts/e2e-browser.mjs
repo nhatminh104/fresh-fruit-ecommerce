@@ -361,6 +361,13 @@ try {
     await fill('Địa chỉ cụ thể', '34 Lê Lợi');
     await click('Lưu và dùng địa chỉ này');
     await waitFor(all(hasText('34 Lê Lợi'), `document.querySelectorAll('input[name=address]').length === 1`, `document.querySelector('input[name=address]:checked')`), 'địa chỉ đã sửa', 10000);
+    // Gõ mã voucher rồi đặt hàng luôn: bị nhắc, không tạo đơn giá gốc. Enter trong ô mã là áp dụng, không đặt hàng.
+    await run(`(() => { const el = document.querySelector('input[aria-label="Mã voucher"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'E2E10'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await click('Đặt hàng', 'form');
+    await waitFor(all(hasText('Mã này chưa được áp dụng'), `location.pathname === '/checkout'`), 'nhắc áp dụng mã');
+    await run(`document.querySelector('input[aria-label="Mã voucher"]').focus()`);
+    for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined });
+    await waitFor(all(hasText('Giảm 10% (tối đa'), hasText('Giảm giá voucher'), `location.pathname === '/checkout'`), 'voucher đã áp dụng', 10000);
     await click('Đặt hàng', 'form');
     await waitFor(`location.pathname === '/payment-result' || location.pathname.startsWith('/orders/')`, 'trang kết quả đặt hàng', 15000);
     await waitFor(`/FF-\\d+/.test(document.body.innerText)`, 'mã đơn hiển thị', 10000);
@@ -622,6 +629,29 @@ try {
     });
     await click('Gửi phản hồi', '[role=dialog]');
     await waitFor(`[...document.querySelectorAll('tbody tr')].find((tr) => tr.innerText.includes(${JSON.stringify(orderCode)}))?.innerText.includes('Đã trả lời')`, 'trạng thái Đã trả lời', 10000);
+  });
+
+  await step('Mất kết nối tạm thời khi tải lại trang: giữ phiên, bấm Thử lại là vào tiếp', async () => {
+    await page.send('Network.enable');
+    await page.send('Network.setBlockedURLs', { urls: ['*/api/auth/me*'] });
+    await go('/admin/orders');
+    await waitFor(all(hasText('Thử lại'), `location.pathname === '/admin/orders'`, `!!sessionStorage.getItem('fresh.accessToken')`), 'màn hình thử lại', 10000);
+    await page.send('Network.setBlockedURLs', { urls: [] });
+    await click('Thử lại');
+    await waitFor(hasText('Theo dõi và xử lý đơn hàng'), 'trang đơn hàng', 10000);
+  });
+
+  await step('Admin đổi mật khẩu: về trang đăng nhập, mật khẩu mới dùng được', async () => {
+    const newPassword = `${ADMIN.password}x`;
+    await go('/admin/account');
+    await fill('Mật khẩu hiện tại', ADMIN.password);
+    await fill('Mật khẩu mới', newPassword);
+    await fill('Xác nhận mật khẩu mới', newPassword);
+    await click('Đổi mật khẩu', 'form');
+    await waitFor(pathIs('/admin-login'), 'về /admin-login', 10000);
+    const session = await run(`fetch('${API}/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(${JSON.stringify({ email: ADMIN.email, password: newPassword, role: 'admin' })}) }).then((r) => r.json()).then((d) => d.data)`);
+    if (!session?.accessToken) throw new Error('Không đăng nhập được bằng mật khẩu mới');
+    await run(`sessionStorage.setItem('fresh.accessToken', ${JSON.stringify(session.accessToken)}); sessionStorage.setItem('fresh.refreshToken', ${JSON.stringify(session.refreshToken)})`);
   });
 
   await step('Admin đăng xuất về trang đăng nhập admin', async () => {

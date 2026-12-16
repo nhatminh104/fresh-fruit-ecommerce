@@ -7,7 +7,7 @@ const MENU = [
   { to: '/profile', label: 'Hồ sơ tài khoản', icon: User },
   { to: '/orders', label: 'Đơn hàng của tôi', icon: Package },
   { to: '/addresses', label: 'Sổ địa chỉ', icon: MapPin },
-  { to: '/wishlist', label: 'Yêu thích', icon: Heart },
+  { to: '/wishlist', label: 'Wishlist', icon: Heart },
   { to: '/reviews', label: 'Đánh giá của tôi', icon: Star },
 ];
 

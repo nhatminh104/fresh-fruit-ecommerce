@@ -33,7 +33,7 @@ export default function WishlistPage() {
 
   return (
     <AccountLayout
-      title="Yêu thích"
+      title="Wishlist"
       actions={
         !loading && !error && products.length > 0 && (
           <span className="text-sm text-ink-muted">{products.length} sản phẩm</span>

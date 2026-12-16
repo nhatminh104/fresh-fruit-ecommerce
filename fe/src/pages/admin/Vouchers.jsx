@@ -2,6 +2,7 @@ import AdminDataPage from '../../components/admin/AdminDataPage';
 import { deleteAction } from '../../components/admin/deleteActions';
 import { Badge } from '../../components/admin/AdminUI';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { voucherCap } from '../../utils/discount';
 import { voucherState } from '../../utils/voucherState';
 
 export default function Vouchers() {
@@ -37,7 +38,7 @@ export default function Vouchers() {
           render: (item) => (
             <span className="font-semibold">
               {item.discountType === 'percent' ? `${item.discountValue}%` : formatCurrency(item.discountValue)}
-              {item.maxDiscount ? <span className="block text-xs font-normal text-ink-muted">tối đa {formatCurrency(item.maxDiscount)}</span> : null}
+              {voucherCap(item) && <span className="block text-xs font-normal text-ink-muted">{voucherCap(item)}</span>}
             </span>
           ),
         },

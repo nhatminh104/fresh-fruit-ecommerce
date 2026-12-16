@@ -34,7 +34,7 @@ Xây dựng một web thương mại điện tử hoàn chỉnh cho cửa hàng 
 |---|---|
 | Frontend | React 18, Vite, Tailwind CSS, React Router 7, Axios, Lucide React, Vitest, ESLint |
 | Backend | Node.js, Express, Mongoose (MongoDB), JWT HS256 tự cài, scrypt hash mật khẩu, rate limit in-memory |
-| Database | MongoDB (replica set) — 11 collections: users, auth_sessions, products, categories, carts, orders, payments, vouchers, wishlists, reviews, addresses |
+| Database | MongoDB (replica set) — 12 collections: users, auth_sessions, products, categories, carts, orders, payments, vouchers, wishlists, reviews, addresses, contacts; ảnh tải lên nằm trong GridFS (`images.files`, `images.chunks`) |
 
 Kiến trúc backend: `Route → Controller → Service → Model`, lỗi tập trung qua `asyncHandler` + `ApiError` + `errorHandler`. Tạo/hủy đơn và thanh toán chạy trong MongoDB transaction, nên MongoDB bắt buộc chạy dạng replica set ([ADR 0002](docs/adr/0002-bat-buoc-mongodb-replica-set.md)).
 
@@ -165,7 +165,7 @@ npm --prefix fe run build   # production build
 
 ### Kiểm thử e2e trên trình duyệt
 
-`scripts/e2e-browser.mjs` điều khiển Chrome headless qua DevTools Protocol (không cần thêm thư viện) và đi qua 42 bước: khách đăng ký, đăng nhập, thêm vào giỏ, đặt hàng COD, bị chặn ở `/admin`; admin đăng nhập, xác nhận đơn, xem chi tiết đơn, tìm sản phẩm, tải ảnh sản phẩm từ máy, xem chi tiết và xóa sản phẩm, mở các trang quản trị.
+`scripts/e2e-browser.mjs` điều khiển Chrome headless qua DevTools Protocol (không cần thêm thư viện) và đi qua 44 bước: khách đăng ký, đăng nhập, thêm vào giỏ, đặt hàng COD, bị chặn ở `/admin`; admin đăng nhập, xác nhận đơn, xem chi tiết đơn, tìm sản phẩm, tải ảnh sản phẩm từ máy, xem chi tiết và xóa sản phẩm, mở các trang quản trị.
 
 ```bash
 npm --prefix fe run build   # script dùng fe/dist qua vite preview (:4174)
@@ -179,7 +179,7 @@ npm run test:e2e
 
 ## Thanh toán
 
-- **COD**: đơn ở `pending`, admin chuyển `confirmed → shipping → delivered`; khi giao admin đánh dấu đã thanh toán (tự tạo/cập nhật bản ghi Payment).
+- **COD**: đơn ở `pending`, admin chuyển `confirmed → shipping`; khách bấm Đã nhận hàng (hoặc tự động sau 7 ngày) thì đơn sang `delivered` và được ghi nhận đã thanh toán (tự tạo/cập nhật bản ghi Payment).
 - **Mock**: mô phỏng cổng online — `POST /api/payments` với `method: 'mock'` trả `paid` ngay và xác nhận đơn, chỉ khi đơn còn `pending`. Đơn mock chưa trả tiền: admin chỉ hủy được, không xác nhận/giao; quá 30 phút thì backend tự hủy (quét mỗi 5 phút). **Không phải tích hợp cổng thật.**
 
 ## Tài khoản & phân quyền

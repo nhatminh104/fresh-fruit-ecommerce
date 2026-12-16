@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import EntityDetail, { InfoItem } from '../../components/admin/EntityDetail';
 import { Badge, EmptyRow, Panel } from '../../components/admin/AdminUI';
 import { table } from '../../components/admin/adminStyles';
+import ProductStatusBadge from '../../components/admin/ProductStatusBadge';
 import ProductImage from '../../components/common/ProductImage';
 import { listAdmin } from '../../services/adminService';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -64,7 +65,7 @@ export default function CategoryDetail() {
                         <td className={`${table.td} text-right`}>{formatCurrency(product.price)}</td>
                         <td className={`${table.td} text-right`}>{product.stock}</td>
                         <td className={table.td}>
-                          {product.isActive === false ? <Badge dot>Đã ẩn</Badge> : <Badge tone="brand" dot>Đang bán</Badge>}
+                          <ProductStatusBadge product={product} category={category} />
                         </td>
                       </tr>
                     ))

@@ -23,12 +23,13 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../contexts/ToastContext';
 import { FREE_SHIPPING_MIN } from '../../constants/shipping';
 import { maxQuantityFor } from '../../constants/businessRules';
+import { HOTLINE } from '../../constants/contact';
 
 const SERVICES = [
   { icon: Truck, title: 'Miễn phí giao hàng', text: `Đơn từ ${FREE_SHIPPING_MIN}` },
   { icon: RotateCcw, title: 'Đổi trả 24h', text: 'Nếu hư hỏng, sai đơn' },
   { icon: Wallet, title: 'COD & thanh toán online', text: 'Trả khi nhận hàng' },
-  { icon: Headphones, title: 'Hotline 1900 2025', text: '8:00 – 21:00' },
+  { icon: Headphones, title: `Hotline ${HOTLINE}`, text: '8:00 – 21:00' },
 ];
 
 const EMPTY_REVIEWS = { items: [], page: 0, totalPages: 0, total: 0, loading: false, error: '' };

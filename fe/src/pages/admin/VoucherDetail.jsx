@@ -32,7 +32,9 @@ export default function VoucherDetail() {
                 <InfoItem label="Mức giảm">
                   {voucher.discountType === 'percent' ? `${voucher.discountValue}%` : formatCurrency(voucher.discountValue)}
                 </InfoItem>
-                <InfoItem label="Giảm tối đa">{voucher.maxDiscount ? formatCurrency(voucher.maxDiscount) : 'Không giới hạn'}</InfoItem>
+                {voucher.discountType === 'percent' && (
+                  <InfoItem label="Giảm tối đa">{voucher.maxDiscount ? formatCurrency(voucher.maxDiscount) : 'Không giới hạn'}</InfoItem>
+                )}
                 <InfoItem label="Đơn tối thiểu">{voucher.minOrderValue ? formatCurrency(voucher.minOrderValue) : 'Không yêu cầu'}</InfoItem>
                 <InfoItem label="Đã dùng">
                   {voucher.usedCount || 0}

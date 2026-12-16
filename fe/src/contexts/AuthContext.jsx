@@ -1,41 +1,32 @@
 import React from 'react';
 import * as authService from '../services/authService';
-import { clearAuthTokens, getAccessToken, getRefreshToken, setAuthTokens } from '../utils/authStorage';
+import { clearAuthTokens, getAccessToken, getRefreshToken, isSessionRejected, setAuthTokens } from '../utils/authStorage';
 
 export const AuthContext = React.createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = React.useState(null);
   const [initializing, setInitializing] = React.useState(true);
+  // Còn token nhưng chưa xác nhận được phiên vì lỗi tạm thời (mất mạng, server lỗi): trang cần đăng nhập hiện nút Thử lại.
+  const [sessionError, setSessionError] = React.useState(null);
 
-  const loadCurrentUser = React.useCallback(async () => {
-    if (!getAccessToken()) {
+  const restoreSession = React.useCallback(async () => {
+    setInitializing(true);
+    setSessionError(null);
+    try {
+      setUser(getAccessToken() ? await authService.getCurrentUser() : null);
+    } catch (error) {
       setUser(null);
-      return null;
+      if (isSessionRejected(error)) clearAuthTokens();
+      else setSessionError(error);
+    } finally {
+      setInitializing(false);
     }
-    const currentUser = await authService.getCurrentUser();
-    setUser(currentUser);
-    return currentUser;
   }, []);
 
   React.useEffect(() => {
-    let active = true;
-    const bootstrap = async () => {
-      try {
-        const currentUser = await loadCurrentUser();
-        if (active) setUser(currentUser);
-      } catch {
-        clearAuthTokens();
-        if (active) setUser(null);
-      } finally {
-        if (active) setInitializing(false);
-      }
-    };
-    bootstrap();
-    return () => {
-      active = false;
-    };
-  }, [loadCurrentUser]);
+    restoreSession();
+  }, [restoreSession]);
 
   React.useEffect(() => {
     const handleExpiredSession = () => {
@@ -49,6 +40,7 @@ export function AuthProvider({ children }) {
   const login = React.useCallback(async (credentials) => {
     const session = await authService.login(credentials);
     setAuthTokens(session);
+    setSessionError(null);
     setUser(session.user);
     return session.user;
   }, []);
@@ -56,6 +48,7 @@ export function AuthProvider({ children }) {
   const register = React.useCallback(async (payload) => {
     const session = await authService.register(payload);
     setAuthTokens(session);
+    setSessionError(null);
     setUser(session.user);
     return session.user;
   }, []);
@@ -92,16 +85,6 @@ export function AuthProvider({ children }) {
     };
   }, [user]);
 
-  const refreshUser = React.useCallback(async () => {
-    try {
-      return await loadCurrentUser();
-    } catch {
-      clearAuthTokens();
-      setUser(null);
-      return null;
-    }
-  }, [loadCurrentUser]);
-
   const value = React.useMemo(
     () => ({
       user,
@@ -112,10 +95,11 @@ export function AuthProvider({ children }) {
       login,
       register,
       logout,
-      refreshUser,
+      sessionError,
+      restoreSession,
       setUser,
     }),
-    [user, initializing, login, register, logout, refreshUser]
+    [user, initializing, login, register, logout, sessionError, restoreSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

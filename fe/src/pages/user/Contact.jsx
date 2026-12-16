@@ -9,11 +9,11 @@ import { useToast } from '../../contexts/ToastContext';
 import { createContact, getMyContacts } from '../../services/contactService';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { formatDateTime } from '../../utils/formatDate';
-import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../../constants/contact';
+import { HOTLINE, HOTLINE_TEL, SUPPORT_EMAIL, SUPPORT_MAILTO } from '../../constants/contact';
 
 // Thông tin liên hệ: cùng dữ liệu với Header / Footer.
 const CONTACT_INFO = [
-  { icon: Phone, label: 'Hotline', value: '1900 2025', href: 'tel:19002025' },
+  { icon: Phone, label: 'Hotline', value: HOTLINE, href: HOTLINE_TEL },
   { icon: Mail, label: 'Email hỗ trợ', value: SUPPORT_EMAIL, href: SUPPORT_MAILTO },
   { icon: MapPin, label: 'Địa chỉ', value: 'Số 1 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh' },
   { icon: Clock, label: 'Giờ hỗ trợ', value: '8:00 – 21:00 mỗi ngày' }

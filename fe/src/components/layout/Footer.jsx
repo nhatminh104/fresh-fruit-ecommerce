@@ -4,7 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCategories } from '../../hooks/useCategories';
 import ServiceStrip from '../common/ServiceStrip';
 import { Logo } from './Header';
-import { SUPPORT_EMAIL } from '../../constants/contact';
+import { HOTLINE, SUPPORT_EMAIL } from '../../constants/contact';
 
 const SUPPORT_LINKS = [
   { label: 'Chính sách giao hàng', to: '/shipping-policy' },
@@ -19,7 +19,7 @@ const ACCOUNT_LINKS = [
   { label: 'Hồ sơ tài khoản', to: '/profile' },
   { label: 'Đơn hàng của tôi', to: '/orders' },
   { label: 'Sổ địa chỉ', to: '/addresses' },
-  { label: 'Yêu thích', to: '/wishlist' },
+  { label: 'Wishlist', to: '/wishlist' },
   { label: 'Giỏ hàng', to: '/cart' },
 ];
 
@@ -55,7 +55,7 @@ export default function Footer({ showServices = true }) {
               <li className="flex items-center gap-2">
                 <Phone size={16} className="shrink-0 text-brand-500" aria-hidden="true" />
                 <span>
-                  Hotline <strong className="text-ink">1900 2025</strong> (8:00 – 21:00)
+                  Hotline <strong className="text-ink">{HOTLINE}</strong> (8:00 – 21:00)
                 </span>
               </li>
               <li className="flex items-center gap-2">

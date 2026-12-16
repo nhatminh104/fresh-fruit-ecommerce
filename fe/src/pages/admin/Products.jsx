@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import AdminDataPage from '../../components/admin/AdminDataPage';
 import { deleteAction } from '../../components/admin/deleteActions';
 import { Badge } from '../../components/admin/AdminUI';
+import ProductStatusBadge from '../../components/admin/ProductStatusBadge';
 import ProductImage from '../../components/common/ProductImage';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { DEFAULT_LOW_STOCK_AT } from '../../constants/businessRules';
@@ -66,7 +67,7 @@ export default function Products() {
           label: 'Trạng thái',
           render: (item) => (
             <span className="flex flex-wrap gap-1">
-              {item.isActive === false ? <Badge dot>Đã ẩn</Badge> : <Badge tone="brand" dot>Đang bán</Badge>}
+              <ProductStatusBadge product={item} category={item.category} />
               {item.isFeatured && <Badge tone="warning">Nổi bật</Badge>}
             </span>
           ),

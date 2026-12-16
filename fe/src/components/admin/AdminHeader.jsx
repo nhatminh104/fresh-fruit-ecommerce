@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AlertTriangle, ChevronDown, ChevronRight, ClipboardList, LogOut, Menu, Store } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, ClipboardList, KeyRound, LogOut, Menu, Store } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
 const TITLES = {
@@ -12,6 +12,7 @@ const TITLES = {
   inventory: 'Tồn kho',
   users: 'Người dùng',
   reviews: 'Đánh giá & Liên hệ',
+  account: 'Tài khoản của tôi',
 };
 
 // Tiêu đề + breadcrumb suy ra từ URL: /admin/products/123/edit -> Sản phẩm › Chỉnh sửa
@@ -97,6 +98,9 @@ export default function AdminHeader({ onMenuClick, onLogout, stats }) {
               <p className="truncate border-b border-surface-border px-3 py-2 text-xs text-ink-muted">{user?.email}</p>
               <Link to="/" className="flex items-center gap-2.5 rounded px-3 py-2 text-sm text-ink hover:bg-brand-50">
                 <Store size={16} /> Xem cửa hàng
+              </Link>
+              <Link to="/admin/account" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded px-3 py-2 text-sm text-ink hover:bg-brand-50">
+                <KeyRound size={16} /> Đổi mật khẩu
               </Link>
               <button type="button" onClick={onLogout} className="flex w-full items-center gap-2.5 rounded px-3 py-2 text-sm text-red-600 hover:bg-red-50">
                 <LogOut size={16} /> Đăng xuất
